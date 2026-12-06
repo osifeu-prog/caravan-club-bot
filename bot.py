@@ -1454,26 +1454,30 @@ async def admin_owners_cb(update, context):
 
 async def admin_stub_cb(update, context):
     q = update.callback_query; await q.answer()
-    # כפתורי אדמין חדשים - כולם עובדים, אין Soon
-    if q.data == "admin_bookings":
-        try:
-            await bookings_cmd(update, context)
-        except Exception:
-            await q.message.reply_text("📅 אין הזמנות עדיין.")
-    elif q.data == "admin_reviews":
-        try:
-            await reviews_cmd(update, context)
-        except Exception:
-            await q.message.reply_text("⭐ עוד אין ביקורות.")
-    elif q.data == "admin_health":
-        try:
-            await health_cmd(update, context)
-        except Exception:
-            await q.message.reply_text("🏥 בדיקת בריאות לא זמינה כרגע.")
-    elif q.data == "admin_myprofile":
-        await my_profile_cmd(update, context)
-    else:
-        await q.message.reply_text("כפתור זה הוחלף - השתמש בתפריט האדמין החדש עם /admin")
+    # בונה Fake update עם message שיודע לענות - כמו admin_panel_cb
+    class _FakeMsg:
+        async def reply_text(self, txt, reply_markup=None, parse_mode=None):
+            await q.message.reply_text(txt, reply_markup=reply_markup, parse_mode=parse_mode)
+    class _FakeUpd:
+        effective_user = update.effective_user
+        message = _FakeMsg()
+        callback_query = None
+    fu = _FakeUpd()
+    try:
+        if q.data == "admin_bookings":
+            await bookings_cmd(fu, context)
+        elif q.data == "admin_reviews":
+            await reviews_cmd(fu, context)
+        elif q.data == "admin_health":
+            await health_cmd(fu, context)
+        elif q.data == "admin_myprofile":
+            # my_profile כבר יודע לטפל ב-callback - קורא ישירות פעם אחת
+            await q.message.reply_text("👤 פותח פרופיל...")
+            await my_profile_cmd(update, context)
+        else:
+            await q.message.reply_text("כפתור זה הוחלף - השתמש בתפריט האדמין החדש עם /admin")
+    except Exception as e:
+        await q.message.reply_text(f"שגיאה: {e}")
 async def whoami_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     await update.message.reply_text(f"ה-ID שלך: {u.id}\nשם: {u.first_name}\nיוזר: @{u.username or '-'}\nאדמין: {is_admin(u.id)}\nבעלים: {is_owner(u.id)}")
