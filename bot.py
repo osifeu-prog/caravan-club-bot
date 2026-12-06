@@ -78,7 +78,8 @@ async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
         days = [(d1 + timedelta(days=i)) for i in range((d2-d1).days)]
         if len(days) < 2: await update.message.reply_text("מינימום 2 לילות. נסה שוב: 12.06-15.06"); return DATES
         import json as _j, os as _o
-        blocked = _j.load(open(DP("blocked.json"), encoding="utf-8")) if _o.path.exists(DP("blocked.json")) else []
+        _oid = context.user_data.get("caravan_id", "")
+        blocked = list(_all_blocked_dates(_oid))
         _dates_str = [str(x) for x in days]
         if any(d in blocked for d in _dates_str):
             await update.message.reply_text("❌ מצטער, חלק מהתאריכים האלה כבר תפוסים. נסה תאריכים אחרים: 12.06-15.06"); return DATES
@@ -723,7 +724,7 @@ async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     _ton_line = f"\n💳 TON: {pay.get('ton','-')}" if pay.get("ton") else ""
     _bit_line = f"\n💳 ביט: {pay.get('bit','-')}" if pay.get("bit") else ""
     txt = f"{o['name']}\n\n💰 אמצע שבוע: {o['price_mid']} ₪\n💰 סופש: {o['price_weekend']} ₪\n⭐ בארנק טלגרם: מ-{wprice} ₪ (חסכת {wd}%){_bit_line}{_wallet_line}{_ton_line}\n\n📅 חסומים: {len(o.get('blocked', []))} תאריכים\n📸 תמונות: {len(o.get('photos', []))}"
-    kb = _M([[_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
+    kb = _M([[_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("🗓️ יומן פנויות 14 יום", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
     await q.message.reply_text(txt, reply_markup=kb)
 
 def _load_favs():
@@ -768,6 +769,120 @@ async def favorites_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if o:
             kb.append([_B(f"{o['name']} - מ-{o['price_mid']} ₪", callback_data=f"choose_{oid}")])
     await update.message.reply_text(f"❤️ המועדפים שלך ({len(kb)}):", reply_markup=_M(kb))
+
+def _load_reviews():
+    try:
+        return json.load(open(DP("reviews.json"), encoding="utf-8"))
+    except:
+        return {}
+
+def _save_reviews(d):
+    json.dump(d, open(DP("reviews.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
+
+def _avg_rating(oid):
+    revs = _load_reviews().get(oid, [])
+    if not revs:
+        return None, 0
+    avg = sum(r.get("stars", 5) for r in revs) / len(revs)
+    return round(avg, 1), len(revs)
+
+async def review_start_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    q = update.callback_query; await q.answer()
+    oid = q.data.replace("review_", "")
+    context.user_data["review_oid"] = oid
+    kb = _M([[_B("⭐ 1", callback_data="review_stars_1"), _B("⭐⭐ 2", callback_data="review_stars_2"), _B("⭐⭐⭐ 3", callback_data="review_stars_3")], [_B("⭐⭐⭐⭐ 4", callback_data="review_stars_4"), _B("⭐⭐⭐⭐⭐ 5", callback_data="review_stars_5")]])
+    await q.message.reply_text("⭐ איך הייתה החוויה? בחר דירוג:", reply_markup=kb)
+
+async def review_stars_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    stars = int(q.data.replace("review_stars_", ""))
+    context.user_data["review_stars"] = stars
+    await q.message.reply_text(f"תודה! דירגת {stars} ⭐\nעכשיו שלח ביקורת קצרה במילים (או /skip לדלג):")
+
+async def review_text_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    oid = context.user_data.get("review_oid")
+    stars = context.user_data.get("review_stars")
+    if not oid or not stars:
+        return
+    text = update.message.text.strip()
+    if text == "/skip":
+        text = ""
+    revs = _load_reviews()
+    lst = revs.get(oid, [])
+    lst.append({"user_id": str(update.effective_user.id), "name": update.effective_user.first_name or "אורח", "stars": stars, "text": text})
+    revs[oid] = lst
+    _save_reviews(revs)
+    context.user_data.pop("review_oid", None)
+    context.user_data.pop("review_stars", None)
+    o = load_owners().get(oid, {})
+    avg, n = _avg_rating(oid)
+    await update.message.reply_text(f"✅ תודה על הביקורת!\n⭐ דירוג ממוצע ל-{o.get('name','הקרוואן')}: {avg} ({n} ביקורות)")
+
+async def reviews_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    owners = load_owners()
+    revs = _load_reviews()
+    if not revs:
+        await update.message.reply_text("עוד אין ביקורות. היה הראשון - לחץ ⭐ כתוב ביקורת על קרוואן.")
+        return
+    lines = []
+    for oid, lst in revs.items():
+        o = owners.get(oid)
+        if not o:
+            continue
+        avg, n = _avg_rating(oid)
+        lines.append(f"{o['name']} - {avg} ⭐ ({n} ביקורות)")
+        for r in lst[-2:]:
+            lines.append(f"  {r.get('stars')}⭐ {r.get('name')}: {r.get('text') or '(ללא טקסט)'}")
+    await update.message.reply_text("⭐ ביקורות:\n\n" + "\n".join(lines))
+
+def _all_blocked_dates(oid=None):
+    blocked = set()
+    try:
+        blocked.update(json.load(open(DP("blocked.json"), encoding="utf-8")))
+    except:
+        pass
+    if oid:
+        o = load_owners().get(oid, {})
+        blocked.update(o.get("blocked", []))
+    # הזמנות מאושרות / ממתינות - תופסות תאריכים
+    try:
+        bookings = json.load(open(DP("bookings.json"), encoding="utf-8"))
+        if isinstance(bookings, dict):
+            bookings = list(bookings.values())
+        for b in bookings:
+            if b.get("status") in ("approved", "pending", "confirmed"):
+                if oid and b.get("caravan_id") and b.get("caravan_id") != oid:
+                    continue
+                for d in b.get("dates", []):
+                    blocked.add(str(d))
+    except:
+        pass
+    return blocked
+
+async def calendar_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    q = update.callback_query; await q.answer()
+    parts = q.data.split("_")
+    oid = parts[1] if len(parts) > 1 else context.user_data.get("caravan_id", "")
+    offset = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 0
+    o = load_owners().get(oid, {})
+    if not o:
+        await q.message.reply_text("הקרוואן לא נמצא.")
+        return
+    from datetime import date as _date, timedelta as _td
+    blocked = _all_blocked_dates(oid)
+    start = _date.today() + _td(days=offset)
+    days_he = ["שני","שלישי","רביעי","חמישי","שישי","שבת","ראשון"]
+    lines = [f"🗓️ יומן פנויות - {o['name']}", f"החל מ-{start.strftime('%d.%m.%Y')}:", ""]
+    for i in range(14):
+        d = start + _td(days=i)
+        mark = "❌ תפוס" if str(d) in blocked else "✅ פנוי"
+        lines.append(f"{d.strftime('%d.%m')} ({days_he[d.weekday()]}) - {mark}")
+    lines.append("")
+    lines.append("כדי להזמין - לחץ 📅 בדוק זמינות והזמן ושלח תאריכים.")
+    kb = _M([[_B("➡️ 14 יום הבאים", callback_data=f"cal_{oid}_{offset+14}")], [_B("⬅ חזרה לקרוואן", callback_data=f"choose_{oid}")]])
+    await q.message.reply_text("\n".join(lines), reply_markup=kb)
 
 async def book_this_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
@@ -941,6 +1056,10 @@ def main():
     app.add_handler(CommandHandler("search", search_cmd))
     app.add_handler(CommandHandler("favorites", favorites_cmd))
     app.add_handler(CallbackQueryHandler(fav_toggle_cb, pattern="^fav_"))
+    app.add_handler(CallbackQueryHandler(calendar_cb, pattern="^cal_"))
+    app.add_handler(CommandHandler("reviews", reviews_cmd))
+    app.add_handler(CallbackQueryHandler(review_start_cb, pattern="^review_"))
+    app.add_handler(CallbackQueryHandler(review_stars_cb, pattern="^review_stars_"))
     app.add_handler(CallbackQueryHandler(search_cmd, pattern="^search_menu$"))
     app.add_handler(CallbackQueryHandler(search_filter_cb, pattern="^search_"))
     app.add_handler(CallbackQueryHandler(on_admin_decision, pattern="^(approve_|reject_)"))
