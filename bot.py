@@ -725,8 +725,7 @@ async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     _bit_line = f"\n💳 ביט: {pay.get('bit','-')}" if pay.get("bit") else ""
     txt = f"{o['name']}\n\n💰 אמצע שבוע: {o['price_mid']} ₪\n💰 סופש: {o['price_weekend']} ₪\n⭐ בארנק טלגרם: מ-{wprice} ₪ (חסכת {wd}%){_bit_line}{_wallet_line}{_ton_line}\n\n📅 חסומים: {len(o.get('blocked', []))} תאריכים\n📸 תמונות: {len(o.get('photos', []))}"
     kb = _M([[_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("🗓️ יומן פנויות 14 יום", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
-    await q.message.reply_text(txt, reply_markup=kb)
-    # תמונות כאלבום אחד, לפני הכרטיס - כדי שהתפריט לא יידחף למעלה
+    # 1. אלבום תמונות קודם - קרוסלה להעברה
     _photos = o.get("photos", [])[:5]
     if _photos:
         try:
@@ -738,6 +737,8 @@ async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     await q.message.reply_photo(photo=ph)
                 except Exception:
                     pass
+    # 2. כרטיס עם מידע + כפתורים אחרי האלבום - נשאר למטה
+    await q.message.reply_text(txt, reply_markup=kb)
 
 def _load_favs():
     try:
