@@ -583,24 +583,18 @@ async def join_hint_cb(update, context):
 async def admin_users_cb(update, context):
     q = update.callback_query; await q.answer()
     u = load_users()
-    lines = ["👥 משתמשים: " + str(len(u))]
-    for x in sorted(u.values(), key=lambda y: y.get("last_seen",""), reverse=True)[:15]:
-        lines.append(str(x.get("name")) + " @ " + str(x.get("username")) + " | " + str(x.get("role")) + " | כניסות: " + str(x.get("visits", 1)))
-    await q.message.reply_text("
-".join(lines) if lines else "אין משתמשים עדיין")
+    txt = chr(10).join([str(x.get('name')) + ' @' + str(x.get('username')) + ' | ' + str(x.get('role')) for x in list(u.values())[:15]]) if u else 'No users yet'
+    await q.message.reply_text('Users: ' + str(len(u)) + chr(10) + txt)
 
 async def admin_owners_cb(update, context):
     q = update.callback_query; await q.answer()
     owners = load_owners()
-    lines = ["🚐 קרוואנים: " + str(len(owners))]
-    for k, v in owners.items():
-        lines.append(str(v.get("name")) + " | " + str(v.get("price_mid")) + " ₪ | חסומים: " + str(len(v.get("blocked", []))))
-    await q.message.reply_text("
-".join(lines))
+    txt = chr(10).join([str(v.get('name')) + ' | ' + str(v.get('price_mid')) + ' NIS' for k, v in owners.items()]) if owners else 'No caravans'
+    await q.message.reply_text('Caravans: ' + str(len(owners)) + chr(10) + txt)
 
 async def admin_stub_cb(update, context):
     q = update.callback_query; await q.answer()
-    await q.message.reply_text("בקרוב - נבנה את המסך הזה. בינתיים השתמש בפקודות: /users /bookings /caravans /health")
+    await q.message.reply_text('Soon - use /users /bookings /caravans /health for now')
 async def whoami_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     await update.message.reply_text(f"ה-ID שלך: {u.id}\nשם: {u.first_name}\nיוזר: @{u.username or '-'}\nאדמין: {is_admin(u.id)}\nבעלים: {is_owner(u.id)}")
