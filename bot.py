@@ -724,20 +724,7 @@ async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     _ton_line = ""  # TON = ארנק טלגרם, אותו ארנק - לא מציגים פעמיים
     _bit_line = f"\n💳 ביט: {pay.get('bit','-')}" if pay.get("bit") else ""
     txt = f"{o['name']}\n\n💰 אמצע שבוע: {o['price_mid']} ₪\n💰 סופש: {o['price_weekend']} ₪\n⭐ בארנק טלגרם: מ-{wprice} ₪ (חסכת {wd}%){_bit_line}{_wallet_line}{_ton_line}\n\n📅 חסומים: {len(o.get('blocked', []))} תאריכים\n📸 תמונות: {len(o.get('photos', []))}"
-    kb = _M([[_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("🗓️ יומן פנויות 14 יום", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
-    # 1. אלבום תמונות קודם - קרוסלה להעברה
-    _photos = o.get("photos", [])[:5]
-    if _photos:
-        try:
-            from telegram import InputMediaPhoto as _IMP
-            await q.message.reply_media_group(media=[_IMP(media=ph) for ph in _photos])
-        except Exception:
-            for ph in _photos:
-                try:
-                    await q.message.reply_photo(photo=ph)
-                except Exception:
-                    pass
-    # 2. כרטיס עם מידע + כפתורים אחרי האלבום - נשאר למטה
+    kb = _M([[_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("🗓️ יומן פנויות 14 יום", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
     await q.message.reply_text(txt, reply_markup=kb)
 
 def _load_favs():
@@ -1022,7 +1009,11 @@ async def edit_save_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     owners = load_owners()
     o = owners.get(oid, {})
     fid = update.message.photo[-1].file_id
-    o.setdefault("photos", []).append(fid)
+    _cur = o.setdefault("photos", [])
+    if len(_cur) >= 10:
+        await update.message.reply_text("❌ מקסימום 10 תמונות לקרוואן (מגבלת טלגרם). מחק תמונה או פנה לאדמין.")
+        return EDIT_PHOTO
+    _cur.append(fid)
     owners[oid] = o
     save_owners(owners)
     await update.message.reply_text(f"✅ תמונה נשמרה! עכשיו יש {len(o['photos'])} תמונות.\nשלח עוד תמונה או /done לסיום.")
@@ -1032,6 +1023,24 @@ async def edit_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.pop("edit_field", None)
     await update.message.reply_text("✅ סיימנו עם התמונות. ראה הכל עם /my_caravan")
     return ConversationHandler.END
+
+async def gallery_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    q = update.callback_query; await q.answer()
+    parts = q.data.split("_")
+    oid = parts[1]
+    idx = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 0
+    o = load_owners().get(oid, {})
+    photos = o.get("photos", [])[:10]
+    if not photos:
+        await q.message.reply_text("עוד אין תמונות לקרוואן הזה.")
+        return
+    idx = idx % len(photos)
+    kb = _M([[_B("⬅️", callback_data=f"gallery_{oid}_{idx-1}"), _B(f"{idx+1}/{len(photos)}", callback_data="noop"), _B("➡️", callback_data=f"gallery_{oid}_{idx+1}")], [_B("📅 הזמן את הקרוואן הזה", callback_data="book_this"), _B("⬅️ חזרה לכרטיס", callback_data=f"choose_{oid}")]])
+    try:
+        await q.message.reply_photo(photo=photos[idx], caption=f"📸 {o.get('name','')} - תמונה {idx+1} מתוך {len(photos)}", reply_markup=kb)
+    except Exception:
+        await q.message.reply_text(f"📸 תמונה {idx+1}/{len(photos)}", reply_markup=kb)
 
 async def book_this_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
@@ -1206,6 +1215,7 @@ def main():
     app.add_handler(CommandHandler("favorites", favorites_cmd))
     app.add_handler(CallbackQueryHandler(fav_toggle_cb, pattern="^fav_"))
     app.add_handler(CallbackQueryHandler(calendar_cb, pattern="^cal_"))
+    app.add_handler(CallbackQueryHandler(gallery_cb, pattern="^gallery_"))
     app.add_handler(CommandHandler("reviews", reviews_cmd))
     app.add_handler(CommandHandler("my_caravan", my_caravan_cmd))
     app.add_handler(ConversationHandler(entry_points=[CallbackQueryHandler(edit_start, pattern="^edit_")], states={EDIT_VALUE: [MessageHandler(filters.TEXT & ~filters.COMMAND, edit_save_text)], EDIT_PHOTO: [MessageHandler(filters.PHOTO, edit_save_photo), CommandHandler("done", edit_done)]}, fallbacks=[CommandHandler("cancel", cancel), CommandHandler("done", edit_done)], per_chat=True, per_user=True, per_message=False))
