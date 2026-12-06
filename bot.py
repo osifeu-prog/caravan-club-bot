@@ -667,7 +667,7 @@ def main():
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
     app = Application.builder().token(token).build()
     conv = ConversationHandler(per_chat=True, per_user=True, per_message=False,
-        entry_points=[CallbackQueryHandler(on_button, pattern="^check$")],
+        entry_points=[CallbackQueryHandler(on_button, pattern="^check$"), CallbackQueryHandler(book_this_cb, pattern="^book_this$")],
         states={DATES:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_dates)],
                 PEOPLE:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_people)],
                 PICKUP:[CallbackQueryHandler(on_pickup_btn, pattern="^(pick_hadera|pick_delivery)$")],
@@ -700,7 +700,7 @@ def main():
     app.add_handler(CommandHandler("invite", invite_cmd))
     app.add_handler(ConversationHandler(entry_points=[CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], states={200: [CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], 201: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_name)], 202: [CallbackQueryHandler(wiz_price_btn, pattern="^wiz_p")], 203: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_pay), CallbackQueryHandler(wiz_skip_pay, pattern="^wiz_skip_pay$")]}, fallbacks=[CommandHandler("cancel", cancel)], per_chat=True, per_user=True, per_message=False))
     app.add_handler(CallbackQueryHandler(choose_caravan_cb, pattern="^choose_"))
-    app.add_handler(CallbackQueryHandler(book_this_cb, pattern="^book_this$"))
+    
     app.add_handler(CallbackQueryHandler(wallet_guide_btn_cb, pattern="^wallet_guide_btn$"))
     app.add_handler(CallbackQueryHandler(back_to_list_cb, pattern="^back_to_list$"))
     app.add_handler(CallbackQueryHandler(on_button, pattern="^(price|photos|addons)$"))
