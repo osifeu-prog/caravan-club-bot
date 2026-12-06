@@ -22,12 +22,50 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, filters, ContextTypes, ConversationHandler
 # --- תפריט קבוע ---
 from telegram import ReplyKeyboardMarkup as _RKB
-MAIN_KB = _RKB([["🚐 קרוואנים", "🔍 חיפוש"], ["❤️ מועדפים", "⭐ ביקורות"], ["🏠 הקרוואן שלי", "🛠 אדמין"]], resize_keyboard=True, is_persistent=True)
+MAIN_KB = _RKB([["🚐 קרוואנים", "🔍 חיפוש"], ["❤️ מועדפים", "⭐ ביקורות"], ["🏠 הקרוואן שלי", "👤 הפרופיל שלי"], ["🛠 אדמין"]], resize_keyboard=True, is_persistent=True)
 async def show_main_menu(update, text="🏠 תפריט ראשי - מה עושים?"):
     if update.callback_query:
         await update.callback_query.message.reply_text(text, reply_markup=MAIN_KB)
     else:
         await update.message.reply_text(text, reply_markup=MAIN_KB)
+
+
+async def my_profile_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    uid = str(u.id)
+    try:
+        _is_admin = is_admin(u.id)
+    except Exception:
+        _is_admin = False
+    try:
+        _oid = _my_oid(u.id)
+    except Exception:
+        _oid = None
+    # הזמנות
+    try:
+        _b = json.load(open(DP("bookings.json"), encoding="utf-8"))
+        _bl = list(_b.values()) if isinstance(_b, dict) else _b
+        _mine = [b for b in _bl if str(b.get("user_id")) == uid or str(b.get("customer_id")) == uid]
+    except Exception:
+        _mine = []
+    # מועדפים
+    try:
+        _f = context.user_data.get("favorites", [])
+        _fav_n = len(_f)
+    except Exception:
+        _fav_n = 0
+    # ביקורות שלי
+    try:
+        _revs = _load_reviews()
+        _my_revs = sum(1 for lst in _revs.values() for r in lst if str(r.get("user_id")) == uid)
+    except Exception:
+        _my_revs = 0
+    role = "👑 אדמין" if _is_admin else ("🏠 בעל קרוואן" if _oid else "🚐 מטייל")
+    txt = f"👤 הפרופיל שלי\n\n👋 {u.first_name or ''} (@{u.username or 'אין'})\n🆔 ID: `{uid}`\n🎭 {role}\n\n📅 הזמנות שלי: {len(_mine)}\n❤️ מועדפים: {_fav_n}\n⭐ ביקורות שכתבתי: {_my_revs}\n\n💡 שלח את ה-ID לבעלים כדי שימצא את ההזמנה שלך."
+    if update.callback_query:
+        await update.callback_query.message.reply_text(txt, parse_mode="Markdown")
+    else:
+        await update.message.reply_text(txt, parse_mode="Markdown")
 
 async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # בזמן ביקורת - אל תפריע, review_text_msg מטפל
@@ -35,7 +73,7 @@ async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_T
         return
     txt = (update.message.text or "").strip()
     # רק כפתורי תפריט - שאר טקסט עובר הלאה
-    if txt not in ["🚐 קרוואנים", "🔍 חיפוש", "❤️ מועדפים", "⭐ ביקורות", "🏠 הקרוואן שלי", "🛠 אדמין"]:
+    if txt not in ["🚐 קרוואנים", "🔍 חיפוש", "❤️ מועדפים", "⭐ ביקורות", "🏠 הקרוואן שלי", "👤 הפרופיל שלי", "🛠 אדמין"]:
         return
     if txt == "🚐 קרוואנים":
         await caravans_cmd(update, context)
@@ -54,6 +92,8 @@ async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_T
         await my_caravan_cmd(update, context)
     elif txt == "🛠 אדמין":
         await admin_cmd(update, context)
+    elif txt == "👤 הפרופיל שלי":
+        await my_profile_cmd(update, context)
     else:
         return
 
