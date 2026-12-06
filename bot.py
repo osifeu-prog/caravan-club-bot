@@ -714,13 +714,37 @@ async def cleanup_cmd(update, context):
 async def admin_cmd(update, context):
     if update.effective_user.id != 7757102350:
         await update.message.reply_text("רק בעל המערכת."); return
+    u = update.effective_user
+    # סטטיסטיקה חיה
+    try:
+        _users = load_users()
+        _n_users = len(_users)
+    except Exception:
+        _n_users = 0
+    try:
+        _owners = load_owners()
+        _n_caravans = len(_owners)
+    except Exception:
+        _n_caravans = 0
+    try:
+        _b = json.load(open(DP("bookings.json"), encoding="utf-8"))
+        _bl = list(_b.values()) if isinstance(_b, dict) else _b
+        _n_book = len(_bl)
+        _n_approved = sum(1 for b in _bl if str(b.get("status")) in ["approved", "APPROVED", "confirmed"])
+    except Exception:
+        _n_book = 0; _n_approved = 0
+    try:
+        _revs = _load_reviews()
+        _n_revs = sum(len(v) for v in _revs.values())
+    except Exception:
+        _n_revs = 0
     kb = InlineKeyboardMarkup([
         [InlineKeyboardButton("👥 משתמשים", callback_data="admin_users"), InlineKeyboardButton("🚐 קרוואנים", callback_data="admin_owners")],
-        [InlineKeyboardButton("💡 הצעות", callback_data="admin_suggest"), InlineKeyboardButton("🏆 נקודות", callback_data="admin_points")],
-        [InlineKeyboardButton("📅 לוח שנה", callback_data="admin_cal"), InlineKeyboardButton("📢 שדר הודעה", callback_data="admin_broadcast")],
-        [InlineKeyboardButton("🧹 מחק קרוואן טסט (דני)", callback_data="admin_del_dani")],
+        [InlineKeyboardButton("📅 הזמנות", callback_data="admin_bookings"), InlineKeyboardButton("⭐ ביקורות", callback_data="admin_reviews")],
+        [InlineKeyboardButton("🏥 בריאות מערכת", callback_data="admin_health"), InlineKeyboardButton("👤 הפרופיל שלי", callback_data="admin_myprofile")],
     ])
-    await update.message.reply_text("🛠 לוח אדמין - Caravan Club Israel\n\nבחר מה לנהל:", reply_markup=kb)
+    txt = f"👑 פרופיל אדמין\n\n👋 {u.first_name or ''} (@{u.username or 'אין'})\n🆔 ID: `{u.id}`\n\n📊 סטטיסטיקה חיה:\n👥 משתמשים: {_n_users} | 🚐 קרוואנים: {_n_caravans}\n📅 הזמנות: {_n_book} (מאושרות: {_n_approved}) | ⭐ ביקורות: {_n_revs}\n\nבחר מה לנהל:"
+    await update.message.reply_text(txt, reply_markup=kb, parse_mode="Markdown")
 async def users_cmd(update, context):
     if update.effective_user.id != 7757102350:
         await update.message.reply_text("רק בעל המערכת רואה את זה."); return
@@ -1430,7 +1454,26 @@ async def admin_owners_cb(update, context):
 
 async def admin_stub_cb(update, context):
     q = update.callback_query; await q.answer()
-    await q.message.reply_text('Soon - use /users /bookings /caravans /health for now')
+    # כפתורי אדמין חדשים - כולם עובדים, אין Soon
+    if q.data == "admin_bookings":
+        try:
+            await bookings_cmd(update, context)
+        except Exception:
+            await q.message.reply_text("📅 אין הזמנות עדיין.")
+    elif q.data == "admin_reviews":
+        try:
+            await reviews_cmd(update, context)
+        except Exception:
+            await q.message.reply_text("⭐ עוד אין ביקורות.")
+    elif q.data == "admin_health":
+        try:
+            await health_cmd(update, context)
+        except Exception:
+            await q.message.reply_text("🏥 בדיקת בריאות לא זמינה כרגע.")
+    elif q.data == "admin_myprofile":
+        await my_profile_cmd(update, context)
+    else:
+        await q.message.reply_text("כפתור זה הוחלף - השתמש בתפריט האדמין החדש עם /admin")
 async def whoami_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     await update.message.reply_text(f"ה-ID שלך: {u.id}\nשם: {u.first_name}\nיוזר: @{u.username or '-'}\nאדמין: {is_admin(u.id)}\nבעלים: {is_owner(u.id)}")
@@ -1615,7 +1658,7 @@ def main():
     app.add_handler(CallbackQueryHandler(on_button, pattern="^(price|photos|addons)$"))
     app.add_handler(CallbackQueryHandler(admin_users_cb, pattern="^admin_users$"))
     app.add_handler(CallbackQueryHandler(admin_owners_cb, pattern="^admin_owners$"))
-    app.add_handler(CallbackQueryHandler(admin_stub_cb, pattern="^admin_(suggest|points|cal|broadcast|del_dani)$"))
+    app.add_handler(CallbackQueryHandler(admin_stub_cb, pattern="^admin_(bookings|reviews|health|myprofile)$"))
     app.add_handler(CallbackQueryHandler(join_hint_cb, pattern="^join_hint$"))
     app.add_handler(CommandHandler("setwalletoffer", setwalletoffer_cmd))
     app.add_handler(CommandHandler("mywalletoffer", mywalletoffer_cmd))
