@@ -39,19 +39,23 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         register_user(update.effective_user)
     except Exception:
         pass
-    kb = [[InlineKeyboardButton("🚐 בחר קרוואן - רשימה", callback_data="back_to_list")]]
+    kb = [
+        [InlineKeyboardButton("🚐 בחר קרוואן - רשימה", callback_data="back_to_list")],
+        [InlineKeyboardButton("📅 בדיקת זמינות", callback_data="check")],
+        [InlineKeyboardButton("🔍 חיפוש וסינון", callback_data="search_menu")],
+        [InlineKeyboardButton("💰 מחירון", callback_data="price")],
+        [InlineKeyboardButton("📸 תמונות", callback_data="photos")],
+        [InlineKeyboardButton("✨ תוספות", callback_data="addons")],
+        [InlineKeyboardButton("➕ הצטרף כבעל קרוואן - /join", callback_data="join_hint")],
+    ]
     try:
-        _oid = _my_oid(update.effective_user.id) if "_my_oid" in dir() else None
-    except:
+        _oid = _my_oid(update.effective_user.id)
+    except Exception:
         _oid = None
     if _oid:
-        kb.append([InlineKeyboardButton("🏠 הפרופיל שלי כבעל קרוואן", callback_data="owner_panel_btn")]),
-          [InlineKeyboardButton("📅 בדיקת זמינות", callback_data="check")],
-          [InlineKeyboardButton("🔍 חיפוש וסינון", callback_data="search_menu")],
-          [InlineKeyboardButton("💰 מחירון", callback_data="price")],
-          [InlineKeyboardButton("📸 תמונות", callback_data="photos")],
-          [InlineKeyboardButton("✨ תוספות", callback_data="addons")],
-          [InlineKeyboardButton("➕ הצטרף כבעל קרוואן - /join", callback_data="join_hint")]]
+        kb.insert(1, [InlineKeyboardButton("🏠 הפרופיל שלי כבעל קרוואן", callback_data="owner_panel_btn")])
+    if is_admin(update.effective_user.id):
+        kb.insert(0, [InlineKeyboardButton("🛠️ פאנל אדמין", callback_data="admin_panel_btn")])
     await update.message.reply_text(start_text() + "\n\n🚐 בחר קרוואן כדי להתחיל:", reply_markup=InlineKeyboardMarkup(kb))
 
 async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -579,6 +583,16 @@ async def coowner_cmd(update, context):
     if pid not in co: co.append(pid)
     save_owners(load_owners())
     await update.message.reply_text(f"✅ שותף {pid} נוסף לקרוואן {o['name']}. עכשיו גם הוא יכול לנהל אותו.")
+async def admin_panel_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    class _FakeMsg:
+        async def reply_text(self, txt, reply_markup=None):
+            await q.message.reply_text(txt, reply_markup=reply_markup)
+    class _FakeUpd:
+        effective_user = update.effective_user
+        message = _FakeMsg()
+    await admin_cmd(_FakeUpd(), context)
+
 async def admin_cmd(update, context):
     if update.effective_user.id != 7757102350:
         await update.message.reply_text("רק בעל המערכת."); return
@@ -1032,6 +1046,13 @@ async def edit_save_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     owners = load_owners()
     o = owners.get(oid, {})
     fid = update.message.photo[-1].file_id
+    if context.user_data.get("edit_field") == "owner_photo":
+        o["owner_photo"] = fid
+        owners[oid] = o
+        save_owners(owners)
+        context.user_data.pop("edit_field", None)
+        await update.message.reply_text("✅ תמונת פרופיל נשמרה!")
+        return ConversationHandler.END
     _cur = o.setdefault("photos", [])
     if len(_cur) >= 10:
         await update.message.reply_text("❌ מקסימום 10 תמונות לקרוואן (מגבלת טלגרם). מחק תמונה או פנה לאדמין.")
@@ -1241,6 +1262,7 @@ def main():
     app.add_handler(CallbackQueryHandler(gallery_cb, pattern="^gallery_"))
     app.add_handler(CommandHandler("reviews", reviews_cmd))
     app.add_handler(CommandHandler("my_caravan", my_caravan_cmd))
+    app.add_handler(CallbackQueryHandler(my_caravan_cb, pattern="^owner_panel_btn$"))
     app.add_handler(ConversationHandler(entry_points=[CallbackQueryHandler(edit_start, pattern="^edit_")], states={EDIT_VALUE: [MessageHandler(filters.TEXT & ~filters.COMMAND, edit_save_text)], EDIT_PHOTO: [MessageHandler(filters.PHOTO, edit_save_photo), CommandHandler("done", edit_done)]}, fallbacks=[CommandHandler("cancel", cancel), CommandHandler("done", edit_done)], per_chat=True, per_user=True, per_message=False))
     app.add_handler(CallbackQueryHandler(review_start_cb, pattern="^review_"))
     app.add_handler(CallbackQueryHandler(review_stars_cb, pattern="^review_stars_"))
@@ -1250,6 +1272,7 @@ def main():
     app.add_handler(CallbackQueryHandler(on_admin_decision, pattern="^(approve_|reject_)"))
     app.add_handler(CommandHandler("health", health_cmd))
     app.add_handler(CommandHandler("admin", admin_cmd))
+    app.add_handler(CallbackQueryHandler(admin_panel_cb, pattern="^admin_panel_btn$"))
     app.add_handler(CommandHandler("bookings", bookings_cmd))
     app.add_handler(CommandHandler("setname", setname_cmd))
     app.add_handler(CommandHandler("photos", photos_cmd))
