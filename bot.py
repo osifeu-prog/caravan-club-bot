@@ -358,7 +358,7 @@ async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     bookings = []
     if os.path.exists(DP("bookings.json")):
         bookings = json.load(open(DP("bookings.json"), encoding="utf-8"))
-    bid = len(bookings) + 1245
+    bid = (max([b.get('id', 0) for b in bookings if isinstance(b, dict)], default=1245) + 1)
     bookings.append({"id": bid, "customer_id": update.effective_user.id if hasattr(update, "effective_user") and update.effective_user else None, **context.user_data, "calc": context.user_data["calc"]})
     json.dump(bookings, open(DP("bookings.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
     await q.message.reply_text(f"🎉 ההזמנה נקלטה! מספר: #{bid}\n💵 תשלום: מזומן באיסוף + צ'ק ערבות\nאדמין יאשר בקרוב.")
@@ -376,7 +376,7 @@ async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
     bookings = []
     if os.path.exists(DP("bookings.json")):
         bookings = json.load(open(DP("bookings.json"), encoding="utf-8"))
-    bid = len(bookings) + 1245
+    bid = (max([b.get('id', 0) for b in bookings if isinstance(b, dict)], default=1245) + 1)
     bookings.append({"id": bid, "customer_id": update.effective_user.id if hasattr(update, "effective_user") and update.effective_user else None, **context.user_data, "calc": context.user_data["calc"]})
     json.dump(bookings, open(DP("bookings.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
     await update.message.reply_text(f"🎉 ההזמנה נקלטה! מספר: #{bid}\nאדמין יאשר בקרוב ותקבל הנחיות תשלום.")
@@ -482,7 +482,16 @@ def load_owners():
 def save_owners(d):
     _json.dump(d, open(DP("owners.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
 def load_users():
-    try: return json.load(open(DP("users.json"), encoding="utf-8"))
+    try:
+        d = json.load(open(DP("users.json"), encoding="utf-8"))
+        if isinstance(d, list):
+            # המרה: רשימה -> מילון לפי id
+            out = {}
+            for x in d:
+                if isinstance(x, dict) and x.get("id") is not None:
+                    out[str(x["id"])] = x
+            return out
+        return d if isinstance(d, dict) else {}
     except: return {}
 def save_users(u):
     json.dump(u, open(DP("users.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
@@ -746,6 +755,30 @@ async def admin_panel_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def cleanup_cmd(update, context):
     if not is_admin(update.effective_user.id):
         return
+    # מחיקת הזמנות טסט עם Placeholder
+    try:
+        import os as _os, json as _json
+        _bp = DP("bookings.json")
+        if _os.path.exists(_bp):
+            _data = _json.load(open(_bp, encoding="utf-8"))
+            _lst = list(_data.values()) if isinstance(_data, dict) else _data
+            _before = len(_lst)
+            _kept = []
+            _deleted = []
+            for _b in _lst:
+                _det = str(_b.get("details", "")) if isinstance(_b, dict) else ""
+                _pid = str(_b.get("people", "")) if isinstance(_b, dict) else ""
+                if isinstance(_b, dict) and (_b.get("id") in [1246, 1247] or "לדוגמה" in _det or "שם מלא | טלפון" in _det or "12.05-15.05" in _pid):
+                    _deleted.append(str(_b.get("id")))
+                else:
+                    _kept.append(_b)
+            if _deleted:
+                _json.dump(_kept, open(_bp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+                await update.message.reply_text(f"🗑 נמחקו הזמנות טסט: {', '.join(_deleted)} (לפני: {_before}, אחרי: {len(_kept)})")
+            else:
+                await update.message.reply_text(f"✅ אין הזמנות טסט למחיקה (סהכ: {_before})")
+    except Exception as _e:
+        await update.message.reply_text(f"⚠️ שגיאה בניקוי הזמנות: {_e}")
     owners = load_owners()
     for oid, o in owners.items():
         for k in list(o.keys()):
