@@ -342,6 +342,18 @@ async def on_deposit(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(f"{PAYMENT_TEXT}\n\nסה\"כ: {total} ₪\nמקדמה 30% עכשיו: {adv} ₪\nיתרה באיסוף: {total-adv} ₪{pay_txt}\n\nבחר איך לשלם:", reply_markup=kb)
     return PAYMENT
 
+CANCEL_RULES = "📋 חוקי ביטול:\n• עד 14 יום לפני האיסוף: החזר מלא של המקדמה\n• 7-13 יום לפני: החזר 50% מהמקדמה\n• פחות מ-7 יום / אי-הגעה: ללא החזר\n• ביטול עקב תקלה בקרוואן: החזר מלא\nביטול בהודעה לאדמין בלבד."
+
+async def cancel_policy_cmd(update, context):
+    await update.message.reply_text(CANCEL_RULES)
+
+async def on_payment_proof(update, context):
+    # לקוח שלח צילום הוכחת העברה בנקאית בזמן PAYMENT
+    context.user_data["payment_proof"] = True
+    context.user_data["payment_proof_photo"] = update.message.photo[-1].file_id if update.message.photo else None
+    await update.message.reply_text("✅ הוכחת העברה התקבלה.\nעכשיו שלח כאן את המילה: שילמתי\nהבעלים יבדוק ויאשר ידנית.")
+    return PAYMENT
+
 async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     if context.user_data.get("payment"):
@@ -353,7 +365,8 @@ async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if method == "מזומן באיסוף":
         await q.message.reply_text("✅ בחרת: 💵 מזומן באיסוף\nמשלמים את מלוא הסכום באיסוף + צ'ק ערבות / צילום צ'ק. לא צריך מקדמה עכשיו.")
     else:
-        await q.message.reply_text(f"✅ בחרת תשלום: {method}\nאחרי ששילמת, שלח כאן 'שילמתי' + צילום מסך.")
+        _extra = "\n\n🏦 העברה בנקאית: העבר לחשבון שפורסם, ואז שלח כאן צילום מסך של ההעברה + המילה: שילמתי\nהבעלים מאשר ידנית לאחר בדיקה." if method == "העברה בנקאית" else ""
+        await q.message.reply_text(f"✅ בחרת תשלום: {method}\nאחרי ששילמת, שלח כאן 'שילמתי' + צילום מסך.{_extra}\n\n{CANCEL_RULES}")
         return PAYMENT
     # מזומן - שומרים הזמנה מיד
     bookings = []
@@ -372,7 +385,15 @@ async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return ConversationHandler.END
 
 async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    context.user_data["payment"] = update.message.text.strip()
+    _txt = update.message.text.strip()
+    # בנקאי: חובה הוכחה לפני שמירה
+    if context.user_data.get("payment") == "העברה בנקאית" and not context.user_data.get("payment_proof"):
+        if "שילמתי" in _txt:
+            await update.message.reply_text("⏳ לא קיבלתי צילום הוכחת העברה.\nשלח כאן צילום מסך של ההעברה, ואז שוב: שילמתי")
+            return PAYMENT
+        await update.message.reply_text("🏦 בחרת העברה בנקאית.\nשלח כאן צילום מסך של ההעברה + המילה: שילמתי")
+        return PAYMENT
+    context.user_data["payment"] = _txt if context.user_data.get("payment") != "העברה בנקאית" else context.user_data.get("payment")
     # Save booking
     bookings = []
     if os.path.exists(DP("bookings.json")):
@@ -385,7 +406,9 @@ async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
         try:
             from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
             _kb = _M([[_B("✅ אשר", callback_data=f"approve_{bid}"), _B("❌ דחה", callback_data=f"reject_{bid}")]])
-            await context.bot.send_message(ADMIN_ID, f"🔔 הזמנה חדשה #{bid}\n{context.user_data}", reply_markup=_kb)
+            _is_bank = context.user_data.get("payment") == "העברה בנקאית"
+            _tag = "🏦 העברה בנקאית - בדוק הוכחה ואשר ידנית" if _is_bank else "🔔 הזמנה חדשה"
+            await context.bot.send_message(ADMIN_ID, f"{_tag} #{bid}\n{context.user_data}\n{CANCEL_RULES}", reply_markup=_kb)
         except Exception: pass
     return ConversationHandler.END
 
@@ -1684,7 +1707,7 @@ def main():
                 ADDONS_S:[CallbackQueryHandler(on_addon_toggle, pattern="^addon_"), CallbackQueryHandler(on_addons_done, pattern="^addons_"), MessageHandler(filters.TEXT & ~filters.COMMAND, on_addons)],
                 DETAILS:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_details)],
                 DEPOSIT:[MessageHandler(filters.PHOTO | filters.TEXT & ~filters.COMMAND, on_deposit)],
-                PAYMENT:[CallbackQueryHandler(on_payment_btn, pattern="^pay_"), MessageHandler(filters.TEXT & ~filters.COMMAND, on_payment)]},
+                PAYMENT:[CallbackQueryHandler(on_payment_btn, pattern="^pay_"), MessageHandler(filters.PHOTO, on_payment_proof), MessageHandler(filters.TEXT & ~filters.COMMAND, on_payment)]},
         fallbacks=[CommandHandler("cancel", cancel)])
     rot = ConversationHandler(per_chat=True, per_user=True, per_message=False, entry_points=[CommandHandler("rotate_token", rotate_start)],
         states={ROTATE_CHECK:[MessageHandler(filters.TEXT & ~filters.COMMAND, rotate_check)],
@@ -1692,6 +1715,7 @@ def main():
         fallbacks=[CommandHandler("cancel", cancel)])
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("cancel", cancel))
+    app.add_handler(CommandHandler("cancel_policy", cancel_policy_cmd))
     app.add_handler(CommandHandler("search", search_cmd))
     app.add_handler(CommandHandler("favorites", favorites_cmd))
     app.add_handler(CallbackQueryHandler(fav_toggle_cb, pattern="^fav_"))
