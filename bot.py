@@ -580,6 +580,27 @@ async def back_to_list_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def join_hint_cb(update, context):
     q = update.callback_query; await q.answer()
     await q.message.reply_text("רוצה להשכיר את הקרוואן שלך? שלח /join ונתחיל - 60 שניות ואתה באוויר.")
+async def admin_users_cb(update, context):
+    q = update.callback_query; await q.answer()
+    u = load_users()
+    lines = ["👥 משתמשים: " + str(len(u))]
+    for x in sorted(u.values(), key=lambda y: y.get("last_seen",""), reverse=True)[:15]:
+        lines.append(str(x.get("name")) + " @ " + str(x.get("username")) + " | " + str(x.get("role")) + " | כניסות: " + str(x.get("visits", 1)))
+    await q.message.reply_text("
+".join(lines) if lines else "אין משתמשים עדיין")
+
+async def admin_owners_cb(update, context):
+    q = update.callback_query; await q.answer()
+    owners = load_owners()
+    lines = ["🚐 קרוואנים: " + str(len(owners))]
+    for k, v in owners.items():
+        lines.append(str(v.get("name")) + " | " + str(v.get("price_mid")) + " ₪ | חסומים: " + str(len(v.get("blocked", []))))
+    await q.message.reply_text("
+".join(lines))
+
+async def admin_stub_cb(update, context):
+    q = update.callback_query; await q.answer()
+    await q.message.reply_text("בקרוב - נבנה את המסך הזה. בינתיים השתמש בפקודות: /users /bookings /caravans /health")
 async def whoami_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     await update.message.reply_text(f"ה-ID שלך: {u.id}\nשם: {u.first_name}\nיוזר: @{u.username or '-'}\nאדמין: {is_admin(u.id)}\nבעלים: {is_owner(u.id)}")
@@ -652,7 +673,7 @@ def main():
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
     app = Application.builder().token(token).build()
     conv = ConversationHandler(per_chat=True, per_user=True, per_message=False,
-        entry_points=[CallbackQueryHandler(on_button)],
+        entry_points=[CallbackQueryHandler(on_button, pattern="^(check|price|photos|addons|pick_hadera|pick_delivery)$")],
         states={DATES:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_dates)],
                 PEOPLE:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_people)],
                 PICKUP:[CallbackQueryHandler(on_pickup_btn)],
@@ -688,6 +709,9 @@ def main():
     app.add_handler(CallbackQueryHandler(book_this_cb, pattern="^book_this$"))
     app.add_handler(CallbackQueryHandler(wallet_guide_btn_cb, pattern="^wallet_guide_btn$"))
     app.add_handler(CallbackQueryHandler(back_to_list_cb, pattern="^back_to_list$"))
+    app.add_handler(CallbackQueryHandler(admin_users_cb, pattern="^admin_users$"))
+    app.add_handler(CallbackQueryHandler(admin_owners_cb, pattern="^admin_owners$"))
+    app.add_handler(CallbackQueryHandler(admin_stub_cb, pattern="^admin_(suggest|points|cal|broadcast|del_dani)$"))
     app.add_handler(CallbackQueryHandler(join_hint_cb, pattern="^join_hint$"))
     app.add_handler(CommandHandler("setwalletoffer", setwalletoffer_cmd))
     app.add_handler(CommandHandler("mywalletoffer", mywalletoffer_cmd))
