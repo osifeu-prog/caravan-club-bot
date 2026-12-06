@@ -1,0 +1,15 @@
+{
+  "7757102350": {
+    "name": "הקראוון של אליהו זהר",
+    "price_mid": 800,
+    "price_weekend": 1200,
+    "photos": [],
+    "blocked": [],
+    "pay": {
+      "wallet": "@Osif83",
+      "bit": "0500000000"
+    },
+    "approved": true,
+    "wallet_discount": 5
+  }
+}

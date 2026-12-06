@@ -1,0 +1,707 @@
+﻿import os, json, requests
+from dotenv import load_dotenv
+load_dotenv()
+
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, filters, ContextTypes, ConversationHandler
+from settings_helper import get_name, start_text, load_settings, save_settings
+from texts import START, PRICE_TEXT, ADDONS_TEXT, DEPOSIT_TEXT, PAYMENT_TEXT
+from pricing import calc_total, ADDONS
+from datetime import date, timedelta
+
+ADMIN_ID = int(os.getenv("ADMIN_ID", "0"))
+TOKEN_FILE = ".env"
+
+# States
+DATES, PEOPLE, PICKUP, ADDONS_S, DETAILS, DEPOSIT, PAYMENT, ROTATE_CHECK, ROTATE_NEW = range(9)
+
+def is_admin(uid): return uid == ADMIN_ID
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    kb = [[InlineKeyboardButton("📅 בדיקת זמינות", callback_data="check")],
+          [InlineKeyboardButton("💰 מחירון", callback_data="price")],
+          [InlineKeyboardButton("📸 תמונות", callback_data="photos")],
+          [InlineKeyboardButton("✨ תוספות", callback_data="addons")]]
+    await update.message.reply_text(start_text() + "\n\n🚐 בחר קרוואן כדי להתחיל:", reply_markup=InlineKeyboardMarkup(kb))
+
+async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    if q.data == "price": await q.message.reply_text(PRICE_TEXT)
+    elif q.data == "addons": await q.message.reply_text(ADDONS_TEXT)
+    elif q.data == "photos":
+        s = load_settings()
+        if not s.get("photos"):
+            await q.message.reply_text("עדיין אין תמונות. בקרוב נעלה גלריה מלאה.")
+        else:
+            await q.message.reply_text(f"גלריה של {get_name()} - {len(s['photos'])} תמונות")
+            for ph in s["photos"][:5]:
+                try: await q.message.reply_photo(photo=open(ph, "rb"))
+                except Exception: pass
+    elif q.data == "check":
+        await q.message.reply_text("שלח תאריכים בפורמט: 12.06-15.06\nלדוגמה: 12.06-15.06")
+        return DATES
+    return ConversationHandler.END
+
+async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        a,b = update.message.text.strip().split("-")
+        d1 = date(2026, int(a.split(".")[1]), int(a.split(".")[0]))
+        d2 = date(2026, int(b.split(".")[1]), int(b.split(".")[0]))
+        days = [(d1 + timedelta(days=i)) for i in range((d2-d1).days)]
+        if len(days) < 2: await update.message.reply_text("מינימום 2 לילות. נסה שוב: 12.06-15.06"); return DATES
+        import json as _j, os as _o
+        blocked = _j.load(open("blocked.json", encoding="utf-8")) if _o.path.exists("blocked.json") else []
+        _dates_str = [str(x) for x in days]
+        if any(d in blocked for d in _dates_str):
+            await update.message.reply_text("❌ מצטער, חלק מהתאריכים האלה כבר תפוסים. נסה תאריכים אחרים: 12.06-15.06"); return DATES
+        r = calc_total(days)
+        context.user_data.update({"dates": [str(x) for x in days], "calc": r})
+        await update.message.reply_text(f"✅ פנוי לבדיקה!\n{len(days)} לילות\nבסיס: {r['base']} ₪\nהנחה {r['discount_pct']}%: -{r['discount_amount']} ₪\nסה\"כ: {r['total']} ₪\n\nכמה נוסעים? שלח מספר: 2 / 4 / 6")
+        return PEOPLE
+    except Exception:
+        await update.message.reply_text("פורמט לא תקין. שלח כך: 12.06-15.06"); return DATES
+
+async def on_people(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data["people"] = update.message.text.strip()
+    kb = [[InlineKeyboardButton("📍 איסוף מחדרה", callback_data="pick_hadera")],
+          [InlineKeyboardButton("🚚 הובלה ליעד", callback_data="pick_delivery")]]
+    await update.message.reply_text("איך רוצה לקבל את הקרוואן?", reply_markup=InlineKeyboardMarkup(kb))
+    return PICKUP
+
+async def on_pickup_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    context.user_data["pickup"] = "חדרה" if q.data=="pick_hadera" else "הובלה"
+    items = list(ADDONS.values())
+    txt = "\n".join([f"{i+1}. {v['label']} - {v['price']} ₪" for i,v in enumerate(items)])
+    await q.message.reply_text(f"תוספות - שלח מספרים עם פסיק, לדוגמה: 1,2\n{txt}\nאו שלח 0 בלי תוספות")
+    return ADDONS_S
+
+async def on_addons(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data["addons_raw"] = update.message.text.strip()
+    await update.message.reply_text("פרטים להזמנה - שלח בשורה אחת:\nשם מלא | טלפון | מספר רישיון\nלדוגמה: ישראל ישראלי | 0500000000 | 1234567")
+    return DETAILS
+
+async def on_details(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data["details"] = update.message.text.strip()
+    await update.message.reply_text(DEPOSIT_TEXT)
+    return DEPOSIT
+
+async def on_deposit(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    # Accept photo OR text "אביא באיסוף"
+    if update.message.photo:
+        context.user_data["deposit"] = "צילום צ'ק נשלח"
+    else:
+        context.user_data["deposit"] = update.message.text.strip()
+    total = context.user_data["calc"]["total"]
+    adv = round(total * 0.3)
+    s = load_settings()
+    pay = s.get("pay_info", {})
+    bit = pay.get("bit", "לא הוגדר - פנה לאדמין")
+    bank = pay.get("bank", "לא הוגדר")
+    card = pay.get("card", "")
+    pay_txt = f"\n\n💳 לתשלום מקדמה:\nביט: {bit}\nהעברה: {bank}"
+    if card: pay_txt += f"\nכרטיס: {card}"
+    pay_txt += "\n\nאחרי ששילמת, שלח כאן 'שילמתי' + צילום מסך."
+    await update.message.reply_text(f"{PAYMENT_TEXT}\n\nסה\"כ: {total} ₪\nמקדמה 30% עכשיו: {adv} ₪\nיתרה באיסוף: {total-adv} ₪{pay_txt}")
+    return PAYMENT
+
+async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data["payment"] = update.message.text.strip()
+    # Save booking
+    bookings = []
+    if os.path.exists("bookings.json"):
+        bookings = json.load(open("bookings.json", encoding="utf-8"))
+    bid = len(bookings) + 1245
+    bookings.append({"id": bid, **context.user_data, "calc": context.user_data["calc"]})
+    json.dump(bookings, open("bookings.json","w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    await update.message.reply_text(f"🎉 ההזמנה נקלטה! מספר: #{bid}\nאדמין יאשר בקרוב ותקבל הנחיות תשלום.")
+    if ADMIN_ID:
+        try:
+            from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+            _kb = _M([[_B("✅ אשר", callback_data=f"approve_{bid}"), _B("❌ דחה", callback_data=f"reject_{bid}")]])
+            await context.bot.send_message(ADMIN_ID, f"🔔 הזמנה חדשה #{bid}\n{context.user_data}", reply_markup=_kb)
+        except Exception: pass
+    return ConversationHandler.END
+
+async def admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id): return
+    await update.message.reply_text("אדמין: /bookings = רשימת הזמנות\n/rotate_token = החלפת טוקן")
+
+async def bookings_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id): return
+    if not os.path.exists("bookings.json"): await update.message.reply_text("אין הזמנות עדיין."); return
+    data = json.load(open("bookings.json", encoding="utf-8"))
+    txt = "\n\n".join([f"#{b['id']} | {b.get('dates')} | {b.get('details')} | {b.get('calc')}" for b in data[-10:]])
+    await update.message.reply_text(txt or "אין הזמנות")
+
+# --- Token rotation: admin only, 2 steps ---
+async def rotate_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("אין גישה."); return ConversationHandler.END
+    await update.message.reply_text("החלפת טוקן:\nשלח את 4 התווים האחרונים של הטוקן הנוכחי לאימות.")
+    return ROTATE_CHECK
+
+async def rotate_check(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    cur = os.getenv("BOT_TOKEN","")
+    if update.message.text.strip() != cur[-4:]:
+        await update.message.reply_text("אימות נכשל. נסה שוב /rotate_token"); return ConversationHandler.END
+    await update.message.reply_text("אימות עבר ✅\nעכשיו שלח את הטוקן החדש המלא (מבוטפאדר).")
+    return ROTATE_NEW
+
+async def rotate_new(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    new_token = update.message.text.strip()
+    # Validate via Telegram API
+    try:
+        r = requests.get(f"https://api.telegram.org/bot{new_token}/getMe", timeout=10)
+        if not r.ok: raise Exception("getMe failed")
+        botname = r.json()["result"]["username"]
+    except Exception:
+        await update.message.reply_text("טוקן חדש לא תקין. לא נשמר. נסה שוב."); return ConversationHandler.END
+    # Save to .env - replace BOT_TOKEN line
+    lines = open(TOKEN_FILE, encoding="utf-8").read().splitlines() if os.path.exists(TOKEN_FILE) else []
+    lines = [l for l in lines if not l.startswith("BOT_TOKEN=")]
+    lines.append(f"BOT_TOKEN={new_token}")
+    open(TOKEN_FILE,"w",encoding="utf-8").write("\n".join(lines)+"\n")
+    # Delete the message containing the new token for safety
+    try: await update.message.delete()
+    except Exception: pass
+    await update.message.reply_text(f"✅ טוקן חדש נשמר לבוט @{botname}\nעצור את הבוט (Ctrl+C) והפעל מחדש כדי שיעלה עם הטוקן החדש.")
+    return ConversationHandler.END
+
+async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("בוטל."); return ConversationHandler.END
+
+
+
+# --- Multi-owner helpers ---
+import json as _json, os as _os
+def load_owners():
+    return _json.load(open("owners.json", encoding="utf-8")) if _os.path.exists("owners.json") else {}
+def save_owners(d):
+    _json.dump(d, open("owners.json","w",encoding="utf-8"), ensure_ascii=False, indent=2)
+def load_users():
+    try: return json.load(open("users.json", encoding="utf-8"))
+    except: return {}
+def save_users(u):
+    json.dump(u, open("users.json","w",encoding="utf-8"), ensure_ascii=False, indent=2)
+def set_user_phone(uid, phone):
+    u = load_users()
+    if str(uid) in u: u[str(uid)]["phone"] = phone; save_users(u)
+def set_user_stage(uid, stage):
+    u = load_users()
+    if str(uid) in u: u[str(uid)]["stage"] = stage; save_users(u)
+def load_points():
+    try: return json.load(open("points.json", encoding="utf-8"))
+    except: return {}
+def save_points(p_):
+    json.dump(p_, open("points.json","w",encoding="utf-8"), ensure_ascii=False, indent=2)
+def add_points(uid, pts, reason=""):
+    p_ = load_points(); uid = str(uid)
+    cur = p_.get(uid, {"points": 0, "tier": "new", "history": []})
+    cur["points"] += pts
+    cur["history"].append({"pts": pts, "reason": reason})
+    # דרגות
+    if cur["points"] >= 3000: cur["tier"] = "partner"
+    elif cur["points"] >= 1500: cur["tier"] = "vip"
+    elif cur["points"] >= 500: cur["tier"] = "regular"
+    else: cur["tier"] = "new"
+    p_[uid] = cur; save_points(p_); return cur
+def register_user(user, role=None, source=None):
+    u = load_users()
+    uid = str(user.id)
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    if uid not in u:
+        u[uid] = {"id": user.id, "name": user.first_name, "username": user.username, "first_seen": now, "last_seen": now, "role": role or "visitor", "visits": 1, "source": source, "completed_onboarding": False}
+    else:
+        u[uid]["last_seen"] = now
+        u[uid]["visits"] = u[uid].get("visits", 0) + 1
+        u[uid]["name"] = user.first_name
+        u[uid]["username"] = user.username
+        if role and u[uid].get("role") == "visitor": u[uid]["role"] = role
+    save_users(u)
+    return u[uid]
+def get_owner(uid):
+    return load_owners().get(str(uid))
+def is_owner(uid):
+    return str(uid) in load_owners()
+
+# --- Admin: name + photos ---
+async def setname_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("אין גישה."); return
+    if not context.args:
+        await update.message.reply_text(f"שם נוכחי: {get_name()}\nשימוש: /setname השם החדש"); return
+    new_name = " ".join(context.args)
+    s = load_settings(); s["bot_name"] = new_name; save_settings(s)
+    await update.message.reply_text(f"✅ השם שונה ל: {new_name}")
+
+async def addphoto_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("אין גישה."); return
+    await update.message.reply_text("שלח עכשיו תמונה אחת - היא תתווסף לגלריה.")
+    return 99
+
+async def on_admin_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id): return ConversationHandler.END
+    if not update.message.photo: return ConversationHandler.END
+    import time
+    fn = f"photos/{int(time.time())}.jpg"
+    f = await update.message.photo[-1].get_file()
+    await f.download_to_drive(fn)
+    s = load_settings(); s.setdefault("photos", []).append(fn); save_settings(s)
+    await update.message.reply_text(f"✅ תמונה נוספה לגלריה. סה\"כ: {len(s['photos'])} תמונות.\nלצפייה: /photos")
+    return ConversationHandler.END
+
+async def photos_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    s = load_settings()
+    if not s.get("photos"):
+        await update.message.reply_text("אין תמונות עדיין. אדמין: /addphoto"); return
+    await update.message.reply_text(f"גלריה - {get_name()} - {len(s['photos'])} תמונות")
+    for ph in s["photos"]:
+        try: await update.message.reply_photo(photo=open(ph, "rb"))
+        except Exception: pass
+
+async def delphotos_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id): return
+    s = load_settings(); s["photos"] = []; save_settings(s)
+    await update.message.reply_text("🗑 כל התמונות נמחקו מהגלריה.")
+
+
+# --- Calendar: block / unblock ---
+async def block_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id): return
+    if not context.args:
+        await update.message.reply_text("שימוש: /block 12.06-15.06\nלחסימת תאריכים תפוסים"); return
+    import json as _j, os as _o
+    from datetime import date as _d, timedelta as _td
+    blocked = _j.load(open("blocked.json", encoding="utf-8")) if _o.path.exists("blocked.json") else []
+    try:
+        a,b = context.args[0].split("-")
+        d1 = _d(2026, int(a.split(".")[1]), int(a.split(".")[0]))
+        d2 = _d(2026, int(b.split(".")[1]), int(b.split(".")[0]))
+        days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
+        for d in days:
+            if d not in blocked: blocked.append(d)
+        _j.dump(blocked, open("blocked.json","w",encoding="utf-8"))
+        await update.message.reply_text(f"✅ נחסם: {context.args[0]} ({len(days)} לילות)")
+    except Exception:
+        await update.message.reply_text("פורמט לא תקין. דוגמה: /block 12.06-15.06")
+
+async def unblock_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id): return
+    if not context.args:
+        await update.message.reply_text("שימוש: /unblock 12.06-15.06"); return
+    import json as _j, os as _o
+    from datetime import date as _d, timedelta as _td
+    blocked = _j.load(open("blocked.json", encoding="utf-8")) if _o.path.exists("blocked.json") else []
+    try:
+        a,b = context.args[0].split("-")
+        d1 = _d(2026, int(a.split(".")[1]), int(a.split(".")[0]))
+        d2 = _d(2026, int(b.split(".")[1]), int(b.split(".")[0]))
+        days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
+        blocked = [d for d in blocked if d not in days]
+        _j.dump(blocked, open("blocked.json","w",encoding="utf-8"))
+        await update.message.reply_text(f"✅ שוחרר: {context.args[0]}")
+    except Exception:
+        await update.message.reply_text("פורמט לא תקין. דוגמה: /unblock 12.06-15.06")
+
+async def points_cmd(update, context):
+    p_ = load_points(); cur = p_.get(str(update.effective_user.id), {"points": 0, "tier": "new"})
+    tiers = {"new": "מטייל חדש 🌱", "regular": "מטייל קבוע 🚐", "vip": "VIP ⭐", "partner": "שותף 👑"}
+    await update.message.reply_text(f"🏆 מועדון לקוחות\n\nנקודות שלך: {cur['points']}\nדרגה: {tiers.get(cur['tier'], cur['tier'])}\n\nכל לילה = 10 נקודות\nתשלום בארנק = כפול\nהבאת חבר שהזמין = 100 נקודות\n\n500 = מטייל קבוע | 1500 = VIP (5% קבוע) | 3000 = שותף (10%)")
+async def calendar_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id): return
+    import json as _j, os as _o
+    blocked = _j.load(open("blocked.json", encoding="utf-8")) if _o.path.exists("blocked.json") else []
+    await update.message.reply_text("📅 תאריכים חסומים:\n" + ("\n".join(sorted(blocked)) if blocked else "הכל פנוי"))
+
+
+# --- Payment settings ---
+async def setpay_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id): return
+    # Usage: /setpay bit 0500000000 | /setpay bank פרטים | /setpay card לינק
+    if len(context.args) < 2:
+        s = load_settings(); pay = s.get("pay_info", {})
+        await update.message.reply_text(f"פרטי תשלום נוכחיים:\nביט: {pay.get('bit','-')}\nהעברה: {pay.get('bank','-')}\nכרטיס: {pay.get('card','-')}\n\nשימוש:\n/setpay bit 0500000000\n/setpay bank בנק ... חשבון ...\n/setpay card https://...")
+        return
+    key = context.args[0].lower()
+    val = " ".join(context.args[1:])
+    s = load_settings(); s.setdefault("pay_info", {})[key] = val; save_settings(s)
+    await update.message.reply_text(f"✅ נשמר: {key} = {val}")
+
+async def payinfo_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id): return
+    s = load_settings(); pay = s.get("pay_info", {})
+    await update.message.reply_text(f"ביט: {pay.get('bit','-')}\nהעברה: {pay.get('bank','-')}\nכרטיס: {pay.get('card','-')}")
+
+
+# --- Owner: register + manage own caravan ---
+async def owner_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    uid = str(update.effective_user.id)
+    owners = load_owners()
+    if uid in owners:
+        o = owners[uid]
+        await update.message.reply_text(f"אתה כבר בעלים ✅\nהקרוואן שלך: {o.get('name','-')}\n\nפקודות שלך:\n/mycaravan [שם] - שינוי שם\n/myprice [800] - מחיר אמצע שבוע\n/myprice_weekend [1200] - מחיר סופש\n/myphotos - צפייה\n/mycalendar - תאריכים חסומים שלך\n/mypay - פרטי תשלום שלך")
+        return
+    await update.message.reply_text("ברוך הבא כבעל קרוואן! 🚐\nשלח את שם הקרוואן שלך, לדוגמה:\nהקראוון של דני")
+    return 100
+
+async def owner_register_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    uid = str(update.effective_user.id)
+    owners = load_owners()
+    owners[uid] = {"name": update.message.text.strip(), "price_mid": 800, "price_weekend": 1200, "photos": [], "blocked": [], "pay": {}, "approved": True}
+    save_owners(owners)
+    await update.message.reply_text(f"✅ נרשמת כבעלים!\nהקרוואן שלך: {owners[uid]['name']}\n\nעכשיו הגדר:\n/myprice 800\n/mypay - הגדר ביט\n/addphoto - העלה תמונה (תתווסף לשלך)")
+    return ConversationHandler.END
+
+async def mycaravan_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_owner(update.effective_user.id):
+        await update.message.reply_text("קודם תירשם: /owner"); return
+    if not context.args:
+        await update.message.reply_text(f"הקרוואן שלך: {get_owner(update.effective_user.id)['name']}\nשינוי: /mycaravan השם החדש"); return
+    owners = load_owners(); owners[str(update.effective_user.id)]["name"] = " ".join(context.args); save_owners(owners)
+    await update.message.reply_text(f"✅ שם הקרוואן שלך שונה ל: {' '.join(context.args)}")
+
+async def myprice_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_owner(update.effective_user.id):
+        await update.message.reply_text("קודם תירשם: /owner"); return
+    if not context.args:
+        o = get_owner(update.effective_user.id)
+        await update.message.reply_text(f"המחיר שלך:\nאמצע שבוע: {o['price_mid']} ₪\nסופש: {o['price_weekend']} ₪\n\nשינוי: /myprice 900\n/myprice_weekend 1300"); return
+    try:
+        owners = load_owners(); owners[str(update.effective_user.id)]["price_mid"] = int(context.args[0]); save_owners(owners)
+        await update.message.reply_text(f"✅ מחיר אמצע שבוע שלך: {context.args[0]} ₪")
+    except Exception: await update.message.reply_text("שלח מספר, לדוגמה: /myprice 900")
+
+async def myprice_weekend_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_owner(update.effective_user.id): return
+    try:
+        owners = load_owners(); owners[str(update.effective_user.id)]["price_weekend"] = int(context.args[0]); save_owners(owners)
+        await update.message.reply_text(f"✅ מחיר סופש שלך: {context.args[0]} ₪")
+    except Exception: await update.message.reply_text("דוגמה: /myprice_weekend 1300")
+
+async def mycalendar_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_owner(update.effective_user.id): return
+    o = get_owner(update.effective_user.id)
+    await update.message.reply_text("📅 חסומים שלך:\n" + ("\n".join(o.get("blocked", [])) if o.get("blocked") else "הכל פנוי") + "\n\nחסימה: /myblock 20.06-23.06\nשחרור: /myunblock 20.06-23.06")
+
+async def myblock_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_owner(update.effective_user.id): return
+    if not context.args: await update.message.reply_text("דוגמה: /myblock 20.06-23.06"); return
+    from datetime import date as _d, timedelta as _td
+    try:
+        a,b = context.args[0].split("-")
+        d1 = _d(2026, int(a.split(".")[1]), int(a.split(".")[0])); d2 = _d(2026, int(b.split(".")[1]), int(b.split(".")[0]))
+        days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
+        owners = load_owners(); o = owners[str(update.effective_user.id)]
+        for d in days:
+            if d not in o["blocked"]: o["blocked"].append(d)
+        save_owners(owners)
+        await update.message.reply_text(f"✅ חסמת {context.args[0]} בקרוואן שלך")
+    except Exception: await update.message.reply_text("פורמט: /myblock 20.06-23.06")
+
+async def myunblock_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_owner(update.effective_user.id): return
+    from datetime import date as _d, timedelta as _td
+    try:
+        a,b = context.args[0].split("-")
+        d1 = _d(2026, int(a.split(".")[1]), int(a.split(".")[0])); d2 = _d(2026, int(b.split(".")[1]), int(b.split(".")[0]))
+        days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
+        owners = load_owners(); o = owners[str(update.effective_user.id)]; o["blocked"] = [d for d in o["blocked"] if d not in days]; save_owners(owners)
+        await update.message.reply_text(f"✅ שחררת {context.args[0]}")
+    except Exception: await update.message.reply_text("פורמט: /myunblock 20.06-23.06")
+
+async def suggest_cmd(update, context):
+    txt = " ".join(context.args) if context.args else ""
+    if not txt: await update.message.reply_text("שימוש: /suggest מה חסר לך במערכת?"); return
+    # שמור לקובץ הצעות
+    import json as _j
+    try: s = _j.load(open("suggestions.json", encoding="utf-8"))
+    except: s = []
+    s.append({"user": update.effective_user.id, "name": update.effective_user.first_name, "text": txt})
+    _j.dump(s, open("suggestions.json","w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    await update.message.reply_text("✅ תודה! ההצעה נשמרה ותיבדק. זה בדיוק איך המערכת משתפרת.")
+async def coowner_cmd(update, context):
+    o = get_owner(update.effective_user.id)
+    if not o: await update.message.reply_text("אתה עוד לא בעלים. /join קודם."); return
+    if not context.args: await update.message.reply_text("שימוש: /coowner <ID של השותף>\nהשותף צריך לשלוח /whoami קודם ולתת לך את ה-ID שלו."); return
+    try: pid = int(context.args[0])
+    except: await update.message.reply_text("ID חייב להיות מספר."); return
+    co = o.setdefault("coowners", [])
+    if pid not in co: co.append(pid)
+    save_owners(load_owners())
+    await update.message.reply_text(f"✅ שותף {pid} נוסף לקרוואן {o['name']}. עכשיו גם הוא יכול לנהל אותו.")
+async def admin_cmd(update, context):
+    if update.effective_user.id != 7757102350:
+        await update.message.reply_text("רק בעל המערכת."); return
+    kb = InlineKeyboardMarkup([
+        [InlineKeyboardButton("👥 משתמשים", callback_data="admin_users"), InlineKeyboardButton("🚐 קרוואנים", callback_data="admin_owners")],
+        [InlineKeyboardButton("💡 הצעות", callback_data="admin_suggest"), InlineKeyboardButton("🏆 נקודות", callback_data="admin_points")],
+        [InlineKeyboardButton("📅 לוח שנה", callback_data="admin_cal"), InlineKeyboardButton("📢 שדר הודעה", callback_data="admin_broadcast")],
+        [InlineKeyboardButton("🧹 מחק קרוואן טסט (דני)", callback_data="admin_del_dani")],
+    ])
+    await update.message.reply_text("🛠 לוח אדמין - Caravan Club Israel\n\nבחר מה לנהל:", reply_markup=kb)
+async def users_cmd(update, context):
+    if update.effective_user.id != 7757102350:
+        await update.message.reply_text("רק בעל המערכת רואה את זה."); return
+    u = load_users()
+    visitors = sum(1 for x in u.values() if x.get("role")=="visitor")
+    customers = sum(1 for x in u.values() if x.get("role")=="customer")
+    owners = sum(1 for x in u.values() if x.get("role")=="owner")
+    partners = sum(1 for x in u.values() if x.get("role")=="partner")
+    lines = [f"👥 סהכ משתמשים: {len(u)}", f"👀 מבקרים: {visitors} | 🛒 לקוחות: {customers} | 🚐 בעלים: {owners} | 🤝 שותפים: {partners}", ""]
+    for x in sorted(u.values(), key=lambda y: y.get("last_seen",""), reverse=True)[:20]:
+        lines.append(f"{x.get('name')} @{x.get('username')} | {x.get('role')} | כניסות: {x.get('visits')} | אחרון: {x.get('last_seen')}")
+    await update.message.reply_text("\n".join(lines))
+async def iam_cmd(update, context):
+    # המשתמש בוחר תפקיד - זה האונבורדינג
+    kb = InlineKeyboardMarkup([[InlineKeyboardButton("🛒 אני רוצה לטייל - לקוח", callback_data="role_customer")],[InlineKeyboardButton("🚐 יש לי קרוואן להשכרה - בעלים", callback_data="role_owner")],[InlineKeyboardButton("🤝 אני שותף בקרוואן קיים", callback_data="role_partner")]])
+    await update.message.reply_text("מי אתה? זה יתאים לך את הבוט:", reply_markup=kb)
+async def role_cb(update, context):
+    q = update.callback_query; await q.answer()
+    role = q.data.replace("role_", "")
+    u = register_user(q.from_user, role=role)
+    # עדכון תפקיד סופי
+    users = load_users(); users[str(q.from_user.id)]["role"] = role; users[str(q.from_user.id)]["completed_onboarding"] = True; save_users(users)
+    if role == "customer":
+        await q.message.reply_text("מעולה! אתה לקוח.\n\n🚐 /caravans - לראות קרוואנים\n📅 שלח תאריכים - לבדוק זמינות\n\nמה תרצה לעשות עכשיו?", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🚐 לראות קרוואנים", callback_data="show_caravans")]]))
+    elif role == "owner":
+        await q.message.reply_text("מעולה! אתה בעל קרוואן.\n\n60 שניות ואתה באוויר - /join להתחיל.")
+    else:
+        await q.message.reply_text("מעולה! אתה שותף.\n\nשלח לבעל הקרוואן את ה-ID שלך - הוא יוסיף אותך עם /coowner\n\nה-ID שלך: " + str(q.from_user.id) + "\n\nאו שלח /whoami לראות אותו שוב.")
+async def mypay_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_owner(update.effective_user.id): return
+    if len(context.args) < 2:
+        o = get_owner(update.effective_user.id); pay = o.get("pay", {})
+        await update.message.reply_text(f"התשלום שלך:\nביט: {pay.get('bit','-')}\nהעברה: {pay.get('bank','-')}\nארנק טלגרם: {pay.get('wallet','-')}\nTON: {pay.get('ton','-')}\n\nהגדרה:\n/mypay bit 0500000000\n/mypay bank פרטים\n/mypay wallet @היוזר-שלך\n/mypay ton UQ...\n\nהנחת ארנק שלך: {o.get('wallet_discount', 5)}% - שינוי: /mywalletoffer 5"); return
+    owners = load_owners(); owners[str(update.effective_user.id)].setdefault("pay", {})[context.args[0]] = " ".join(context.args[1:]); save_owners(owners)
+    await update.message.reply_text(f"✅ נשמר תשלום שלך: {context.args[0]}")
+
+async def owners_list_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id): return
+    owners = load_owners()
+    if not owners: await update.message.reply_text("אין בעלים עדיין."); return
+    txt = "\n\n".join([f"{v['name']} | ID:{k} | {v['price_mid']}/{v['price_weekend']} ₪ | חסומים:{len(v.get('blocked',[]))}" for k,v in owners.items()])
+    await update.message.reply_text("👥 בעלים:\n\n" + txt)
+
+
+# --- Wallet: discount + guide ---
+async def walletguide_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        txt = open("wallet_guide.txt", encoding="utf-8").read()
+    except Exception:
+        txt = "ארנק טלגרם: https://t.me/wallet - פתח, אמת, טען TON/USDT, ושלם."
+    await update.message.reply_text(txt)
+
+async def setwalletoffer_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    # Admin: /setwalletoffer 5  -> 5% discount for wallet payers
+    if not is_admin(update.effective_user.id): return
+    if not context.args:
+        s = load_settings()
+        await update.message.reply_text(f"הנחת ארנק נוכחית: {s.get('wallet_discount', 5)}%\nשינוי: /setwalletoffer 5  (0 = בלי הנחה, 10 = 10%)")
+        return
+    try:
+        s = load_settings(); s["wallet_discount"] = int(context.args[0]); save_settings(s)
+        await update.message.reply_text(f"✅ הנחת ארנק עודכנה ל: {context.args[0]}%")
+    except Exception: await update.message.reply_text("שלח מספר, לדוגמה: /setwalletoffer 5")
+
+async def mywalletoffer_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    # Owner: /mywalletoffer 5
+    if not is_owner(update.effective_user.id): return
+    if not context.args:
+        o = get_owner(update.effective_user.id)
+        await update.message.reply_text(f"הנחת ארנק שלך: {o.get('wallet_discount', 5)}%\nשינוי: /mywalletoffer 5")
+        return
+    try:
+        owners = load_owners(); owners[str(update.effective_user.id)]["wallet_discount"] = int(context.args[0]); save_owners(owners)
+        await update.message.reply_text(f"✅ הנחת ארנק שלך: {context.args[0]}%")
+    except Exception: await update.message.reply_text("דוגמה: /mywalletoffer 5")
+
+
+# --- Customer: choose caravan ---
+async def caravans_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    owners = load_owners()
+    # Hide demo owners unless you are admin testing
+    if not is_admin(update.effective_user.id):
+        owners = {k:v for k,v in owners.items() if not v.get("demo")}
+    if not owners:
+        await update.message.reply_text("עדיין אין קרוואנים. נסה שוב בקרוב."); return
+    kb = []
+    for oid, o in owners.items():
+        wd = o.get("wallet_discount", load_settings().get("wallet_discount", 5))
+        kb.append([_B(f"{o['name']} - מ-{o['price_mid']} ₪ | ארנק -{wd}% ⭐", callback_data=f"choose_{oid}")])
+    await update.message.reply_text("🚐 בחר קרוואן:", reply_markup=_M(kb))
+
+async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    q = update.callback_query; await q.answer()
+    oid = q.data.replace("choose_", "")
+    o = load_owners().get(oid)
+    if not o:
+        await q.message.reply_text("הקרוואן לא נמצא."); return
+    context.user_data["caravan_id"] = oid
+    context.user_data["caravan_name"] = o["name"]
+    wd = o.get("wallet_discount", load_settings().get("wallet_discount", 5))
+    wprice = round(o["price_mid"] * (1 - wd/100))
+    pay = o.get("pay", {})
+    _wallet_line = f"\n💳 ארנק טלגרם: {pay.get('wallet','-')} (https://t.me/wallet)" if pay.get("wallet") else ""
+    _ton_line = f"\n💳 TON: {pay.get('ton','-')}" if pay.get("ton") else ""
+    _bit_line = f"\n💳 ביט: {pay.get('bit','-')}" if pay.get("bit") else ""
+    txt = f"{o['name']}\n\n💰 אמצע שבוע: {o['price_mid']} ₪\n💰 סופש: {o['price_weekend']} ₪\n⭐ בארנק טלגרם: מ-{wprice} ₪ (חסכת {wd}%){_bit_line}{_wallet_line}{_ton_line}\n\n📅 חסומים: {len(o.get('blocked', []))} תאריכים\n📸 תמונות: {len(o.get('photos', []))}"
+    kb = _M([[_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
+    await q.message.reply_text(txt, reply_markup=kb)
+
+async def book_this_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    # Jump into existing booking flow - reuse /start booking by sending start text
+    await q.message.reply_text(f"ממשיכים להזמנה של {context.user_data.get('caravan_name','הקרוואן')} - שלח תאריכים לדוגמה: 12.06-15.06")
+    return DATES
+
+async def wallet_guide_btn_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    try: txt = open("wallet_guide.txt", encoding="utf-8").read()
+    except Exception: txt = "ארנק טלגרם: https://t.me/wallet"
+    await q.message.reply_text(txt)
+
+async def back_to_list_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    # Re-show list
+    owners = load_owners()
+    if not is_admin(q.from_user.id):
+        owners = {k:v for k,v in owners.items() if not v.get("demo")}
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    kb = [[_B(f"{o['name']} - מ-{o['price_mid']} ₪", callback_data=f"choose_{oid}")] for oid, o in owners.items()]
+    await q.message.reply_text("🚐 בחר קרוואן:", reply_markup=_M(kb))
+
+
+async def whoami_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    await update.message.reply_text(f"ה-ID שלך: {u.id}\nשם: {u.first_name}\nיוזר: @{u.username or '-'}\nאדמין: {is_admin(u.id)}\nבעלים: {is_owner(u.id)}")
+
+
+# --- Owner Wizard: 3 questions, buttons only ---
+async def owner_wizard_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    kb = _M([[_B("כן, בוא נתחיל 🚐", callback_data="wiz_start")]])
+    await update.message.reply_text("ברוך הבא! רוצה להשכיר את הקרוואן שלך?\n60 שניות ואתה באוויר.", reply_markup=kb)
+    return 200
+
+async def wiz_name_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    await q.message.reply_text("איך קוראים לקרוואן שלך?\nשלח שם, לדוגמה: הקראוון של דני")
+    return 201
+
+async def wiz_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    context.user_data["wiz_name"] = update.message.text.strip()
+    kb = _M([[_B("700 ₪", callback_data="wiz_p700"), _B("800 ₪", callback_data="wiz_p800")], [_B("900 ₪", callback_data="wiz_p900"), _B("1,200 ₪", callback_data="wiz_p1200")]])
+    await update.message.reply_text("כמה ללילה באמצע שבוע?", reply_markup=kb)
+    return 202
+
+async def wiz_price_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    price = int(q.data.replace("wiz_p", ""))
+    context.user_data["wiz_price"] = price
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    kb = _M([[_B("דלג בינתיים ⏭", callback_data="wiz_skip_pay")]])
+    await q.message.reply_text("לאן לשלם לך?\nשלח מספר ביט, או ארנק טלגרם (@יוזר), או כתובת TON (UQ...).\nאו לחץ דלג.", reply_markup=kb)
+    return 203
+
+async def wiz_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    uid = str(update.effective_user.id)
+    owners = load_owners()
+    _txt = update.message.text.strip()
+    _pay = {}
+    if _txt.startswith("@"): _pay = {"wallet": _txt}
+    elif _txt.startswith("UQ") or _txt.startswith("EQ"): _pay = {"ton": _txt}
+    else: _pay = {"bit": _txt}
+    owners[uid] = {"name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": _pay, "approved": True, "wallet_discount": 5}
+    save_owners(owners)
+    await update.message.reply_text(f"✅ מוכן! הקרוואן שלך באוויר.\n\n{owners[uid]['name']}\nמחיר: {owners[uid]['price_mid']} ₪ ללילה")
+    return ConversationHandler.END
+
+async def wiz_skip_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    uid = str(update.effective_user.id)
+    owners = load_owners()
+    owners[uid] = {"name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": {}, "approved": True}
+    save_owners(owners)
+    await q.message.reply_text(f"✅ מוכן! הקרוואן שלך באוויר.\n\n{owners[uid]['name']}\n\nאפשר להוסיף ביט אחר כך: /mypay bit 0500000000")
+    return ConversationHandler.END
+
+async def invite_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    botname = (await context.bot.get_me()).username
+    await update.message.reply_text(f"🔗 לינק הזמנה לחברים בעלי קרוואנים:\n\nhttps://t.me/{botname}?start=owner\n\nשלח להם את זה בווטסאפ. הם ילחצו, יירשמו ב-60 שניות, ואתה תראה אותם ב-/owners")
+
+def main():
+    token = os.getenv("BOT_TOKEN","")
+    if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
+    app = Application.builder().token(token).build()
+    conv = ConversationHandler(per_chat=True, per_user=True, per_message=False,
+        entry_points=[CallbackQueryHandler(on_button)],
+        states={DATES:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_dates)],
+                PEOPLE:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_people)],
+                PICKUP:[CallbackQueryHandler(on_pickup_btn)],
+                ADDONS_S:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_addons)],
+                DETAILS:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_details)],
+                DEPOSIT:[MessageHandler(filters.PHOTO | filters.TEXT & ~filters.COMMAND, on_deposit)],
+                PAYMENT:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_payment)]},
+        fallbacks=[CommandHandler("cancel", cancel)])
+    rot = ConversationHandler(per_chat=True, per_user=True, per_message=False, entry_points=[CommandHandler("rotate_token", rotate_start)],
+        states={ROTATE_CHECK:[MessageHandler(filters.TEXT & ~filters.COMMAND, rotate_check)],
+                ROTATE_NEW:[MessageHandler(filters.TEXT & ~filters.COMMAND, rotate_new)]},
+        fallbacks=[CommandHandler("cancel", cancel)])
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("admin", admin))
+    app.add_handler(CommandHandler("bookings", bookings_cmd))
+    app.add_handler(CommandHandler("setname", setname_cmd))
+    app.add_handler(CommandHandler("photos", photos_cmd))
+    app.add_handler(CommandHandler("delphotos", delphotos_cmd))
+    app.add_handler(CommandHandler("block", block_cmd))
+    app.add_handler(CommandHandler("unblock", unblock_cmd))
+    app.add_handler(CommandHandler("calendar", calendar_cmd))
+    app.add_handler(CommandHandler("points", points_cmd))
+    app.add_handler(CommandHandler("setpay", setpay_cmd))
+    app.add_handler(CommandHandler("payinfo", payinfo_cmd))
+    app.add_handler(CommandHandler("walletguide", walletguide_cmd))
+    app.add_handler(CommandHandler("caravans", caravans_cmd))
+    app.add_handler(CommandHandler("whoami", whoami_cmd))
+    app.add_handler(CommandHandler("join", owner_wizard_start))
+    app.add_handler(CommandHandler("invite", invite_cmd))
+    app.add_handler(ConversationHandler(entry_points=[CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], states={200: [CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], 201: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_name)], 202: [CallbackQueryHandler(wiz_price_btn, pattern="^wiz_p")], 203: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_pay), CallbackQueryHandler(wiz_skip_pay, pattern="^wiz_skip_pay$")]}, fallbacks=[CommandHandler("cancel", cancel)], per_chat=True, per_user=True, per_message=False))
+    app.add_handler(CallbackQueryHandler(choose_caravan_cb, pattern="^choose_"))
+    app.add_handler(CallbackQueryHandler(book_this_cb, pattern="^book_this$"))
+    app.add_handler(CallbackQueryHandler(wallet_guide_btn_cb, pattern="^wallet_guide_btn$"))
+    app.add_handler(CallbackQueryHandler(back_to_list_cb, pattern="^back_to_list$"))
+    app.add_handler(CommandHandler("setwalletoffer", setwalletoffer_cmd))
+    app.add_handler(CommandHandler("mywalletoffer", mywalletoffer_cmd))
+    app.add_handler(CommandHandler("owner", owner_cmd))
+    app.add_handler(CommandHandler("mycaravan", mycaravan_cmd))
+    app.add_handler(CommandHandler("myprice", myprice_cmd))
+    app.add_handler(CommandHandler("myprice_weekend", myprice_weekend_cmd))
+    app.add_handler(CommandHandler("mycalendar", mycalendar_cmd))
+    app.add_handler(CommandHandler("myblock", myblock_cmd))
+    app.add_handler(CommandHandler("myunblock", myunblock_cmd))
+    app.add_handler(CommandHandler("mypay", mypay_cmd))
+    app.add_handler(CommandHandler("users", users_cmd))
+    app.add_handler(CommandHandler("admin", admin_cmd))
+    app.add_handler(CommandHandler("iam", iam_cmd))
+    app.add_handler(CallbackQueryHandler(role_cb, pattern="^role_"))
+    app.add_handler(CommandHandler("coowner", coowner_cmd))
+    app.add_handler(CommandHandler("suggest", suggest_cmd))
+    app.add_handler(CommandHandler("owners", owners_list_cmd))
+    app.add_handler(ConversationHandler(entry_points=[CommandHandler("owner", owner_cmd)], states={100: [MessageHandler(filters.TEXT & ~filters.COMMAND, owner_register_name)]}, fallbacks=[CommandHandler("cancel", cancel)]))
+    app.add_handler(ConversationHandler(entry_points=[CommandHandler("addphoto", addphoto_cmd)], states={99: [MessageHandler(filters.PHOTO, on_admin_photo)]}, fallbacks=[CommandHandler("cancel", cancel)]))
+    app.add_handler(rot)
+    app.add_handler(conv)
+    _o = load_owners()
+    import os as _os2
+    _admin = _os2.getenv("ADMIN_ID", "0")
+    if _admin not in _o:
+        _o[_admin] = {"name": "הקראוון של אליהו זהר", "price_mid": 800, "price_weekend": 1200, "photos": [], "blocked": [], "pay": {}, "approved": True}; save_owners(_o)
+    print("Caravan bot running...")
+    app.run_polling()
+
+if __name__ == "__main__":
+    main()

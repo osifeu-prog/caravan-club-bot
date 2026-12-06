@@ -1,0 +1,12 @@
+﻿.env
+.env_backup*
+.env.*
+__pycache__/
+.venv/
+*.pyc
+*.log
+fix_*.py
+patch_*.py
+del_*.py
+*_backup*.json
+*_backup*.py
