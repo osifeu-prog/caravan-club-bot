@@ -72,6 +72,19 @@ async def my_profile_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(txt, parse_mode="Markdown")
 
 
+
+async def owners_group_btn_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    # משתמש ב-owners_group_cmd עם Fake update
+    class _FakeMsg:
+        async def reply_text(self, txt, reply_markup=None, parse_mode=None):
+            await q.message.reply_text(txt, reply_markup=reply_markup, parse_mode=parse_mode)
+    class _FakeUpd:
+        effective_user = update.effective_user
+        message = _FakeMsg()
+        callback_query = None
+    await owners_group_cmd(_FakeUpd(), context)
+
 async def community_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     kb = _M([[_B("👥 הצטרף לקהילת המטיילים", url=GROUP_TRAVELERS)], [_B("🏕 קבוצת בעלים (לבעלים בלבד)", url=GROUP_OWNERS)], [_B("🏠 חזרה לתפריט", callback_data="back_to_menu")]])
@@ -176,6 +189,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("💰 מחירון", callback_data="price")],
         [InlineKeyboardButton("📸 תמונות", callback_data="photos")],
         [InlineKeyboardButton("✨ תוספות", callback_data="addons")],
+        [InlineKeyboardButton("👥 קהילת המטיילים", url=GROUP_TRAVELERS)],
+        [InlineKeyboardButton("🏕 קבוצת בעלים", callback_data="owners_group_btn")],
         [InlineKeyboardButton("➕ הצטרף כבעל קרוואן - /join", callback_data="join_hint")],
     ]
     try:
@@ -1652,7 +1667,8 @@ def main():
     app.add_handler(CallbackQueryHandler(guest_gallery_cb, pattern="^guest_gallery_"))
     app.add_handler(CallbackQueryHandler(back_to_menu_cb, pattern="^back_to_menu$"))
     app.add_handler(CommandHandler("community", community_cmd))
-    app.add_handler(CommandHandler("owners", owners_group_cmd))
+    app.add_handler(CommandHandler("owners_group", owners_group_cmd))
+    app.add_handler(CallbackQueryHandler(owners_group_btn_cb, pattern="^owners_group_btn$"))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, main_menu_text_handler))
     # תפריט המבורגר - פקודות שמופיעות ב- /
     app.add_handler(CommandHandler("reviews", reviews_cmd))
