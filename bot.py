@@ -30,7 +30,13 @@ async def show_main_menu(update, text="🏠 תפריט ראשי - מה עושי�
         await update.message.reply_text(text, reply_markup=MAIN_KB)
 
 async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    # בזמן ביקורת - אל תפריע, review_text_msg מטפל
+    if context.user_data.get("review_oid") or context.user_data.get("review_awaiting_photos"):
+        return
     txt = (update.message.text or "").strip()
+    # רק כפתורי תפריט - שאר טקסט עובר הלאה
+    if txt not in ["🚐 קרוואנים", "🔍 חיפוש", "❤️ מועדפים", "⭐ ביקורות", "🏠 הקרוואן שלי", "🛠 אדמין"]:
+        return
     if txt == "🚐 קרוואנים":
         await caravans_cmd(update, context)
     elif txt == "🔍 חיפוש":
@@ -109,6 +115,11 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if is_admin(update.effective_user.id):
         kb.insert(0, [InlineKeyboardButton("🛠️ פאנל אדמין", callback_data="admin_panel_btn")])
     await update.message.reply_text(start_text() + "\n\n🚐 בחר קרוואן כדי להתחיל:", reply_markup=InlineKeyboardMarkup(kb))
+    # מקלדת קבועה - הודעה שנייה, נשארת למטה תמיד
+    try:
+        await update.message.reply_text("🏠 תפריט קבוע למטה 👇 - תמיד אפשר לחזור מכאן", reply_markup=MAIN_KB)
+    except Exception:
+        pass
 
 async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
