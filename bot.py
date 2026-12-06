@@ -776,7 +776,7 @@ async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     _ton_line = ""  # TON = ארנק טלגרם, אותו ארנק - לא מציגים פעמיים
     _bit_line = f"\n💳 ביט: {pay.get('bit','-')}" if pay.get("bit") else ""
     txt = f"{o['name']}\n\n💰 אמצע שבוע: {o['price_mid']} ₪\n💰 סופש: {o['price_weekend']} ₪\n⭐ בארנק טלגרם: מ-{wprice} ₪ (חסכת {wd}%){_bit_line}{_wallet_line}{_ton_line}\n\n📅 חסומים: {len(o.get('blocked', []))} תאריכים\n📸 תמונות: {len(o.get('photos', []))}"
-    kb = _M([[_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("🗓️ יומן פנויות 14 יום", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0")], [_B("📤 שתף את הקרוואן", callback_data=f"share_{oid}")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
+    kb = _M([[_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("🗓️ יומן פנויות 14 יום", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0")], [_B("📤 שתף את הקרוואן", callback_data=f"share_{oid}")], [_B("📸 תמונות גולשים", callback_data=f"guest_gallery_{oid}_0"), _B("⭐ ביקורות", callback_data=f"reviews_{oid}")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
     _owner_photo = o.get("owner_photo")
     if _owner_photo:
         try:
@@ -1191,6 +1191,49 @@ async def edit_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("✅ סיימנו עם התמונות. ראה הכל עם /my_caravan")
     return ConversationHandler.END
 
+async def guest_gallery_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    q = update.callback_query; await q.answer()
+    parts = q.data.replace("guest_gallery_", "").split("_")
+    oid = parts[0]
+    idx = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
+    # אוסף כל תמונות הגולשים מכל הביקורות המאושרות
+    try:
+        import json as _j, os as _o
+        _rev_path = DP("reviews.json") if "DP(" in "DP" else "data/reviews.json"
+        _revs = []
+        for _p in ["data/reviews.json", "reviews.json"]:
+            if _o.path.exists(_p):
+                try:
+                    _d = _j.load(open(_p, encoding="utf-8"))
+                    if isinstance(_d, dict):
+                        _revs = _d.get(oid, [])
+                    elif isinstance(_d, list):
+                        _revs = [r for r in _d if str(r.get("oid")) == str(oid)]
+                    break
+                except Exception:
+                    pass
+    except Exception:
+        _revs = []
+    # גם מבעלים - אם אין ביקורות, הצג הודעה
+    photos = []
+    for r in _revs:
+        if r.get("approved", True):
+            for ph in r.get("photos", []):
+                photos.append((ph, r))
+    if not photos:
+        await q.message.reply_text("📸 עוד אין תמונות גולשים לקרוואן הזה.\nהייתם שם? אחרי הזמנה תוכלו להעלות תמונות מהטיול!")
+        return
+    idx = idx % len(photos)
+    ph, r = photos[idx]
+    stars = "⭐" * int(r.get("stars", 5))
+    txt = f"📸 תמונות גולשים - {idx+1}/{len(photos)}\n{stars}\n{r.get('text','')[:200]}\n👤 {r.get('user_name','גולש')}"
+    kb = _M([[_B("⬅️", callback_data=f"guest_gallery_{oid}_{idx-1}"), _B(f"{idx+1}/{len(photos)}", callback_data="noop"), _B("➡️", callback_data=f"guest_gallery_{oid}_{idx+1}")], [_B("⬅️ חזרה לכרטיס", callback_data=f"choose_{oid}")]])
+    try:
+        await q.message.reply_photo(photo=ph, caption=txt, reply_markup=kb)
+    except Exception:
+        await q.message.reply_text(txt, reply_markup=kb)
+
 async def share_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     q = update.callback_query; await q.answer()
@@ -1405,6 +1448,7 @@ def main():
     app.add_handler(CallbackQueryHandler(calendar_cb, pattern="^cal_"))
     app.add_handler(CallbackQueryHandler(gallery_cb, pattern="^gallery_"))
     app.add_handler(CallbackQueryHandler(share_cb, pattern="^share_"))
+    app.add_handler(CallbackQueryHandler(guest_gallery_cb, pattern="^guest_gallery_"))
     app.add_handler(CommandHandler("reviews", reviews_cmd))
     app.add_handler(CommandHandler("my_caravan", my_caravan_cmd))
     app.add_handler(CallbackQueryHandler(my_caravan_cb, pattern="^owner_panel_btn$"))
