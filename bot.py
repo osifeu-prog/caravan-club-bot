@@ -1,4 +1,7 @@
 ﻿import os, json, requests
+DATA_DIR = os.getenv("DATA_DIR", "/data" if os.path.exists("/data") else ".")
+def DP(n):
+    return os.path.join(DATA_DIR, n)
 from dotenv import load_dotenv
 load_dotenv()
 
@@ -56,7 +59,7 @@ async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
         days = [(d1 + timedelta(days=i)) for i in range((d2-d1).days)]
         if len(days) < 2: await update.message.reply_text("מינימום 2 לילות. נסה שוב: 12.06-15.06"); return DATES
         import json as _j, os as _o
-        blocked = _j.load(open("blocked.json", encoding="utf-8")) if _o.path.exists("blocked.json") else []
+        blocked = _j.load(open(DP("blocked.json"), encoding="utf-8")) if _o.path.exists(DP("blocked.json")) else []
         _dates_str = [str(x) for x in days]
         if any(d in blocked for d in _dates_str):
             await update.message.reply_text("❌ מצטער, חלק מהתאריכים האלה כבר תפוסים. נסה תאריכים אחרים: 12.06-15.06"); return DATES
@@ -115,11 +118,11 @@ async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["payment"] = update.message.text.strip()
     # Save booking
     bookings = []
-    if os.path.exists("bookings.json"):
-        bookings = json.load(open("bookings.json", encoding="utf-8"))
+    if os.path.exists(DP("bookings.json")):
+        bookings = json.load(open(DP("bookings.json"), encoding="utf-8"))
     bid = len(bookings) + 1245
     bookings.append({"id": bid, **context.user_data, "calc": context.user_data["calc"]})
-    json.dump(bookings, open("bookings.json","w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    json.dump(bookings, open(DP("bookings.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
     await update.message.reply_text(f"🎉 ההזמנה נקלטה! מספר: #{bid}\nאדמין יאשר בקרוב ותקבל הנחיות תשלום.")
     if ADMIN_ID:
         try:
@@ -131,8 +134,8 @@ async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def bookings_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id): return
-    if not os.path.exists("bookings.json"): await update.message.reply_text("אין הזמנות עדיין."); return
-    data = json.load(open("bookings.json", encoding="utf-8"))
+    if not os.path.exists(DP("bookings.json")): await update.message.reply_text("אין הזמנות עדיין."); return
+    data = json.load(open(DP("bookings.json"), encoding="utf-8"))
     txt = "\n\n".join([f"#{b['id']} | {b.get('dates')} | {b.get('details')} | {b.get('calc')}" for b in data[-10:]])
     await update.message.reply_text(txt or "אין הזמנות")
 
@@ -178,14 +181,14 @@ async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # --- Multi-owner helpers ---
 import json as _json, os as _os
 def load_owners():
-    return _json.load(open("owners.json", encoding="utf-8")) if _os.path.exists("owners.json") else {}
+    return _json.load(open(DP("owners.json"), encoding="utf-8")) if _os.path.exists(DP("owners.json")) else {}
 def save_owners(d):
-    _json.dump(d, open("owners.json","w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    _json.dump(d, open(DP("owners.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
 def load_users():
-    try: return json.load(open("users.json", encoding="utf-8"))
+    try: return json.load(open(DP("users.json"), encoding="utf-8"))
     except: return {}
 def save_users(u):
-    json.dump(u, open("users.json","w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    json.dump(u, open(DP("users.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
 def set_user_phone(uid, phone):
     u = load_users()
     if str(uid) in u: u[str(uid)]["phone"] = phone; save_users(u)
@@ -193,10 +196,10 @@ def set_user_stage(uid, stage):
     u = load_users()
     if str(uid) in u: u[str(uid)]["stage"] = stage; save_users(u)
 def load_points():
-    try: return json.load(open("points.json", encoding="utf-8"))
+    try: return json.load(open(DP("points.json"), encoding="utf-8"))
     except: return {}
 def save_points(p_):
-    json.dump(p_, open("points.json","w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    json.dump(p_, open(DP("points.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
 def add_points(uid, pts, reason=""):
     p_ = load_points(); uid = str(uid)
     cur = p_.get(uid, {"points": 0, "tier": "new", "history": []})
@@ -276,7 +279,7 @@ async def block_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("שימוש: /block 12.06-15.06\nלחסימת תאריכים תפוסים"); return
     import json as _j, os as _o
     from datetime import date as _d, timedelta as _td
-    blocked = _j.load(open("blocked.json", encoding="utf-8")) if _o.path.exists("blocked.json") else []
+    blocked = _j.load(open(DP("blocked.json"), encoding="utf-8")) if _o.path.exists(DP("blocked.json")) else []
     try:
         a,b = context.args[0].split("-")
         d1 = _d(2026, int(a.split(".")[1]), int(a.split(".")[0]))
@@ -284,7 +287,7 @@ async def block_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
         for d in days:
             if d not in blocked: blocked.append(d)
-        _j.dump(blocked, open("blocked.json","w",encoding="utf-8"))
+        _j.dump(blocked, open(DP("blocked.json"),"w",encoding="utf-8"))
         await update.message.reply_text(f"✅ נחסם: {context.args[0]} ({len(days)} לילות)")
     except Exception:
         await update.message.reply_text("פורמט לא תקין. דוגמה: /block 12.06-15.06")
@@ -295,14 +298,14 @@ async def unblock_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("שימוש: /unblock 12.06-15.06"); return
     import json as _j, os as _o
     from datetime import date as _d, timedelta as _td
-    blocked = _j.load(open("blocked.json", encoding="utf-8")) if _o.path.exists("blocked.json") else []
+    blocked = _j.load(open(DP("blocked.json"), encoding="utf-8")) if _o.path.exists(DP("blocked.json")) else []
     try:
         a,b = context.args[0].split("-")
         d1 = _d(2026, int(a.split(".")[1]), int(a.split(".")[0]))
         d2 = _d(2026, int(b.split(".")[1]), int(b.split(".")[0]))
         days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
         blocked = [d for d in blocked if d not in days]
-        _j.dump(blocked, open("blocked.json","w",encoding="utf-8"))
+        _j.dump(blocked, open(DP("blocked.json"),"w",encoding="utf-8"))
         await update.message.reply_text(f"✅ שוחרר: {context.args[0]}")
     except Exception:
         await update.message.reply_text("פורמט לא תקין. דוגמה: /unblock 12.06-15.06")
@@ -314,7 +317,7 @@ async def points_cmd(update, context):
 async def calendar_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id): return
     import json as _j, os as _o
-    blocked = _j.load(open("blocked.json", encoding="utf-8")) if _o.path.exists("blocked.json") else []
+    blocked = _j.load(open(DP("blocked.json"), encoding="utf-8")) if _o.path.exists(DP("blocked.json")) else []
     await update.message.reply_text("📅 תאריכים חסומים:\n" + ("\n".join(sorted(blocked)) if blocked else "הכל פנוי"))
 
 
