@@ -20,6 +20,41 @@ load_dotenv()
 
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, filters, ContextTypes, ConversationHandler
+# --- תפריט קבוע ---
+from telegram import ReplyKeyboardMarkup as _RKB
+MAIN_KB = _RKB([["🚐 קרוואנים", "🔍 חיפוש"], ["❤️ מועדפים", "⭐ ביקורות"], ["🏠 הקרוואן שלי", "🛠 אדמין"]], resize_keyboard=True, is_persistent=True)
+async def show_main_menu(update, text="🏠 תפריט ראשי - מה עושים?"):
+    if update.callback_query:
+        await update.callback_query.message.reply_text(text, reply_markup=MAIN_KB)
+    else:
+        await update.message.reply_text(text, reply_markup=MAIN_KB)
+
+async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    txt = (update.message.text or "").strip()
+    if txt == "🚐 קרוואנים":
+        await caravans_cmd(update, context)
+    elif txt == "🔍 חיפוש":
+        await update.message.reply_text("🔍 חיפוש - בחר סינון:", reply_markup=MAIN_KB)
+        # מפעיל את תפריט חיפוש אם קיים
+        try:
+            await search_cmd(update, context)
+        except Exception:
+            pass
+    elif txt == "❤️ מועדפים":
+        await favorites_cmd(update, context)
+    elif txt == "⭐ ביקורות":
+        await reviews_cmd(update, context)
+    elif txt == "🏠 הקרוואן שלי":
+        await my_caravan_cmd(update, context)
+    elif txt == "🛠 אדמין":
+        await admin_cmd(update, context)
+    else:
+        return
+
+async def back_to_menu_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer("חוזר לתפריט ✅")
+    await show_main_menu(update)
+
 from settings_helper import get_name, start_text, load_settings, save_settings
 from texts import START, PRICE_TEXT, ADDONS_TEXT, DEPOSIT_TEXT, PAYMENT_TEXT
 from pricing import calc_total, ADDONS
@@ -902,6 +937,7 @@ async def review_finish_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     o = load_owners().get(oid, {})
     avg, n = _avg_rating(oid)
     await update.message.reply_text(f"✅ תודה על הביקורת!\n⭐ דירוג ממוצע ל-{o.get('name','הקרוואן')}: {avg} ({n} ביקורות)\n📸 {len(photos)} תמונות נוספו לקרוסלת גולשים.")
+    await show_main_menu(update, "🏠 חזרת לתפריט הראשי - מה הלאה?")
 
 async def review_skip_photos_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["review_photos"] = []
@@ -1452,10 +1488,15 @@ async def health_cmd(update, context):
     except Exception as e:
         msg = 'HEALTH ERROR: ' + str(e)
     await update.message.reply_text(msg)
+async def post_init(app):
+    from telegram import BotCommand as _BC
+    await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_caravan', '🏠 הקרוואן שלי'), _BC('admin', '🛠 פאנל אדמין'), _BC('cancel', '❌ ביטול')])
+    print('BOT COMMANDS SET')
+
 def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
-    app = Application.builder().token(token).build()
+    app = Application.builder().token(token).post_init(post_init).build()
     conv = ConversationHandler(per_chat=True, per_user=True, per_message=False,
         entry_points=[CallbackQueryHandler(on_button, pattern="^check$"), CallbackQueryHandler(book_this_cb, pattern="^book_this$")],
         states={DATES:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_dates)],
@@ -1479,6 +1520,9 @@ def main():
     app.add_handler(CallbackQueryHandler(gallery_cb, pattern="^gallery_"))
     app.add_handler(CallbackQueryHandler(share_cb, pattern="^share_"))
     app.add_handler(CallbackQueryHandler(guest_gallery_cb, pattern="^guest_gallery_"))
+    app.add_handler(CallbackQueryHandler(back_to_menu_cb, pattern="^back_to_menu$"))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, main_menu_text_handler))
+    # תפריט המבורגר - פקודות שמופיעות ב- /
     app.add_handler(CommandHandler("reviews", reviews_cmd))
     app.add_handler(CommandHandler("my_caravan", my_caravan_cmd))
     app.add_handler(CallbackQueryHandler(my_caravan_cb, pattern="^owner_panel_btn$"))
