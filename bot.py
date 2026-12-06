@@ -1103,19 +1103,62 @@ async def edit_save_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return EDIT_VALUE
     owners = load_owners()
     o = owners.get(oid, {})
+    # ערך ישן לתצוגה
+    if field in ("bit","wallet","ton"):
+        _old = o.get("pay", {}).get(field, "-")
+    else:
+        _old = o.get(field, "-")
+    # שמור כממתין לאישור - לא שומר עדיין
+    context.user_data["pending_field"] = field
+    context.user_data["pending_val"] = val
+    context.user_data["pending_oid"] = oid
+    from telegram import InlineKeyboardButton as _B2, InlineKeyboardMarkup as _M2
+    kb = _M2([[_B2("✅ מאשר שינוי", callback_data="confirm_edit"), _B2("❌ מבטל", callback_data="cancel_edit")]])
+    await update.message.reply_text(f"🔍 בדוק לפני שמירה:\n\nמשנה: {field}\nמ-{_old}\nל-{val}\n\nהאם לאשר?", reply_markup=kb)
+    return EDIT_CONFIRM
+
+async def confirm_edit_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    field = context.user_data.get("pending_field")
+    val = context.user_data.get("pending_val")
+    oid = context.user_data.get("pending_oid")
+    if not field or val is None or not oid:
+        await q.message.reply_text("אין שינוי ממתין.")
+        return ConversationHandler.END
+    owners = load_owners()
+    o = owners.get(oid, {})
     if field in ("bit","wallet","ton"):
         o.setdefault("pay", {})[field] = val
     elif field in ("price_mid","price_weekend","passengers","beds"):
-        if not val.isdigit():
-            await update.message.reply_text("שלח רק מספר, לדוגמה: 800")
-            return EDIT_VALUE
         o[field] = int(val)
     else:
         o[field] = val
     owners[oid] = o
     save_owners(owners)
+    # יומן שינויים
+    try:
+        import json as _json, pathlib as _pathlib, datetime as _dt
+        _log = _pathlib.Path("data/audit_log.json")
+        _log.parent.mkdir(parents=True, exist_ok=True)
+        _arr = _json.loads(_log.read_text(encoding="utf-8")) if _log.exists() else []
+        _arr.append({"time": _dt.datetime.now().isoformat(), "oid": oid, "uid": update.effective_user.id, "field": field, "new": str(val)})
+        _log.write_text(_json.dumps(_arr, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+    context.user_data.pop("pending_field", None)
+    context.user_data.pop("pending_val", None)
+    context.user_data.pop("pending_oid", None)
     context.user_data.pop("edit_field", None)
-    await update.message.reply_text(f"✅ נשמר: {field} = {val}\nראה הכל עם /my_caravan")
+    await q.message.reply_text(f"✅ נשמר: {field} = {val}\nראה הכל עם /my_caravan")
+    return ConversationHandler.END
+
+async def cancel_edit_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    context.user_data.pop("pending_field", None)
+    context.user_data.pop("pending_val", None)
+    context.user_data.pop("pending_oid", None)
+    context.user_data.pop("edit_field", None)
+    await q.message.reply_text("❌ השינוי בוטל. שום דבר לא נשמר.")
     return ConversationHandler.END
 
 async def edit_save_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1342,7 +1385,7 @@ def main():
     app.add_handler(CommandHandler("reviews", reviews_cmd))
     app.add_handler(CommandHandler("my_caravan", my_caravan_cmd))
     app.add_handler(CallbackQueryHandler(my_caravan_cb, pattern="^owner_panel_btn$"))
-    app.add_handler(ConversationHandler(entry_points=[CallbackQueryHandler(edit_start, pattern="^edit_")], states={EDIT_VALUE: [MessageHandler(filters.TEXT & ~filters.COMMAND, edit_save_text)], EDIT_PHOTO: [MessageHandler(filters.PHOTO, edit_save_photo), CommandHandler("done", edit_done)]}, fallbacks=[CommandHandler("cancel", cancel), CommandHandler("done", edit_done)], per_chat=True, per_user=True, per_message=False))
+    app.add_handler(ConversationHandler(entry_points=[CallbackQueryHandler(edit_start, pattern="^edit_")], states={EDIT_VALUE: [MessageHandler(filters.TEXT & ~filters.COMMAND, edit_save_text)], EDIT_CONFIRM: [CallbackQueryHandler(confirm_edit_cb, pattern="^confirm_edit$"), CallbackQueryHandler(cancel_edit_cb, pattern="^cancel_edit$")], EDIT_PHOTO: [MessageHandler(filters.PHOTO, edit_save_photo), CommandHandler("done", edit_done)]}, fallbacks=[CommandHandler("cancel", cancel), CommandHandler("done", edit_done)], per_chat=True, per_user=True, per_message=False))
     app.add_handler(CallbackQueryHandler(review_start_cb, pattern="^review_"))
     app.add_handler(CallbackQueryHandler(review_stars_cb, pattern="^review_stars_"))
     app.add_handler(CallbackQueryHandler(search_cmd, pattern="^search_menu$"))
