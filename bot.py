@@ -18,10 +18,12 @@ DATES, PEOPLE, PICKUP, ADDONS_S, DETAILS, DEPOSIT, PAYMENT, ROTATE_CHECK, ROTATE
 def is_admin(uid): return uid == ADMIN_ID
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    kb = [[InlineKeyboardButton("📅 בדיקת זמינות", callback_data="check")],
+    kb = [[InlineKeyboardButton("🚐 בחר קרוואן - רשימה", callback_data="back_to_list")],
+          [InlineKeyboardButton("📅 בדיקת זמינות", callback_data="check")],
           [InlineKeyboardButton("💰 מחירון", callback_data="price")],
           [InlineKeyboardButton("📸 תמונות", callback_data="photos")],
-          [InlineKeyboardButton("✨ תוספות", callback_data="addons")]]
+          [InlineKeyboardButton("✨ תוספות", callback_data="addons")],
+          [InlineKeyboardButton("➕ הצטרף כבעל קרוואן - /join", callback_data="join_hint")]]
     await update.message.reply_text(start_text() + "\n\n🚐 בחר קרוואן כדי להתחיל:", reply_markup=InlineKeyboardMarkup(kb))
 
 async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -575,6 +577,9 @@ async def back_to_list_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await q.message.reply_text("🚐 בחר קרוואן:", reply_markup=_M(kb))
 
 
+async def join_hint_cb(update, context):
+    q = update.callback_query; await q.answer()
+    await q.message.reply_text("רוצה להשכיר את הקרוואן שלך? שלח /join ונתחיל - 60 שניות ואתה באוויר.")
 async def whoami_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     await update.message.reply_text(f"ה-ID שלך: {u.id}\nשם: {u.first_name}\nיוזר: @{u.username or '-'}\nאדמין: {is_admin(u.id)}\nבעלים: {is_owner(u.id)}")
@@ -683,6 +688,7 @@ def main():
     app.add_handler(CallbackQueryHandler(book_this_cb, pattern="^book_this$"))
     app.add_handler(CallbackQueryHandler(wallet_guide_btn_cb, pattern="^wallet_guide_btn$"))
     app.add_handler(CallbackQueryHandler(back_to_list_cb, pattern="^back_to_list$"))
+    app.add_handler(CallbackQueryHandler(join_hint_cb, pattern="^join_hint$"))
     app.add_handler(CommandHandler("setwalletoffer", setwalletoffer_cmd))
     app.add_handler(CommandHandler("mywalletoffer", mywalletoffer_cmd))
     app.add_handler(CommandHandler("owner", owner_cmd))
