@@ -640,8 +640,49 @@ async def wiz_price_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     price = int(q.data.replace("wiz_p", ""))
     context.user_data["wiz_price"] = price
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    kb = _M([[_B("2 👥", callback_data="wiz_pass2"), _B("4 👥", callback_data="wiz_pass4"), _B("6 👥", callback_data="wiz_pass6")]])
+    await q.message.reply_text("כמה נוסעים הקרוואן מארח? 👥", reply_markup=kb)
+    return 204
+
+async def wiz_pass_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    context.user_data["wiz_passengers"] = int(q.data.replace("wiz_pass", ""))
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    kb = _M([[_B("1 🛏", callback_data="wiz_bed1"), _B("2 🛏", callback_data="wiz_bed2"), _B("3 🛏", callback_data="wiz_bed3")]])
+    await q.message.reply_text(f"✅ {context.user_data['wiz_passengers']} נוסעים. כמה מיטות? 🛏", reply_markup=kb)
+    return 205
+
+async def wiz_bed_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    context.user_data["wiz_beds"] = int(q.data.replace("wiz_bed", ""))
+    await q.message.reply_text(f"✅ {context.user_data['wiz_beds']} מיטות. מה המידות? 📐\nשלח כמו: 6.5x2.2  או  דלג")
+    return 206
+
+async def wiz_size(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data["wiz_size"] = update.message.text.strip()
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    kb = _M([[_B("❄ מזגן", callback_data="wiz_am_ac"), _B("🍳 מטבח", callback_data="wiz_am_kitchen")], [_B("🚿 מקלחת", callback_data="wiz_am_shower"), _B("🚽 שירותים", callback_data="wiz_am_toilet")], [_B("🧊 מקרר", callback_data="wiz_am_fridge"), _B("☀ סולארי", callback_data="wiz_am_solar")], [_B("✅ סיימתי אבזור", callback_data="wiz_am_done")]])
+    context.user_data["wiz_amenities"] = []
+    await update.message.reply_text("מה יש בפנים? לחץ על כל מה שיש, ובסוף 'סיימתי אבזור':", reply_markup=kb)
+    return 207
+
+async def wiz_am_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    if q.data == "wiz_am_done":
+        await q.message.reply_text("✅ אבזור נשמר. ספר בכמה משפטים על הקרוואן? 📝\nלדוגמה: מתאים למשפחות, כלב מותר, לא לעישון")
+        return 208
+    _map = {"wiz_am_ac": "❄ מזגן", "wiz_am_kitchen": "🍳 מטבח", "wiz_am_shower": "🚿 מקלחת", "wiz_am_toilet": "🚽 שירותים", "wiz_am_fridge": "🧊 מקרר", "wiz_am_solar": "☀ סולארי"}
+    _label = _map.get(q.data, q.data)
+    if _label not in context.user_data["wiz_amenities"]:
+        context.user_data["wiz_amenities"].append(_label)
+    await q.message.reply_text(f"✅ הוספתי: {_label}. המשך ללחוץ או 'סיימתי אבזור'")
+    return 207
+
+async def wiz_desc(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data["wiz_desc"] = update.message.text.strip()
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     kb = _M([[_B("דלג בינתיים ⏭", callback_data="wiz_skip_pay")]])
-    await q.message.reply_text("לאן לשלם לך?\nשלח מספר ביט, או ארנק טלגרם (@יוזר), או כתובת TON (UQ...).\nאו לחץ דלג.", reply_markup=kb)
+    await update.message.reply_text("✅ תיאור נשמר. לאן לשלם לך?\nשלח מספר ביט, או ארנק טלגרם (@יוזר), או כתובת TON (UQ...).\nאו לחץ דלג.", reply_markup=kb)
     return 203
 
 async def wiz_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -652,7 +693,7 @@ async def wiz_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if _txt.startswith("@"): _pay = {"wallet": _txt}
     elif _txt.startswith("UQ") or _txt.startswith("EQ"): _pay = {"ton": _txt}
     else: _pay = {"bit": _txt}
-    owners[uid] = {"name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": _pay, "approved": True, "wallet_discount": 5}
+    owners[uid] = {"name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": _pay, "approved": True, "wallet_discount": 5, "passengers": context.user_data.get("wiz_passengers", 4), "beds": context.user_data.get("wiz_beds", 2), "size": context.user_data.get("wiz_size", ""), "amenities": context.user_data.get("wiz_amenities", []), "description": context.user_data.get("wiz_desc", "")}
     save_owners(owners)
     await update.message.reply_text(f"✅ מוכן! הקרוואן שלך באוויר.\n\n{owners[uid]['name']}\nמחיר: {owners[uid]['price_mid']} ₪ ללילה")
     return ConversationHandler.END
@@ -661,7 +702,7 @@ async def wiz_skip_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     uid = str(update.effective_user.id)
     owners = load_owners()
-    owners[uid] = {"name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": {}, "approved": True}
+    owners[uid] = {"name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": {}, "approved": True, "passengers": context.user_data.get("wiz_passengers", 4), "beds": context.user_data.get("wiz_beds", 2), "size": context.user_data.get("wiz_size", ""), "amenities": context.user_data.get("wiz_amenities", []), "description": context.user_data.get("wiz_desc", "")}
     save_owners(owners)
     await q.message.reply_text(f"✅ מוכן! הקרוואן שלך באוויר.\n\n{owners[uid]['name']}\n\nאפשר להוסיף ביט אחר כך: /mypay bit 0500000000")
     return ConversationHandler.END
@@ -714,7 +755,7 @@ def main():
     app.add_handler(CommandHandler("whoami", whoami_cmd))
     app.add_handler(CommandHandler("join", owner_wizard_start))
     app.add_handler(CommandHandler("invite", invite_cmd))
-    app.add_handler(ConversationHandler(entry_points=[CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], states={200: [CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], 201: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_name)], 202: [CallbackQueryHandler(wiz_price_btn, pattern="^wiz_p")], 203: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_pay), CallbackQueryHandler(wiz_skip_pay, pattern="^wiz_skip_pay$")]}, fallbacks=[CommandHandler("cancel", cancel)], per_chat=True, per_user=True, per_message=False))
+    app.add_handler(ConversationHandler(entry_points=[CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], states={200: [CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], 201: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_name)], 202: [CallbackQueryHandler(wiz_price_btn, pattern="^wiz_p")], 203: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_pay), CallbackQueryHandler(wiz_skip_pay, pattern="^wiz_skip_pay$")], 204: [CallbackQueryHandler(wiz_pass_btn, pattern="^wiz_pass")], 205: [CallbackQueryHandler(wiz_bed_btn, pattern="^wiz_bed")], 206: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_size)], 207: [CallbackQueryHandler(wiz_am_btn, pattern="^wiz_am")], 208: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_desc)]}, fallbacks=[CommandHandler("cancel", cancel)], per_chat=True, per_user=True, per_message=False))
     app.add_handler(CallbackQueryHandler(choose_caravan_cb, pattern="^choose_"))
     
     app.add_handler(CallbackQueryHandler(wallet_guide_btn_cb, pattern="^wallet_guide_btn$"))
