@@ -173,6 +173,9 @@ async def on_deposit(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
+    if context.user_data.get("payment"):
+        await q.message.reply_text(f"כבר בחרת: {context.user_data['payment']} ✅ שלח 'שילמתי' + צילום מסך.")
+        return PAYMENT
     _map = {"pay_bit": "ביט", "pay_card": "כרטיס", "pay_bank": "העברה בנקאית", "pay_stars": "Stars", "pay_cash": "מזומן באיסוף"}
     method = _map.get(q.data, q.data)
     context.user_data["payment"] = method
