@@ -634,6 +634,14 @@ async def invite_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     botname = (await context.bot.get_me()).username
     await update.message.reply_text(f"🔗 לינק הזמנה לחברים בעלי קרוואנים:\n\nhttps://t.me/{botname}?start=owner\n\nשלח להם את זה בווטסאפ. הם ילחצו, יירשמו ב-60 שניות, ואתה תראה אותם ב-/owners")
 
+async def health_cmd(update, context):
+    try:
+        from health import status
+        s = status()
+        msg = 'HEALTH | Owners: ' + str(s['owners']) + ' | Bookings: ' + str(s['bookings']) + ' | Env: ' + str(s['env'])
+    except Exception as e:
+        msg = 'HEALTH ERROR: ' + str(e)
+    await update.message.reply_text(msg)
 def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
@@ -653,6 +661,7 @@ def main():
                 ROTATE_NEW:[MessageHandler(filters.TEXT & ~filters.COMMAND, rotate_new)]},
         fallbacks=[CommandHandler("cancel", cancel)])
     app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("health", health_cmd))
     app.add_handler(CommandHandler("admin", admin))
     app.add_handler(CommandHandler("bookings", bookings_cmd))
     app.add_handler(CommandHandler("setname", setname_cmd))
