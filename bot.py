@@ -1703,8 +1703,7 @@ def main():
     app.add_handler(CommandHandler("community", community_cmd))
     app.add_handler(CommandHandler("owners_group", owners_group_cmd))
     app.add_handler(CallbackQueryHandler(owners_group_btn_cb, pattern="^owners_group_btn$"))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, main_menu_text_handler))
-    # תפריט המבורגר - פקודות שמופיעות ב- /
+        # תפריט המבורגר - פקודות שמופיעות ב- /
     app.add_handler(CommandHandler("reviews", reviews_cmd))
     app.add_handler(CommandHandler("my_caravan", my_caravan_cmd))
     app.add_handler(CallbackQueryHandler(my_caravan_cb, pattern="^owner_panel_btn$"))
@@ -1768,6 +1767,7 @@ def main():
     app.add_handler(ConversationHandler(entry_points=[CommandHandler("addphoto", addphoto_cmd)], states={99: [MessageHandler(filters.PHOTO, on_admin_photo)]}, fallbacks=[CommandHandler("cancel", cancel)]))
     app.add_handler(rot)
     app.add_handler(conv)
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, main_menu_text_handler))  # MUST BE LAST - after all Conversations
     _o = load_owners()
     import os as _os2
     _admin = _os2.getenv("ADMIN_ID", "0")
