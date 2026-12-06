@@ -667,7 +667,7 @@ def main():
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
     app = Application.builder().token(token).build()
     conv = ConversationHandler(per_chat=True, per_user=True, per_message=False,
-        entry_points=[CallbackQueryHandler(on_button, pattern="^(check|price|photos|addons|pick_hadera|pick_delivery)$")],
+        entry_points=[CallbackQueryHandler(on_button, pattern="^check$")],
         states={DATES:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_dates)],
                 PEOPLE:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_people)],
                 PICKUP:[CallbackQueryHandler(on_pickup_btn)],
@@ -703,6 +703,7 @@ def main():
     app.add_handler(CallbackQueryHandler(book_this_cb, pattern="^book_this$"))
     app.add_handler(CallbackQueryHandler(wallet_guide_btn_cb, pattern="^wallet_guide_btn$"))
     app.add_handler(CallbackQueryHandler(back_to_list_cb, pattern="^back_to_list$"))
+    app.add_handler(CallbackQueryHandler(on_button, pattern="^(price|photos|addons|join_hint)$"))
     app.add_handler(CallbackQueryHandler(admin_users_cb, pattern="^admin_users$"))
     app.add_handler(CallbackQueryHandler(admin_owners_cb, pattern="^admin_owners$"))
     app.add_handler(CallbackQueryHandler(admin_stub_cb, pattern="^admin_(suggest|points|cal|broadcast|del_dani)$"))
