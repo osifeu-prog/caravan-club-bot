@@ -33,8 +33,25 @@ DATES, PEOPLE, PICKUP, ADDONS_S, DETAILS, DEPOSIT, PAYMENT, ROTATE_CHECK, ROTATE
 
 def is_admin(uid): return uid == ADMIN_ID
 
+async def _cleanup_bad_data():
+    try:
+        owners = load_owners()
+        changed = False
+        for oid, o in owners.items():
+            if o.get("bank") and "מופיע פעמיים" in str(o.get("bank")):
+                o["bank"] = ""
+                changed = True
+            if o.get("description") and o.get("description").startswith("שלח:"):
+                o["description"] = o["description"].replace("שלח: ", "", 1).strip()
+                changed = True
+        if changed:
+            save_owners(owners)
+    except Exception:
+        pass
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.clear()
+    await _cleanup_bad_data()
     try:
         register_user(update.effective_user)
     except Exception:
