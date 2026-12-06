@@ -733,8 +733,13 @@ def main():
     _admin = _os2.getenv("ADMIN_ID", "0")
     if _admin not in _o:
         _o[_admin] = {"name": "הקראוון של אליהו זהר", "price_mid": 800, "price_weekend": 1200, "photos": [], "blocked": [], "pay": {}, "approved": True}; save_owners(_o)
-    print("Caravan bot running...")
-    app.run_polling()
+    print("Caravan bot running... WEBHOOK MODE")
+    import os as _osw
+    _port = int(_osw.getenv("PORT", "8080"))
+    _domain = _osw.getenv("RAILWAY_PUBLIC_DOMAIN", "caravan-club-bot-production.up.railway.app")
+    _url = f"https://{_domain}/webhook"
+    print(f"WEBHOOK URL: {_url} PORT: {_port}")
+    app.run_webhook(listen="0.0.0.0", port=_port, url_path="webhook", webhook_url=_url, drop_pending_updates=True)
 
 if __name__ == "__main__":
     main()
