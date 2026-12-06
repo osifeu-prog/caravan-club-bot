@@ -186,7 +186,7 @@ async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if os.path.exists(DP("bookings.json")):
         bookings = json.load(open(DP("bookings.json"), encoding="utf-8"))
     bid = len(bookings) + 1245
-    bookings.append({"id": bid, **context.user_data, "calc": context.user_data["calc"]})
+    bookings.append({"id": bid, "customer_id": update.effective_user.id if hasattr(update, "effective_user") and update.effective_user else None, **context.user_data, "calc": context.user_data["calc"]})
     json.dump(bookings, open(DP("bookings.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
     await q.message.reply_text(f"🎉 ההזמנה נקלטה! מספר: #{bid}\n💵 תשלום: מזומן באיסוף + צ'ק ערבות\nאדמין יאשר בקרוב.")
     if ADMIN_ID:
@@ -204,7 +204,7 @@ async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if os.path.exists(DP("bookings.json")):
         bookings = json.load(open(DP("bookings.json"), encoding="utf-8"))
     bid = len(bookings) + 1245
-    bookings.append({"id": bid, **context.user_data, "calc": context.user_data["calc"]})
+    bookings.append({"id": bid, "customer_id": update.effective_user.id if hasattr(update, "effective_user") and update.effective_user else None, **context.user_data, "calc": context.user_data["calc"]})
     json.dump(bookings, open(DP("bookings.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
     await update.message.reply_text(f"🎉 ההזמנה נקלטה! מספר: #{bid}\nאדמין יאשר בקרוב ותקבל הנחיות תשלום.")
     if ADMIN_ID:
@@ -214,6 +214,46 @@ async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await context.bot.send_message(ADMIN_ID, f"🔔 הזמנה חדשה #{bid}\n{context.user_data}", reply_markup=_kb)
         except Exception: pass
     return ConversationHandler.END
+
+async def on_admin_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    if not is_admin(update.effective_user.id):
+        await q.message.reply_text("אין גישה.")
+        return
+    data = q.data
+    is_approve = data.startswith("approve_")
+    try:
+        bid = int(data.replace("approve_", "").replace("reject_", ""))
+    except:
+        await q.message.reply_text("מספר הזמנה לא תקין.")
+        return
+    bookings = []
+    if os.path.exists(DP("bookings.json")):
+        bookings = json.load(open(DP("bookings.json"), encoding="utf-8"))
+    found = None
+    for b in bookings:
+        if b.get("id") == bid:
+            found = b
+            break
+    if not found:
+        await q.message.reply_text(f"הזמנה #{bid} לא נמצאה.")
+        return
+    found["status"] = "approved" if is_approve else "rejected"
+    json.dump(bookings, open(DP("bookings.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    if is_approve:
+        await q.message.reply_text(f"✅ הזמנה #{bid} אושרה!\nהלקוח יקבל הודעה.")
+    else:
+        await q.message.reply_text(f"❌ הזמנה #{bid} נדחתה.")
+    # נסה להודיע ללקוח אם יש לו user_id שמור
+    _cid = found.get("customer_id") or found.get("user_id")
+    if _cid:
+        try:
+            if is_approve:
+                await context.bot.send_message(_cid, f"🎉 ההזמנה שלך #{bid} אושרה!\nנתראה בחדרה 🚐")
+            else:
+                await context.bot.send_message(_cid, f"ההזמנה שלך #{bid} נדחתה. פנה לאדמין לפרטים.")
+        except Exception:
+            pass
 
 async def bookings_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id): return
@@ -810,6 +850,7 @@ def main():
         fallbacks=[CommandHandler("cancel", cancel)])
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("cancel", cancel))
+    app.add_handler(CallbackQueryHandler(on_admin_decision, pattern="^(approve_|reject_)"))
     app.add_handler(CommandHandler("health", health_cmd))
     app.add_handler(CommandHandler("admin", admin_cmd))
     app.add_handler(CommandHandler("bookings", bookings_cmd))
