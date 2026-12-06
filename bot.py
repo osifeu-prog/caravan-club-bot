@@ -1,4 +1,5 @@
 ﻿import os, json, requests
+from datetime import datetime, timedelta
 DATA_DIR = os.getenv("DATA_DIR", "/data" if os.path.exists("/data") else ".")
 # MIGRATION: first run with /data empty - copy seed files from repo to /data once
 try:
@@ -772,14 +773,6 @@ async def cleanup_cmd(update, context):
                     _deleted.append(str(_b.get("id")))
                 else:
                     _kept.append(_b)
-            # דיאגנוסטיקה - מה באמת יש
-            _dbg = []
-            for _b in _lst:
-                if isinstance(_b, dict):
-                    _dbg.append(f"ID={_b.get('id')} people={repr(_b.get('people'))} details={repr(str(_b.get('details',''))[:100])} status={_b.get('status')} keys={list(_b.keys())[:8]}")
-            await update.message.reply_text("🔍 הזמנות על Railway:\n" + ("\n---\n".join(_dbg) if _dbg else "אין הזמנות") + f"\nסהכ: {_before}")
-            _u = load_users()
-            await update.message.reply_text(f"🔍 משתמשים על Railway: {len(_u)} | keys={list(_u.keys())[:5]}")
             if _deleted:
                 _json.dump(_kept, open(_bp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
                 await update.message.reply_text(f"🗑 נמחקו הזמנות טסט: {', '.join(_deleted)} (לפני: {_before}, אחרי: {len(_kept)})")
