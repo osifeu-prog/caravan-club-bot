@@ -615,10 +615,13 @@ async def cleanup_cmd(update, context):
         return
     owners = load_owners()
     for oid, o in owners.items():
-        if o.get("description") and "שלח:" in o["description"]:
-            o["description"] = o["description"].replace("שלח: ", "").strip()
-        if o.get("bank") and "מופיע" in str(o.get("bank")):
-            o["bank"] = ""
+        for k in list(o.keys()):
+            v = o.get(k)
+            if isinstance(v, str) and "שלח:" in v:
+                o[k] = v.replace("שלח: ", "").replace("שלח:", "").strip()
+            if k == "bank" and isinstance(v, str) and "מופיע" in v:
+                o[k] = ""
+        print(f"CLEANED {oid}: keys={list(o.keys())}")
     save_owners(owners)
     await update.message.reply_text("✅ ניקוי נתונים בוצע - בדוק עם /my_caravan")
 
