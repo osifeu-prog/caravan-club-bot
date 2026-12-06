@@ -723,8 +723,51 @@ async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     _ton_line = f"\n💳 TON: {pay.get('ton','-')}" if pay.get("ton") else ""
     _bit_line = f"\n💳 ביט: {pay.get('bit','-')}" if pay.get("bit") else ""
     txt = f"{o['name']}\n\n💰 אמצע שבוע: {o['price_mid']} ₪\n💰 סופש: {o['price_weekend']} ₪\n⭐ בארנק טלגרם: מ-{wprice} ₪ (חסכת {wd}%){_bit_line}{_wallet_line}{_ton_line}\n\n📅 חסומים: {len(o.get('blocked', []))} תאריכים\n📸 תמונות: {len(o.get('photos', []))}"
-    kb = _M([[_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
+    kb = _M([[_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
     await q.message.reply_text(txt, reply_markup=kb)
+
+def _load_favs():
+    try:
+        return json.load(open(DP("favorites.json"), encoding="utf-8"))
+    except:
+        return {}
+
+def _save_favs(d):
+    json.dump(d, open(DP("favorites.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
+
+async def fav_toggle_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    uid = str(update.effective_user.id)
+    oid = q.data.replace("fav_", "")
+    o = load_owners().get(oid)
+    if not o:
+        await q.message.reply_text("הקרוואן לא נמצא.")
+        return
+    favs = _load_favs()
+    lst = favs.get(uid, [])
+    if oid in lst:
+        lst.remove(oid)
+        await q.message.reply_text(f"💔 הוסר מהמועדפים: {o['name']}")
+    else:
+        lst.append(oid)
+        await q.message.reply_text(f"❤️ נשמר למועדפים: {o['name']}\nראה הכל עם /favorites")
+    favs[uid] = lst
+    _save_favs(favs)
+
+async def favorites_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    uid = str(update.effective_user.id)
+    favs = _load_favs().get(uid, [])
+    if not favs:
+        await update.message.reply_text("עוד אין לך מועדפים ❤️\nלחץ ❤️ על קרוואן כדי לשמור אותו.")
+        return
+    owners = load_owners()
+    kb = []
+    for oid in favs:
+        o = owners.get(oid)
+        if o:
+            kb.append([_B(f"{o['name']} - מ-{o['price_mid']} ₪", callback_data=f"choose_{oid}")])
+    await update.message.reply_text(f"❤️ המועדפים שלך ({len(kb)}):", reply_markup=_M(kb))
 
 async def book_this_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
@@ -896,6 +939,8 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("cancel", cancel))
     app.add_handler(CommandHandler("search", search_cmd))
+    app.add_handler(CommandHandler("favorites", favorites_cmd))
+    app.add_handler(CallbackQueryHandler(fav_toggle_cb, pattern="^fav_"))
     app.add_handler(CallbackQueryHandler(search_cmd, pattern="^search_menu$"))
     app.add_handler(CallbackQueryHandler(search_filter_cb, pattern="^search_"))
     app.add_handler(CallbackQueryHandler(on_admin_decision, pattern="^(approve_|reject_)"))
