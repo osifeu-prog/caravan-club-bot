@@ -18,6 +18,10 @@ DATES, PEOPLE, PICKUP, ADDONS_S, DETAILS, DEPOSIT, PAYMENT, ROTATE_CHECK, ROTATE
 def is_admin(uid): return uid == ADMIN_ID
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        register_user(update.effective_user)
+    except Exception:
+        pass
     kb = [[InlineKeyboardButton("🚐 בחר קרוואן - רשימה", callback_data="back_to_list")],
           [InlineKeyboardButton("📅 בדיקת זמינות", callback_data="check")],
           [InlineKeyboardButton("💰 מחירון", callback_data="price")],
@@ -124,10 +128,6 @@ async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await context.bot.send_message(ADMIN_ID, f"🔔 הזמנה חדשה #{bid}\n{context.user_data}", reply_markup=_kb)
         except Exception: pass
     return ConversationHandler.END
-
-async def admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_admin(update.effective_user.id): return
-    await update.message.reply_text("אדמין: /bookings = רשימת הזמנות\n/rotate_token = החלפת טוקן")
 
 async def bookings_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id): return
@@ -600,8 +600,8 @@ async def wiz_name_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def wiz_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     context.user_data["wiz_name"] = update.message.text.strip()
-    kb = _M([[_B("700 ₪", callback_data="wiz_p700"), _B("800 ₪", callback_data="wiz_p800")], [_B("900 ₪", callback_data="wiz_p900"), _B("1,200 ₪", callback_data="wiz_p1200")]])
-    await update.message.reply_text("כמה ללילה באמצע שבוע?", reply_markup=kb)
+    kb = _M([[_B("500 ₪", callback_data="wiz_p500"), _B("600 ₪", callback_data="wiz_p600")], [_B("700 ₪", callback_data="wiz_p700"), _B("800 ₪", callback_data="wiz_p800")], [_B("900 ₪", callback_data="wiz_p900"), _B("1,200 ₪", callback_data="wiz_p1200")]])
+    await update.message.reply_text("כמה ללילה באמצע שבוע? בחר כפתור או כתוב מספר, לדוגמה: 600", reply_markup=kb)
     return 202
 
 async def wiz_price_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -667,7 +667,7 @@ def main():
         fallbacks=[CommandHandler("cancel", cancel)])
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("health", health_cmd))
-    app.add_handler(CommandHandler("admin", admin))
+    app.add_handler(CommandHandler("admin", admin_cmd))
     app.add_handler(CommandHandler("bookings", bookings_cmd))
     app.add_handler(CommandHandler("setname", setname_cmd))
     app.add_handler(CommandHandler("photos", photos_cmd))
@@ -700,7 +700,6 @@ def main():
     app.add_handler(CommandHandler("myunblock", myunblock_cmd))
     app.add_handler(CommandHandler("mypay", mypay_cmd))
     app.add_handler(CommandHandler("users", users_cmd))
-    app.add_handler(CommandHandler("admin", admin_cmd))
     app.add_handler(CommandHandler("iam", iam_cmd))
     app.add_handler(CallbackQueryHandler(role_cb, pattern="^role_"))
     app.add_handler(CommandHandler("coowner", coowner_cmd))
