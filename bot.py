@@ -726,6 +726,11 @@ async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     txt = f"{o['name']}\n\n💰 אמצע שבוע: {o['price_mid']} ₪\n💰 סופש: {o['price_weekend']} ₪\n⭐ בארנק טלגרם: מ-{wprice} ₪ (חסכת {wd}%){_bit_line}{_wallet_line}{_ton_line}\n\n📅 חסומים: {len(o.get('blocked', []))} תאריכים\n📸 תמונות: {len(o.get('photos', []))}"
     kb = _M([[_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("🗓️ יומן פנויות 14 יום", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
     await q.message.reply_text(txt, reply_markup=kb)
+    for ph in o.get("photos", [])[:5]:
+        try:
+            await q.message.reply_photo(photo=ph)
+        except Exception:
+            pass
 
 def _load_favs():
     try:
