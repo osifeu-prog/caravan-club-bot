@@ -89,6 +89,10 @@ async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("פורמט לא תקין. שלח כך: 12.06-15.06"); return DATES
 
 async def on_people(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    _txt = update.message.text.strip()
+    if not _txt.isdigit() or not (1 <= int(_txt) <= 12):
+        await update.message.reply_text('כמה נוסעים? ❌ שלח רק מספר, לדוגמה: 4')
+        return PEOPLE
     context.user_data["people"] = update.message.text.strip()
     kb = [[InlineKeyboardButton("📍 איסוף מחדרה", callback_data="pick_hadera")],
           [InlineKeyboardButton("🚚 הובלה ליעד", callback_data="pick_delivery")]]
@@ -147,6 +151,10 @@ async def on_addons(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return DETAILS
 
 async def on_details(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    _txt = update.message.text.strip()
+    if '|' not in _txt or 'לדוגמה' in _txt or len(_txt) < 10:
+        await update.message.reply_text('לא הבנתי פרטים ❌ שלח בשורה אחת: שם מלא | טלפון | מספר רישיון\nלדוגמה: ישראל ישראלי | 0500000000 | 1234567')
+        return DETAILS
     context.user_data["details"] = update.message.text.strip()
     await update.message.reply_text(DEPOSIT_TEXT)
     return DEPOSIT
