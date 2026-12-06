@@ -1194,6 +1194,8 @@ def main():
     app.add_handler(CallbackQueryHandler(fav_toggle_cb, pattern="^fav_"))
     app.add_handler(CallbackQueryHandler(calendar_cb, pattern="^cal_"))
     app.add_handler(CommandHandler("reviews", reviews_cmd))
+    app.add_handler(CommandHandler("my_caravan", my_caravan_cmd))
+    app.add_handler(ConversationHandler(entry_points=[CallbackQueryHandler(edit_start, pattern="^edit_")], states={EDIT_VALUE: [MessageHandler(filters.TEXT & ~filters.COMMAND, edit_save_text)], EDIT_PHOTO: [MessageHandler(filters.PHOTO, edit_save_photo), CommandHandler("done", edit_done)]}, fallbacks=[CommandHandler("cancel", cancel), CommandHandler("done", edit_done)], per_chat=True, per_user=True, per_message=False))
     app.add_handler(CallbackQueryHandler(review_start_cb, pattern="^review_"))
     app.add_handler(CallbackQueryHandler(review_stars_cb, pattern="^review_stars_"))
     app.add_handler(CallbackQueryHandler(search_cmd, pattern="^search_menu$"))
