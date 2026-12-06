@@ -663,7 +663,7 @@ async def mywalletoffer_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # --- Customer: choose caravan ---
 async def search_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
-    kb = _M([[_B("👥 2 נוסעים", callback_data="search_pass2"), _B("👥 4 נוסעים", callback_data="search_pass4"), _B("👥 6 נוסעים", callback_data="search_pass6")], [_B("💰 עד 800 ₪", callback_data="search_price800"), _B("💰 עד 1000 ₪", callback_data="search_price1000"), _B("💰 עד 1200 ₪", callback_data="search_price1200")], [_B("🔄 הצג הכל", callback_data="search_all")]])
+    kb = _M([[_B("👥 2 נוסעים", callback_data="search_pass2"), _B("👥 4 נוסעים", callback_data="search_pass4"), _B("👥 6 נוסעים", callback_data="search_pass6")], [_B("💰 עד 800 ₪", callback_data="search_price800"), _B("💰 עד 1000 ₪", callback_data="search_price1000"), _B("💰 עד 1200 ₪", callback_data="search_price1200")], [_B("📅 חיפוש לפי תאריכים", callback_data="search_dates_start")], [_B("🔄 הצג הכל", callback_data="search_all")]])
     await update.message.reply_text("🔍 חיפוש וסינון - מה חשוב לך?", reply_markup=kb)
 
 async def search_filter_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -884,6 +884,69 @@ async def calendar_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     kb = _M([[_B("➡️ 14 יום הבאים", callback_data=f"cal_{oid}_{offset+14}")], [_B("⬅ חזרה לקרוואן", callback_data=f"choose_{oid}")]])
     await q.message.reply_text("\n".join(lines), reply_markup=kb)
 
+async def search_dates_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    from datetime import date as _date, timedelta as _td
+    q = update.callback_query; await q.answer()
+    # search_dates_start -> הצג 14 יום לבחירת התחלה | search_dates_end_YYYY-MM-DD -> הצג 14 יום לבחירת סיום
+    if q.data == "search_dates_start":
+        kb = []
+        row = []
+        for i in range(14):
+            d = _date.today() + _td(days=i)
+            row.append(_B(d.strftime("%d.%m"), callback_data=f"search_dates_pick_{d.isoformat()}"))
+            if len(row) == 4:
+                kb.append(row); row = []
+        if row:
+            kb.append(row)
+        await q.message.reply_text("📅 בחר תאריך התחלה:", reply_markup=_M(kb))
+        return
+    if q.data.startswith("search_dates_pick_"):
+        start_s = q.data.replace("search_dates_pick_", "")
+        context.user_data["search_start"] = start_s
+        from datetime import date as _date, timedelta as _td
+        start_d = _date.fromisoformat(start_s)
+        kb = []
+        row = []
+        for i in range(1, 15):
+            d = start_d + _td(days=i)
+            row.append(_B(d.strftime("%d.%m"), callback_data=f"search_dates_end_{d.isoformat()}"))
+            if len(row) == 4:
+                kb.append(row); row = []
+        if row:
+            kb.append(row)
+        await q.message.reply_text(f"התחלה: {start_d.strftime('%d.%m.%Y')} ✅\nעכשיו בחר תאריך סיום:", reply_markup=_M(kb))
+        return
+    if q.data.startswith("search_dates_end_"):
+        from datetime import date as _date, timedelta as _td
+        end_s = q.data.replace("search_dates_end_", "")
+        start_s = context.user_data.get("search_start")
+        if not start_s:
+            await q.message.reply_text("תתחיל שוב עם /search")
+            return
+        start_d = _date.fromisoformat(start_s)
+        end_d = _date.fromisoformat(end_s)
+        days = [(start_d + _td(days=i)) for i in range((end_d - start_d).days)]
+        if len(days) < 2:
+            await q.message.reply_text("מינימום 2 לילות. בחר סיום מאוחר יותר.")
+            return
+        owners = load_owners()
+        if not is_admin(update.effective_user.id):
+            owners = {k:v for k,v in owners.items() if not v.get("demo")}
+        avail = []
+        for oid, o in owners.items():
+            blocked = _all_blocked_dates(oid)
+            if not any(str(d) in blocked for d in days):
+                avail.append((oid, o))
+        if not avail:
+            await q.message.reply_text(f"❌ אין קרוואן פנוי {start_d.strftime('%d.%m')}-{end_d.strftime('%d.%m')}.\nנסה טווח אחר עם /search")
+            return
+        kb = []
+        for oid, o in avail:
+            wd = o.get("wallet_discount", load_settings().get("wallet_discount", 5))
+            kb.append([_B(f"{o['name']} - מ-{o['price_mid']} ₪ | ארנק -{wd}% ⭐", callback_data=f"choose_{oid}")])
+        await q.message.reply_text(f"✅ נמצאו {len(avail)} קרוואנים פנויים {start_d.strftime('%d.%m')}-{end_d.strftime('%d.%m')} ({len(days)} לילות):", reply_markup=_M(kb))
+
 async def book_this_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     # Jump into existing booking flow - reuse /start booking by sending start text
@@ -1061,6 +1124,7 @@ def main():
     app.add_handler(CallbackQueryHandler(review_start_cb, pattern="^review_"))
     app.add_handler(CallbackQueryHandler(review_stars_cb, pattern="^review_stars_"))
     app.add_handler(CallbackQueryHandler(search_cmd, pattern="^search_menu$"))
+    app.add_handler(CallbackQueryHandler(search_dates_cb, pattern="^search_dates_"))
     app.add_handler(CallbackQueryHandler(search_filter_cb, pattern="^search_"))
     app.add_handler(CallbackQueryHandler(on_admin_decision, pattern="^(approve_|reject_)"))
     app.add_handler(CommandHandler("health", health_cmd))
