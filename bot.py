@@ -90,13 +90,51 @@ async def on_people(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("איך רוצה לקבל את הקרוואן?", reply_markup=InlineKeyboardMarkup(kb))
     return PICKUP
 
+def _addons_kb(selected):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    rows = []
+    for key, v in ADDONS.items():
+        mark = "✅ " if key in selected else ""
+        rows.append([_B(f"{mark}{v['label']} - {v['price']} ₪", callback_data=f"addon_{key}")])
+    rows.append([_B("✅ סיימתי תוספות", callback_data="addons_done")])
+    rows.append([_B("⏭ בלי תוספות", callback_data="addons_none")])
+    return _M(rows)
+
 async def on_pickup_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     context.user_data["pickup"] = "חדרה" if q.data=="pick_hadera" else "הובלה"
-    items = list(ADDONS.values())
-    txt = "\n".join([f"{i+1}. {v['label']} - {v['price']} ₪" for i,v in enumerate(items)])
-    await q.message.reply_text(f"תוספות - שלח מספרים עם פסיק, לדוגמה: 1,2\n{txt}\nאו שלח 0 בלי תוספות")
+    context.user_data["addons_selected"] = []
+    await q.message.reply_text(f"✅ בחרת איסוף: {context.user_data['pickup']}")
+    await q.message.reply_text("תוספות - לחץ על מה שאתה רוצה, ובסוף 'סיימתי תוספות':", reply_markup=_addons_kb([]))
     return ADDONS_S
+
+async def on_addon_toggle(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    key = q.data.replace("addon_", "")
+    sel = context.user_data.get("addons_selected", [])
+    if key in sel:
+        sel.remove(key)
+        label = ADDONS[key]['label']
+        await q.message.reply_text(f"❌ הסרתי: {label}")
+    else:
+        sel.append(key)
+        label = ADDONS[key]['label']
+        await q.message.reply_text(f"✅ הוספתי: {label} - {ADDONS[key]['price']} ₪")
+    context.user_data["addons_selected"] = sel
+    await q.message.reply_text("עוד תוספת? לחץ, או 'סיימתי תוספות':", reply_markup=_addons_kb(sel))
+    return ADDONS_S
+
+async def on_addons_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    sel = context.user_data.get("addons_selected", [])
+    if q.data == "addons_none":
+        sel = []
+        context.user_data["addons_selected"] = sel
+    names = [ADDONS[k]['label'] for k in sel]
+    context.user_data["addons_raw"] = ", ".join(names) if names else "בלי תוספות"
+    await q.message.reply_text(f"✅ תוספות נשמרו: {context.user_data['addons_raw']}")
+    await q.message.reply_text("פרטים להזמנה - שלח בשורה אחת:\nשם מלא | טלפון | מספר רישיון\nלדוגמה: ישראל ישראלי | 0500000000 | 1234567")
+    return DETAILS
 
 async def on_addons(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["addons_raw"] = update.message.text.strip()
@@ -123,9 +161,36 @@ async def on_deposit(update: Update, context: ContextTypes.DEFAULT_TYPE):
     card = pay.get("card", "")
     pay_txt = f"\n\n💳 לתשלום מקדמה:\nביט: {bit}\nהעברה: {bank}"
     if card: pay_txt += f"\nכרטיס: {card}"
-    pay_txt += "\n\nאחרי ששילמת, שלח כאן 'שילמתי' + צילום מסך."
-    await update.message.reply_text(f"{PAYMENT_TEXT}\n\nסה\"כ: {total} ₪\nמקדמה 30% עכשיו: {adv} ₪\nיתרה באיסוף: {total-adv} ₪{pay_txt}")
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    kb = _M([[_B("💳 ביט", callback_data="pay_bit"), _B("💳 כרטיס", callback_data="pay_card")], [_B("🏦 העברה בנקאית", callback_data="pay_bank"), _B("⭐ Stars", callback_data="pay_stars")], [_B("💵 מזומן באיסוף", callback_data="pay_cash")]])
+    await update.message.reply_text(f"{PAYMENT_TEXT}\n\nסה\"כ: {total} ₪\nמקדמה 30% עכשיו: {adv} ₪\nיתרה באיסוף: {total-adv} ₪{pay_txt}\n\nבחר איך לשלם:", reply_markup=kb)
     return PAYMENT
+
+async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    _map = {"pay_bit": "ביט", "pay_card": "כרטיס", "pay_bank": "העברה בנקאית", "pay_stars": "Stars", "pay_cash": "מזומן באיסוף"}
+    method = _map.get(q.data, q.data)
+    context.user_data["payment"] = method
+    if method == "מזומן באיסוף":
+        await q.message.reply_text("✅ בחרת: 💵 מזומן באיסוף\nמשלמים את מלוא הסכום באיסוף + צ'ק ערבות / צילום צ'ק. לא צריך מקדמה עכשיו.")
+    else:
+        await q.message.reply_text(f"✅ בחרת תשלום: {method}\nאחרי ששילמת, שלח כאן 'שילמתי' + צילום מסך.")
+        return PAYMENT
+    # מזומן - שומרים הזמנה מיד
+    bookings = []
+    if os.path.exists(DP("bookings.json")):
+        bookings = json.load(open(DP("bookings.json"), encoding="utf-8"))
+    bid = len(bookings) + 1245
+    bookings.append({"id": bid, **context.user_data, "calc": context.user_data["calc"]})
+    json.dump(bookings, open(DP("bookings.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    await q.message.reply_text(f"🎉 ההזמנה נקלטה! מספר: #{bid}\n💵 תשלום: מזומן באיסוף + צ'ק ערבות\nאדמין יאשר בקרוב.")
+    if ADMIN_ID:
+        try:
+            from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+            _kb = _M([[_B("✅ אשר", callback_data=f"approve_{bid}"), _B("❌ דחה", callback_data=f"reject_{bid}")]])
+            await context.bot.send_message(ADMIN_ID, f"🔔 הזמנה חדשה #{bid} (מזומן)\n{context.user_data}", reply_markup=_kb)
+        except Exception: pass
+    return ConversationHandler.END
 
 async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["payment"] = update.message.text.strip()
@@ -728,10 +793,10 @@ def main():
         states={DATES:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_dates)],
                 PEOPLE:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_people)],
                 PICKUP:[CallbackQueryHandler(on_pickup_btn, pattern="^(pick_hadera|pick_delivery)$")],
-                ADDONS_S:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_addons)],
+                ADDONS_S:[CallbackQueryHandler(on_addon_toggle, pattern="^addon_"), CallbackQueryHandler(on_addons_done, pattern="^addons_"), MessageHandler(filters.TEXT & ~filters.COMMAND, on_addons)],
                 DETAILS:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_details)],
                 DEPOSIT:[MessageHandler(filters.PHOTO | filters.TEXT & ~filters.COMMAND, on_deposit)],
-                PAYMENT:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_payment)]},
+                PAYMENT:[CallbackQueryHandler(on_payment_btn, pattern="^pay_"), MessageHandler(filters.TEXT & ~filters.COMMAND, on_payment)]},
         fallbacks=[CommandHandler("cancel", cancel)])
     rot = ConversationHandler(per_chat=True, per_user=True, per_message=False, entry_points=[CommandHandler("rotate_token", rotate_start)],
         states={ROTATE_CHECK:[MessageHandler(filters.TEXT & ~filters.COMMAND, rotate_check)],
