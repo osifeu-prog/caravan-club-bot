@@ -65,6 +65,10 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return ConversationHandler.END
 
 async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    _txt = update.message.text.strip()
+    if len(_txt) < 5 or '-' not in _txt and '–' not in _txt and '.' not in _txt:
+        await update.message.reply_text('לא הבנתי תאריך ❌ שלח כמו: 12.06-15.06')
+        return DATES
     try:
         a,b = update.message.text.strip().split("-")
         d1 = date(2026, int(a.split(".")[1]), int(a.split(".")[0]))
@@ -252,7 +256,8 @@ async def rotate_new(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return ConversationHandler.END
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("בוטל."); return ConversationHandler.END
+    context.user_data.clear()
+    await update.message.reply_text("בוטל. ✅ אפשר להתחיל מחדש עם /start"); return ConversationHandler.END
 
 
 
