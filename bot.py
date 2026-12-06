@@ -1048,12 +1048,59 @@ async def edit_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await q.message.reply_text(labels.get(field, "שלח ערך חדש:"))
     return EDIT_PHOTO if field == "photos" else EDIT_VALUE
 
+def _clean_value(field, val):
+    if not isinstance(val, str):
+        return val
+    v = val.strip()
+    # הסר הוראות בוט שנשמרו בטעות
+    for prefix in ["שלח: ", "שלח:", "שלח ", "הקלד: ", "הכנס: "]:
+        if v.startswith(prefix):
+            v = v[len(prefix):].strip()
+    return v
+
+def _validate_value(field, val):
+    # מחזיר (תקין?, הודעת שגיאה)
+    if field in ("phone", "bit"):
+        digits = "".join(c for c in str(val) if c.isdigit())
+        if len(digits) < 9 or len(digits) > 12:
+            return False, "❌ מספר טלפון / ביט לא תקין. שלח 10 ספרות, לדוגמה: 0501234567"
+        return True, ""
+    if field in ("price_mid", "price_weekend", "midweek_price", "weekend_price", "price"):
+        try:
+            n = float(str(val).replace("₪","").replace(",","").strip())
+            if n < 100 or n > 10000:
+                return False, "❌ מחיר חייב להיות בין 100 ל-10000 ₪"
+            return True, ""
+        except:
+            return False, "❌ מחיר חייב להיות מספר, לדוגמה: 800"
+    if field in ("passengers", "beds"):
+        try:
+            n = int(str(val).strip())
+            if n < 1 or n > 20:
+                return False, "❌ מספר חייב להיות בין 1 ל-20"
+            return True, ""
+        except:
+            return False, "❌ שלח מספר בלבד, לדוגמה: 4"
+    if field in ("description", "desc", "about"):
+        if len(val.strip()) < 10:
+            return False, "❌ תיאור חייב להיות לפחות 10 תווים"
+        if len(val.strip()) > 500:
+            return False, "❌ תיאור ארוך מדי - עד 500 תווים"
+        return True, ""
+    return True, ""
+
 async def edit_save_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     oid = _my_oid(update.effective_user.id)
     field = context.user_data.get("edit_field")
     if not oid or not field:
         return ConversationHandler.END
     val = update.message.text.strip()
+    _field = context.user_data.get("edit_field", "")
+    val = _clean_value(_field, val)
+    _ok, _err = _validate_value(_field, val)
+    if not _ok:
+        await update.message.reply_text(_err + "\n\nשלח שוב או /cancel לביטול")
+        return EDIT_VALUE
     owners = load_owners()
     o = owners.get(oid, {})
     if field in ("bit","wallet","ton"):
