@@ -1047,7 +1047,7 @@ async def edit_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["edit_field"] = field
     labels = {"phone":"📞 שלח טלפון / וואטסאפ, לדוגמה: 052-1234567","bit":"💳 שלח מספר ביט אמיתי, לדוגמה: 052-1234567","wallet":"💳 שלח ארנק טלגרם, לדוגמה: @Osif83","ton":"💳 שלח כתובת TON","price_mid":"💰 שלח מחיר אמצע שבוע, לדוגמה: 800","price_weekend":"💰 שלח מחיר סופש, לדוגמה: 1200","passengers":"👥 שלח מספר נוסעים, לדוגמה: 4","beds":"🛏️ שלח מספר מיטות, לדוגמה: 2","size":"📏 שלח גודל, לדוגמה: 6 מטר","desc":"📝 שלח תיאור קצר לקרוואן","bank":"🏦 שלח פרטי חשבון בנק בפורמט: בנק, סניף, חשבון, שם בעל החשבון\nלדוגמה: הפועלים, 123, 456789, אליהו זהר","owner_photo":"👤 שלח תמונת פרופיל שלך כבעל הקרוואן","photos":"📸 שלח תמונות אחת אחת. כשסיימת שלח /done"}
     await q.message.reply_text(labels.get(field, "שלח ערך חדש:"))
-    return EDIT_PHOTO if field == "photos" else EDIT_VALUE
+    return EDIT_PHOTO if field in ("photos", "owner_photo") else EDIT_VALUE
 
 def _clean_value(field, val):
     if not isinstance(val, str):
