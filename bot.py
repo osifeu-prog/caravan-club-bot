@@ -610,6 +610,18 @@ async def admin_panel_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         message = _FakeMsg()
     await admin_cmd(_FakeUpd(), context)
 
+async def cleanup_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        return
+    owners = load_owners()
+    for oid, o in owners.items():
+        if o.get("description") and "שלח:" in o["description"]:
+            o["description"] = o["description"].replace("שלח: ", "").strip()
+        if o.get("bank") and "מופיע" in str(o.get("bank")):
+            o["bank"] = ""
+    save_owners(owners)
+    await update.message.reply_text("✅ ניקוי נתונים בוצע - בדוק עם /my_caravan")
+
 async def admin_cmd(update, context):
     if update.effective_user.id != 7757102350:
         await update.message.reply_text("רק בעל המערכת."); return
@@ -1289,6 +1301,7 @@ def main():
     app.add_handler(CallbackQueryHandler(on_admin_decision, pattern="^(approve_|reject_)"))
     app.add_handler(CommandHandler("health", health_cmd))
     app.add_handler(CommandHandler("admin", admin_cmd))
+    app.add_handler(CommandHandler("cleanup_data", cleanup_cmd))
     app.add_handler(CallbackQueryHandler(admin_panel_cb, pattern="^admin_panel_btn$"))
     app.add_handler(CommandHandler("bookings", bookings_cmd))
     app.add_handler(CommandHandler("setname", setname_cmd))
