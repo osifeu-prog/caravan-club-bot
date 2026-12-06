@@ -1,5 +1,18 @@
 ﻿import os, json, requests
 DATA_DIR = os.getenv("DATA_DIR", "/data" if os.path.exists("/data") else ".")
+# MIGRATION: first run with /data empty - copy seed files from repo to /data once
+try:
+    import shutil as _sh
+    for _f in ["owners.json", "bookings.json", "blocked.json", "users.json", "points.json"]:
+        _dst = os.path.join(DATA_DIR, _f)
+        if not os.path.exists(_dst):
+            for _src in [_f, os.path.join("/app", _f), os.path.join(".", _f)]:
+                if os.path.exists(_src) and os.path.abspath(_src) != os.path.abspath(_dst):
+                    _sh.copyfile(_src, _dst)
+                    print(f"MIGRATED {_f} -> {DATA_DIR}")
+                    break
+except Exception as _e:
+    print(f"MIGRATION SKIP: {_e}")
 def DP(n):
     return os.path.join(DATA_DIR, n)
 from dotenv import load_dotenv
