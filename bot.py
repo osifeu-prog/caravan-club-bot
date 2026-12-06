@@ -720,17 +720,24 @@ async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     wd = o.get("wallet_discount", load_settings().get("wallet_discount", 5))
     wprice = round(o["price_mid"] * (1 - wd/100))
     pay = o.get("pay", {})
-    _wallet_line = f"\n💳 ארנק טלגרם: {pay.get('wallet','-')} (https://t.me/wallet)" if pay.get("wallet") else ""
-    _ton_line = f"\n💳 TON: {pay.get('ton','-')}" if pay.get("ton") else ""
+    _wallet_line = f"\n💳 ארנק TON / טלגרם: {pay.get('wallet') or pay.get('ton','-')} (https://t.me/wallet)" if (pay.get("wallet") or pay.get("ton")) else ""
+    _ton_line = ""  # TON = ארנק טלגרם, אותו ארנק - לא מציגים פעמיים
     _bit_line = f"\n💳 ביט: {pay.get('bit','-')}" if pay.get("bit") else ""
     txt = f"{o['name']}\n\n💰 אמצע שבוע: {o['price_mid']} ₪\n💰 סופש: {o['price_weekend']} ₪\n⭐ בארנק טלגרם: מ-{wprice} ₪ (חסכת {wd}%){_bit_line}{_wallet_line}{_ton_line}\n\n📅 חסומים: {len(o.get('blocked', []))} תאריכים\n📸 תמונות: {len(o.get('photos', []))}"
     kb = _M([[_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("🗓️ יומן פנויות 14 יום", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
     await q.message.reply_text(txt, reply_markup=kb)
-    for ph in o.get("photos", [])[:5]:
+    # תמונות כאלבום אחד, לפני הכרטיס - כדי שהתפריט לא יידחף למעלה
+    _photos = o.get("photos", [])[:5]
+    if _photos:
         try:
-            await q.message.reply_photo(photo=ph)
+            from telegram import InputMediaPhoto as _IMP
+            await q.message.reply_media_group(media=[_IMP(media=ph) for ph in _photos])
         except Exception:
-            pass
+            for ph in _photos:
+                try:
+                    await q.message.reply_photo(photo=ph)
+                except Exception:
+                    pass
 
 def _load_favs():
     try:
@@ -973,14 +980,14 @@ async def my_caravan_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     o = load_owners().get(oid, {})
     pay = o.get("pay", {})
     txt = f"🏠 הפרופיל שלי - {o.get('name','')}\n\n📸 תמונות: {len(o.get('photos', []))}\n📞 טלפון: {o.get('phone','- לא הוגדר -')}\n💳 ביט: {pay.get('bit','-')}\n💳 ארנק: {pay.get('wallet','-')}\n💳 TON: {pay.get('ton','-')}\n💰 אמצע שבוע: {o.get('price_mid')} ₪ | סופש: {o.get('price_weekend')} ₪\n👥 נוסעים: {o.get('passengers','-')} | 🛏️ מיטות: {o.get('beds','-')} | 📏 גודל: {o.get('size','-')}\n📝 תיאור: {o.get('desc','- לא הוגדר -')[:120]}"
-    kb = _M([[_B("📸 הוסף תמונות", callback_data="edit_photos")], [_B("📞 טלפון", callback_data="edit_phone"), _B("💳 ביט", callback_data="edit_bit")], [_B("💳 ארנק טלגרם", callback_data="edit_wallet"), _B("💳 TON", callback_data="edit_ton")], [_B("💰 מחיר אמצע שבוע", callback_data="edit_price_mid"), _B("💰 מחיר סופש", callback_data="edit_price_weekend")], [_B("👥 נוסעים", callback_data="edit_passengers"), _B("🛏️ מיטות", callback_data="edit_beds"), _B("📏 גודל", callback_data="edit_size")], [_B("📝 תיאור", callback_data="edit_desc")], [_B("👁️ תצוגה מקדימה כלקוח", callback_data=f"choose_{oid}")]])
+    kb = _M([[_B("📸 הוסף תמונות", callback_data="edit_photos")], [_B("📞 טלפון", callback_data="edit_phone"), _B("💳 ביט", callback_data="edit_bit")], [_B("💳 ארנק טלגרם", callback_data="edit_wallet"), _B("💳 TON", callback_data="edit_ton")], [_B("💰 מחיר אמצע שבוע", callback_data="edit_price_mid"), _B("💰 מחיר סופש", callback_data="edit_price_weekend")], [_B("👥 נוסעים", callback_data="edit_passengers"), _B("🛏️ מיטות", callback_data="edit_beds"), _B("📏 גודל", callback_data="edit_size")], [_B("🏦 חשבון בנק", callback_data="edit_bank")], [_B("📝 תיאור", callback_data="edit_desc")], [_B("👁️ תצוגה מקדימה כלקוח", callback_data=f"choose_{oid}")]])
     await update.message.reply_text(txt, reply_markup=kb)
 
 async def edit_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     field = q.data.replace("edit_", "")
     context.user_data["edit_field"] = field
-    labels = {"phone":"📞 שלח טלפון / וואטסאפ, לדוגמה: 052-1234567","bit":"💳 שלח מספר ביט אמיתי, לדוגמה: 052-1234567","wallet":"💳 שלח ארנק טלגרם, לדוגמה: @Osif83","ton":"💳 שלח כתובת TON","price_mid":"💰 שלח מחיר אמצע שבוע, לדוגמה: 800","price_weekend":"💰 שלח מחיר סופש, לדוגמה: 1200","passengers":"👥 שלח מספר נוסעים, לדוגמה: 4","beds":"🛏️ שלח מספר מיטות, לדוגמה: 2","size":"📏 שלח גודל, לדוגמה: 6 מטר","desc":"📝 שלח תיאור קצר לקרוואן","photos":"📸 שלח תמונות אחת אחת. כשסיימת שלח /done"}
+    labels = {"phone":"📞 שלח טלפון / וואטסאפ, לדוגמה: 052-1234567","bit":"💳 שלח מספר ביט אמיתי, לדוגמה: 052-1234567","wallet":"💳 שלח ארנק טלגרם, לדוגמה: @Osif83","ton":"💳 שלח כתובת TON","price_mid":"💰 שלח מחיר אמצע שבוע, לדוגמה: 800","price_weekend":"💰 שלח מחיר סופש, לדוגמה: 1200","passengers":"👥 שלח מספר נוסעים, לדוגמה: 4","beds":"🛏️ שלח מספר מיטות, לדוגמה: 2","size":"📏 שלח גודל, לדוגמה: 6 מטר","desc":"📝 שלח תיאור קצר לקרוואן","bank":"🏦 שלח פרטי חשבון בנק בפורמט: בנק, סניף, חשבון, שם בעל החשבון\nלדוגמה: הפועלים, 123, 456789, אליהו זהר","photos":"📸 שלח תמונות אחת אחת. כשסיימת שלח /done"}
     await q.message.reply_text(labels.get(field, "שלח ערך חדש:"))
     return EDIT_PHOTO if field == "photos" else EDIT_VALUE
 
