@@ -776,7 +776,7 @@ async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     _ton_line = ""  # TON = ארנק טלגרם, אותו ארנק - לא מציגים פעמיים
     _bit_line = f"\n💳 ביט: {pay.get('bit','-')}" if pay.get("bit") else ""
     txt = f"{o['name']}\n\n💰 אמצע שבוע: {o['price_mid']} ₪\n💰 סופש: {o['price_weekend']} ₪\n⭐ בארנק טלגרם: מ-{wprice} ₪ (חסכת {wd}%){_bit_line}{_wallet_line}{_ton_line}\n\n📅 חסומים: {len(o.get('blocked', []))} תאריכים\n📸 תמונות: {len(o.get('photos', []))}"
-    kb = _M([[_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("🗓️ יומן פנויות 14 יום", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
+    kb = _M([[_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("🗓️ יומן פנויות 14 יום", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0")], [_B("📤 שתף את הקרוואן", callback_data=f"share_{oid}")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
     _owner_photo = o.get("owner_photo")
     if _owner_photo:
         try:
@@ -1191,6 +1191,27 @@ async def edit_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("✅ סיימנו עם התמונות. ראה הכל עם /my_caravan")
     return ConversationHandler.END
 
+async def share_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    q = update.callback_query; await q.answer()
+    oid = q.data.replace("share_", "")
+    o = load_owners().get(oid, {})
+    name = o.get("name", "קרוואן")
+    mid = o.get("price_mid", "-")
+    wk = o.get("price_weekend", "-")
+    desc = o.get("desc", "") or o.get("description", "")
+    link = f"https://t.me/CaravanIL_bot?start=caravan_{oid}"
+    txt = f"🚐 {name} - Caravan Club Israel 🌿\n\n{desc}\n\n💰 אמצע שבוע: {mid} ₪ | סופש: {wk} ₪\n⭐ בארנק טלגרם: חסוך 5%\n\n👉 להזמנה ישירה - לחץ כאן:\n{link}\n\n#קרוואן #טיול #ישראל"
+    photos = o.get("photos", [])
+    if photos:
+        try:
+            await q.message.reply_photo(photo=photos[0], caption=txt)
+        except Exception:
+            await q.message.reply_text(txt)
+    else:
+        await q.message.reply_text(txt)
+    await q.message.reply_text("✅ העתק את ההודעה למעלה ושלח לסטטוס וואטסאפ / קבוצת פייסבוק / אינסטגרם. כל לחיצה על הלינק מביאה לקוח ישר לקרוואן שלך.")
+
 async def gallery_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     q = update.callback_query; await q.answer()
@@ -1383,6 +1404,7 @@ def main():
     app.add_handler(CallbackQueryHandler(fav_toggle_cb, pattern="^fav_"))
     app.add_handler(CallbackQueryHandler(calendar_cb, pattern="^cal_"))
     app.add_handler(CallbackQueryHandler(gallery_cb, pattern="^gallery_"))
+    app.add_handler(CallbackQueryHandler(share_cb, pattern="^share_"))
     app.add_handler(CommandHandler("reviews", reviews_cmd))
     app.add_handler(CommandHandler("my_caravan", my_caravan_cmd))
     app.add_handler(CallbackQueryHandler(my_caravan_cb, pattern="^owner_panel_btn$"))
