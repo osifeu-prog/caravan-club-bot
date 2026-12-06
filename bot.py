@@ -670,7 +670,7 @@ def main():
         entry_points=[CallbackQueryHandler(on_button, pattern="^check$")],
         states={DATES:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_dates)],
                 PEOPLE:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_people)],
-                PICKUP:[CallbackQueryHandler(on_pickup_btn)],
+                PICKUP:[CallbackQueryHandler(on_pickup_btn, pattern="^(pick_hadera|pick_delivery)$")],
                 ADDONS_S:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_addons)],
                 DETAILS:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_details)],
                 DEPOSIT:[MessageHandler(filters.PHOTO | filters.TEXT & ~filters.COMMAND, on_deposit)],
@@ -703,7 +703,7 @@ def main():
     app.add_handler(CallbackQueryHandler(book_this_cb, pattern="^book_this$"))
     app.add_handler(CallbackQueryHandler(wallet_guide_btn_cb, pattern="^wallet_guide_btn$"))
     app.add_handler(CallbackQueryHandler(back_to_list_cb, pattern="^back_to_list$"))
-    app.add_handler(CallbackQueryHandler(on_button, pattern="^(price|photos|addons|join_hint)$"))
+    app.add_handler(CallbackQueryHandler(on_button, pattern="^(price|photos|addons)$"))
     app.add_handler(CallbackQueryHandler(admin_users_cb, pattern="^admin_users$"))
     app.add_handler(CallbackQueryHandler(admin_owners_cb, pattern="^admin_owners$"))
     app.add_handler(CallbackQueryHandler(admin_stub_cb, pattern="^admin_(suggest|points|cal|broadcast|del_dani)$"))
