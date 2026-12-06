@@ -863,19 +863,49 @@ async def review_text_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
     stars = context.user_data.get("review_stars")
     if not oid or not stars:
         return
+    if context.user_data.get("review_awaiting_photos"):
+        return
     text = update.message.text.strip()
     if text == "/skip":
         text = ""
+    context.user_data["review_text"] = text
+    context.user_data["review_photos"] = []
+    context.user_data["review_awaiting_photos"] = True
+    await update.message.reply_text(f"📸 תודה! עכשיו שלח עד 5 תמונות מהטיול.\nכשסיימת שלח /done - או /skip_photos לדלג על תמונות.")
+
+async def review_photo_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.user_data.get("review_awaiting_photos"):
+        return
+    photos = context.user_data.get("review_photos", [])
+    if len(photos) >= 5:
+        await update.message.reply_text("הגעת ל-5 תמונות. שלח /done לסיום.")
+        return
+    fid = update.message.photo[-1].file_id
+    photos.append(fid)
+    context.user_data["review_photos"] = photos
+    await update.message.reply_text(f"📸 תמונה {len(photos)}/5 התקבלה! שלח עוד או /done לסיום.")
+
+async def review_finish_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    oid = context.user_data.get("review_oid")
+    stars = context.user_data.get("review_stars")
+    if not oid or not stars:
+        return
+    text = context.user_data.get("review_text", "")
+    photos = context.user_data.get("review_photos", [])
     revs = _load_reviews()
     lst = revs.get(oid, [])
-    lst.append({"user_id": str(update.effective_user.id), "name": update.effective_user.first_name or "אורח", "stars": stars, "text": text})
+    lst.append({"user_id": str(update.effective_user.id), "name": update.effective_user.first_name or "אורח", "user_name": update.effective_user.first_name or "אורח", "stars": stars, "text": text, "photos": photos, "approved": True})
     revs[oid] = lst
     _save_reviews(revs)
-    context.user_data.pop("review_oid", None)
-    context.user_data.pop("review_stars", None)
+    for k in ["review_oid","review_stars","review_text","review_photos","review_awaiting_photos"]:
+        context.user_data.pop(k, None)
     o = load_owners().get(oid, {})
     avg, n = _avg_rating(oid)
-    await update.message.reply_text(f"✅ תודה על הביקורת!\n⭐ דירוג ממוצע ל-{o.get('name','הקרוואן')}: {avg} ({n} ביקורות)")
+    await update.message.reply_text(f"✅ תודה על הביקורת!\n⭐ דירוג ממוצע ל-{o.get('name','הקרוואן')}: {avg} ({n} ביקורות)\n📸 {len(photos)} תמונות נוספו לקרוסלת גולשים.")
+
+async def review_skip_photos_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    context.user_data["review_photos"] = []
+    await review_finish_cmd(update, context)
 
 async def reviews_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     owners = load_owners()
@@ -1453,8 +1483,12 @@ def main():
     app.add_handler(CommandHandler("my_caravan", my_caravan_cmd))
     app.add_handler(CallbackQueryHandler(my_caravan_cb, pattern="^owner_panel_btn$"))
     app.add_handler(ConversationHandler(entry_points=[CallbackQueryHandler(edit_start, pattern="^edit_")], states={EDIT_VALUE: [MessageHandler(filters.TEXT & ~filters.COMMAND, edit_save_text)], EDIT_CONFIRM: [CallbackQueryHandler(confirm_edit_cb, pattern="^confirm_edit$"), CallbackQueryHandler(cancel_edit_cb, pattern="^cancel_edit$")], EDIT_PHOTO: [MessageHandler(filters.PHOTO, edit_save_photo), CommandHandler("done", edit_done)]}, fallbacks=[CommandHandler("cancel", cancel), CommandHandler("done", edit_done)], per_chat=True, per_user=True, per_message=False))
-    app.add_handler(CallbackQueryHandler(review_start_cb, pattern="^review_"))
     app.add_handler(CallbackQueryHandler(review_stars_cb, pattern="^review_stars_"))
+    app.add_handler(CallbackQueryHandler(review_start_cb, pattern="^review_[0-9]+$"))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, review_text_msg))
+    app.add_handler(MessageHandler(filters.PHOTO, review_photo_msg))
+    app.add_handler(CommandHandler("done", review_finish_cmd))
+    app.add_handler(CommandHandler("skip_photos", review_skip_photos_cmd))
     app.add_handler(CallbackQueryHandler(search_cmd, pattern="^search_menu$"))
     app.add_handler(CallbackQueryHandler(search_dates_cb, pattern="^search_dates_"))
     app.add_handler(CallbackQueryHandler(search_filter_cb, pattern="^search_"))
