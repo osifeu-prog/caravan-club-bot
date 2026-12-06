@@ -41,6 +41,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pass
     kb = [[InlineKeyboardButton("🚐 בחר קרוואן - רשימה", callback_data="back_to_list")],
           [InlineKeyboardButton("📅 בדיקת זמינות", callback_data="check")],
+          [InlineKeyboardButton("🔍 חיפוש וסינון", callback_data="search_menu")],
           [InlineKeyboardButton("💰 מחירון", callback_data="price")],
           [InlineKeyboardButton("📸 תמונות", callback_data="photos")],
           [InlineKeyboardButton("✨ תוספות", callback_data="addons")],
@@ -659,6 +660,39 @@ async def mywalletoffer_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 # --- Customer: choose caravan ---
+async def search_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    kb = _M([[_B("👥 2 נוסעים", callback_data="search_pass2"), _B("👥 4 נוסעים", callback_data="search_pass4"), _B("👥 6 נוסעים", callback_data="search_pass6")], [_B("💰 עד 800 ₪", callback_data="search_price800"), _B("💰 עד 1000 ₪", callback_data="search_price1000"), _B("💰 עד 1200 ₪", callback_data="search_price1200")], [_B("🔄 הצג הכל", callback_data="search_all")]])
+    await update.message.reply_text("🔍 חיפוש וסינון - מה חשוב לך?", reply_markup=kb)
+
+async def search_filter_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    q = update.callback_query; await q.answer()
+    owners = load_owners()
+    if not is_admin(update.effective_user.id):
+        owners = {k:v for k,v in owners.items() if not v.get("demo")}
+    data = q.data
+    filtered = owners
+    label = ""
+    if data.startswith("search_pass"):
+        need = int(data.replace("search_pass", ""))
+        filtered = {k:v for k,v in owners.items() if v.get("passengers", 4) >= need}
+        label = f"👥 {need}+ נוסעים"
+    elif data.startswith("search_price"):
+        maxp = int(data.replace("search_price", ""))
+        filtered = {k:v for k,v in owners.items() if v.get("price_mid", 9999) <= maxp}
+        label = f"💰 עד {maxp} ₪"
+    elif data == "search_all":
+        label = "🔄 כל הקרוואנים"
+    if not filtered:
+        await q.message.reply_text(f"לא נמצאו קרוואנים - {label}.\nנסה סינון אחר עם /search")
+        return
+    kb = []
+    for oid, o in filtered.items():
+        wd = o.get("wallet_discount", load_settings().get("wallet_discount", 5))
+        kb.append([_B(f"{o['name']} - מ-{o['price_mid']} ₪ | ארנק -{wd}% ⭐", callback_data=f"choose_{oid}")])
+    await q.message.reply_text(f"✅ נמצאו {len(filtered)} קרוואנים - {label}:", reply_markup=_M(kb))
+
 async def caravans_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     owners = load_owners()
