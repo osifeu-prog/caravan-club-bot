@@ -22,7 +22,11 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, filters, ContextTypes, ConversationHandler
 # --- תפריט קבוע ---
 from telegram import ReplyKeyboardMarkup as _RKB
-MAIN_KB = _RKB([["🚐 קרוואנים", "🔍 חיפוש"], ["❤️ מועדפים", "⭐ ביקורות"], ["🏠 הקרוואן שלי", "👤 הפרופיל שלי"], ["🛠 אדמין"]], resize_keyboard=True, is_persistent=True)
+MAIN_KB = _RKB([["🚐 קרוואנים", "🔍 חיפוש"], ["❤️ מועדפים", "⭐ ביקורות"], ["🏠 הקרוואן שלי", "👤 הפרופיל שלי"], ["🛠 אדמין"], ["👥 קהילה", "🏕 קבוצת בעלים"]], resize_keyboard=True, is_persistent=True)
+GROUP_TRAVELERS = "https://t.me/+0Y_cjM0ZqygwYTI0"
+GROUP_OWNERS = "https://t.me/+nLH_e0XTXo0zMTg0"
+GROUP_TRAVELERS_NAME = "קרוואן בישראל - מטיילים ושואלים"
+GROUP_OWNERS_NAME = "מועדון בעלי הקרוואנים - Caravan Club"
 async def show_main_menu(update, text="🏠 תפריט ראשי - מה עושים?"):
     if update.callback_query:
         await update.callback_query.message.reply_text(text, reply_markup=MAIN_KB)
@@ -67,13 +71,37 @@ async def my_profile_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         await update.message.reply_text(txt, parse_mode="Markdown")
 
+
+async def community_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    kb = _M([[_B("👥 הצטרף לקהילת המטיילים", url=GROUP_TRAVELERS)], [_B("🏕 קבוצת בעלים (לבעלים בלבד)", url=GROUP_OWNERS)], [_B("🏠 חזרה לתפריט", callback_data="back_to_menu")]])
+    txt = f"👥 הקהילות שלנו\n\n🚐 {GROUP_TRAVELERS_NAME}\nשאלות, טיפים, תמונות מהשטח - כולם מוזמנים.\n\n🏕 {GROUP_OWNERS_NAME}\nרק בעלי קרוואנים - מחירים, תחזוקה, שיתופי פעולה.\n\n💡 הצטרפת? ספר לנו מאיפה אתה מטייל!"
+    if update.callback_query:
+        await update.callback_query.message.reply_text(txt, reply_markup=kb)
+    else:
+        await update.message.reply_text(txt, reply_markup=kb)
+
+async def owners_group_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    # רק בעלים / אדמין מקבלים לינק ישיר - אחרים מקבלים הסבר
+    try:
+        _is_owner = _my_oid(update.effective_user.id) is not None
+        _is_admin = is_admin(update.effective_user.id)
+    except Exception:
+        _is_owner = False; _is_admin = False
+    if _is_owner or _is_admin:
+        kb = _M([[_B("🏕 כניסה לקבוצת בעלים", url=GROUP_OWNERS)]])
+        await update.message.reply_text(f"🏕 {GROUP_OWNERS_NAME}\n\nברוך הבא, בעלים! לחץ להצטרפות:", reply_markup=kb)
+    else:
+        await update.message.reply_text("🏕 קבוצת הבעלים פתוחה רק לבעלי קרוואנים.\n\nיש לך קרוואן? לחץ /join להצטרפות כבעלים, ואז תקבל גישה.\n\nבינתיים - הצטרף לקהילת המטיילים 👥")
+
 async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # בזמן ביקורת - אל תפריע, review_text_msg מטפל
     if context.user_data.get("review_oid") or context.user_data.get("review_awaiting_photos"):
         return
     txt = (update.message.text or "").strip()
     # רק כפתורי תפריט - שאר טקסט עובר הלאה
-    if txt not in ["🚐 קרוואנים", "🔍 חיפוש", "❤️ מועדפים", "⭐ ביקורות", "🏠 הקרוואן שלי", "👤 הפרופיל שלי", "🛠 אדמין"]:
+    if txt not in ["🚐 קרוואנים", "🔍 חיפוש", "❤️ מועדפים", "⭐ ביקורות", "🏠 הקרוואן שלי", "👤 הפרופיל שלי", "🛠 אדמין", "👥 קהילה", "🏕 קבוצת בעלים"]:
         return
     if txt == "🚐 קרוואנים":
         await caravans_cmd(update, context)
@@ -94,6 +122,10 @@ async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_T
         await admin_cmd(update, context)
     elif txt == "👤 הפרופיל שלי":
         await my_profile_cmd(update, context)
+    elif txt == "👥 קהילה":
+        await community_cmd(update, context)
+    elif txt == "🏕 קבוצת בעלים":
+        await owners_group_cmd(update, context)
     else:
         return
 
@@ -1619,6 +1651,8 @@ def main():
     app.add_handler(CallbackQueryHandler(share_cb, pattern="^share_"))
     app.add_handler(CallbackQueryHandler(guest_gallery_cb, pattern="^guest_gallery_"))
     app.add_handler(CallbackQueryHandler(back_to_menu_cb, pattern="^back_to_menu$"))
+    app.add_handler(CommandHandler("community", community_cmd))
+    app.add_handler(CommandHandler("owners", owners_group_cmd))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, main_menu_text_handler))
     # תפריט המבורגר - פקודות שמופיעות ב- /
     app.add_handler(CommandHandler("reviews", reviews_cmd))
