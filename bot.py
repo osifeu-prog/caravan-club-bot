@@ -590,8 +590,53 @@ async def exec_cb(update, context):
         await q.message.reply_text(f"🔓 נעילה #{bid} שוחררה. סטטוס: RELEASED.")
         return
 
+
+async def setdeposit_cmd(update, context):
+    # בעלים קובע סכום צק פיקדון שלו. דוגמה: /setdeposit 5000
+    uid = update.effective_user.id if update.effective_user else 0
+    oid = _my_oid(uid)
+    if oid is None:
+        await update.message.reply_text("רק בעל קרוואן יכול לקבוע פיקדון. הצטרף עם /join.")
+        return
+    if not context.args or not context.args[0].isdigit():
+        await update.message.reply_text("שלח: /setdeposit 5000\n(סכום בשקלים, לדוגמה 5000)")
+        return
+    amt = int(context.args[0])
+    try:
+        owners = load_owners()
+        if oid in owners:
+            owners[oid]["deposit_amount"] = amt
+            save_owners(owners) if "save_owners" in dir() else None
+            # שמירה ישירה אם אין save_owners
+            import json as _j
+            _j.dump(owners, open(DP("owners.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        await update.message.reply_text(f"✅ סכום פיקדון עודכן: צק ערבות על סך {amt} ₪")
+    except Exception as e:
+        await update.message.reply_text(f"❌ שגיאה בשמירה: {e}")
+
 async def cancel_policy_cmd(update, context):
     await update.message.reply_text(CANCEL_RULES)
+
+
+async def _auto_finish_booking(update, context):
+    # יוצר הזמנה בדיוק כמו on_payment, אבל נקרא מתוך שליחת תמונה
+    import json as _j, os as _o
+    bookings = []
+    if _o.path.exists(DP("bookings.json")):
+        try: bookings = _j.load(open(DP("bookings.json"), encoding="utf-8"))
+        except Exception: bookings = []
+    bid = (max([b.get("id", 0) for b in bookings if isinstance(b, dict)], default=1245) + 1)
+    bookings.append({"id": bid, "customer_id": update.effective_user.id if update.effective_user else None, **context.user_data, "calc": context.user_data["calc"], "status": "PENDING_APPROVAL", "receipt_file_id": context.user_data.get("payment_proof_photo"), "receipt_type": context.user_data.get("payment_proof_type")})
+    _j.dump(bookings, open(DP("bookings.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    context.user_data["booking_saved"] = True
+    await update.message.reply_text(f"🎉 ההזמנה נקלטה! מספר: #{bid}\nאדמין יאשר בקרוב ותקבל הנחיות תשלום.")
+    if ADMIN_ID and context.user_data.get("payment_proof_photo"):
+        try:
+            if context.user_data.get("payment_proof_type") == "document":
+                await context.bot.send_document(ADMIN_ID, context.user_data["payment_proof_photo"], caption=f"🧾 קבלה להזמנה #{bid}")
+            else:
+                await context.bot.send_photo(ADMIN_ID, context.user_data["payment_proof_photo"], caption=f"🧾 קבלה להזמנה #{bid}")
+        except Exception: pass
 
 async def on_payment_proof(update, context):
     # לקוח שלח הוכחה: PHOTO או DOCUMENT (PDF/תמונה ללא דחיסה) - שומרים מיד ב-state
@@ -608,6 +653,12 @@ async def on_payment_proof(update, context):
         context.user_data["payment_proof_type"] = "unknown"
     await update.message.reply_text("✅ הוכחת העברה התקבלה.\nעכשיו שלח כאן את המילה: שילמתי\nהבעלים יבדוק ויאשר ידנית.")
     return PAYMENT
+    # תמונה לבד סוגרת: אם כל הנתונים קיימים - שומר הזמנה מיד, בלי "שילמתי" נוסף
+    if not context.user_data.get("booking_saved") and context.user_data.get("calc") and context.user_data.get("dates"):
+        try:
+            await _auto_finish_booking(update, context)
+        except Exception:
+            pass
 
 async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
@@ -1990,6 +2041,7 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("cancel", cancel))
     app.add_handler(CommandHandler("qa", qa_cmd))
+    app.add_handler(CommandHandler("setdeposit", setdeposit_cmd))
     app.add_handler(CommandHandler("exec", exec_cmd))
     app.add_handler(CallbackQueryHandler(exec_cb, pattern="^exec_"))
     app.add_handler(CommandHandler("help", help_cmd))
