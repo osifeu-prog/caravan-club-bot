@@ -102,8 +102,8 @@ async def owners_group_btn_cb(update: Update, context: ContextTypes.DEFAULT_TYPE
     q = update.callback_query; await q.answer()
     # משתמש ב-owners_group_cmd עם Fake update
     class _FakeMsg:
-        async def reply_text(self, txt, reply_markup=None, parse_mode=None):
-            await q.message.reply_text(txt, reply_markup=reply_markup, parse_mode=parse_mode)
+        async def reply_text(self, txt, reply_markup=None, parse_mode=None, **kwargs):
+            await q.message.reply_text(txt, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
     class _FakeUpd:
         effective_user = update.effective_user
         message = _FakeMsg()
@@ -1567,8 +1567,8 @@ async def coowner_cmd(update, context):
 async def admin_panel_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     class _FakeMsg:
-        async def reply_text(self, txt, reply_markup=None):
-            await q.message.reply_text(txt, reply_markup=reply_markup)
+        async def reply_text(self, txt, reply_markup=None, parse_mode=None, **kwargs):
+            await q.message.reply_text(txt, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
     class _FakeUpd:
         effective_user = update.effective_user
         message = _FakeMsg()
@@ -2150,8 +2150,8 @@ async def my_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     # בונה update מזויף ל-my_caravan_cmd - פשוט קורא ללוגיקה ישירות
     class _FakeMsg:
-        async def reply_text(self, txt, reply_markup=None):
-            await q.message.reply_text(txt, reply_markup=reply_markup)
+        async def reply_text(self, txt, reply_markup=None, parse_mode=None, **kwargs):
+            await q.message.reply_text(txt, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
     class _FakeUpd:
         effective_user = update.effective_user
         message = _FakeMsg()
@@ -2467,8 +2467,8 @@ async def admin_stub_cb(update, context):
     q = update.callback_query; await q.answer()
     # בונה Fake update עם message שיודע לענות - כמו admin_panel_cb
     class _FakeMsg:
-        async def reply_text(self, txt, reply_markup=None, parse_mode=None):
-            await q.message.reply_text(txt, reply_markup=reply_markup, parse_mode=parse_mode)
+        async def reply_text(self, txt, reply_markup=None, parse_mode=None, **kwargs):
+            await q.message.reply_text(txt, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
     class _FakeUpd:
         effective_user = update.effective_user
         message = _FakeMsg()
