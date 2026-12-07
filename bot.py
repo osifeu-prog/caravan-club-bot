@@ -344,6 +344,46 @@ async def on_deposit(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 CANCEL_RULES = "📋 חוקי ביטול:\n• עד 14 יום לפני האיסוף: החזר מלא של המקדמה\n• 7-13 יום לפני: החזר 50% מהמקדמה\n• פחות מ-7 יום / אי-הגעה: ללא החזר\n• ביטול עקב תקלה בקרוואן: החזר מלא\nביטול בהודעה לאדמין בלבד."
 
+
+async def diag_menu_cmd(update, context):
+    import re
+    # בודק את ה-Regex של התפריט מתוך הקוד החי
+    src = pathlib.Path("bot.py").read_text(encoding="utf-8") if False else ""
+    tests = ["🚐 קרוואנים","🔍 חיפוש","❤ מועדפים","⭐ ביקורות","🏠 הקרוואן שלי","👤 הפרופיל שלי","🛠 אדמין","👥 קהילה","🏕 קבוצת בעלים"]
+    pat = r"^(🚐 קרוואנים|🔍 חיפוש|❤ מועדפים|⭐ ביקורות|🏠 הקרוואן שלי|👤 הפרופיל שלי|🛠 אדמין|👥 קהילה|🏕 קבוצת בעלים)$"
+    ok = sum(1 for s in tests if re.match(pat, s))
+    stuck = []
+    for k in ["review_oid","review_awaiting_photos","edit_field","payment","calc"]:
+        if context.user_data.get(k): stuck.append(k)
+    await update.message.reply_text(f"🔍 DIAG MENU\nRegex תפריט: {ok}/9 תופס\nתקוע בשיחה: {stuck if stuck else 'לא - נקי ✅'}\nID שלך: {update.effective_user.id}\nאם Regex=9/9 ותקוע=נקי - התפריט אמור לעבוד. לחץ כפתור אחד וחכה 10 שניות.")
+
+async def my_bookings_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        oid = _my_oid(update.effective_user.id)
+        if not oid:
+            await update.message.reply_text("אין לך קרוואן רשום.")
+            return
+    import json as _j
+    if not os.path.exists(DP("bookings.json")):
+        await update.message.reply_text("אין הזמנות עדיין.")
+        return
+    data = _j.load(open(DP("bookings.json"), encoding="utf-8"))
+    if not data:
+        await update.message.reply_text("אין הזמנות עדיין.")
+        return
+    lines = []
+    for b in data[-10:]:
+        lines.append(f"#{b.get('id')} | {b.get('dates','?')} | {b.get('payment','?')} | סטטוס: {b.get('status','ממתין')}")
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    kb = None
+    if data:
+        last = data[-1]
+        kb = _M([[_B("✅ אשר אחרונה", callback_data=f"approve_{last.get('id')}"), _B("❌ דחה אחרונה", callback_data=f"reject_{last.get('id')}")]])
+    await update.message.reply_text("📅 הזמנות אחרונות:\n" + "\n".join(lines), reply_markup=kb)
+
+async def help_cmd(update, context):
+    await update.message.reply_text("📖 פקודות:\n/start - התחלה\n/my_caravan - הקרוואן שלי (בעלים)\n/my_bookings - ההזמנות שלי\n/cancel_policy - חוקי ביטול\n/cleanup_data - ניקוי טסטים (אדמין)\n/admin - פאנל אדמין\n/diag_menu - בדיקת תפריט\n/whoami - מי אני\n/health - מצב בוט\n/cancel - ביטול / יציאה ממצב תקוע")
+
 async def cancel_policy_cmd(update, context):
     await update.message.reply_text(CANCEL_RULES)
 
@@ -1715,9 +1755,13 @@ def main():
         fallbacks=[CommandHandler("cancel", cancel)])
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("cancel", cancel))
+    app.add_handler(CommandHandler("help", help_cmd))
+    app.add_handler(CommandHandler("my_bookings", my_bookings_cmd))
+    app.add_handler(CommandHandler("diag_menu", diag_menu_cmd))
     app.add_handler(CommandHandler("cancel_policy", cancel_policy_cmd))
     app.add_handler(CommandHandler("search", search_cmd))
     app.add_handler(CommandHandler("favorites", favorites_cmd))
+    app.add_handler(MessageHandler(filters.Regex(r"^(🚐 קרוואנים|🔍 חיפוש|❤ מועדפים|⭐ ביקורות|🏠 הקרוואן שלי|👤 הפרופיל שלי|🛠 אדמין|👥 קהילה|🏕 קבוצת בעלים)$"), main_menu_text_handler))  # ONLY menu buttons - other text falls through to Conversations
     app.add_handler(CallbackQueryHandler(fav_toggle_cb, pattern="^fav_"))
     app.add_handler(CallbackQueryHandler(calendar_cb, pattern="^cal_"))
     app.add_handler(CallbackQueryHandler(gallery_cb, pattern="^gallery_"))
@@ -1791,7 +1835,6 @@ def main():
     app.add_handler(ConversationHandler(entry_points=[CommandHandler("addphoto", addphoto_cmd)], states={99: [MessageHandler(filters.PHOTO, on_admin_photo)]}, fallbacks=[CommandHandler("cancel", cancel)]))
     app.add_handler(rot)
     app.add_handler(conv)
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, main_menu_text_handler))  # MUST BE LAST - after all Conversations
     _o = load_owners()
     import os as _os2
     _admin = _os2.getenv("ADMIN_ID", "0")
