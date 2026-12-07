@@ -2378,18 +2378,23 @@ def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
     app = Application.builder().token(token).post_init(post_init).build()
+    _MENU_RE = r"^\s*(🚐|🔍|❤|⭐|🏠|👤|🛠|👥|🏕)\ufe0f?\s+(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן שלי|הפרופיל שלי|אדמין|קהילה|קבוצת בעלים)\s*$"
+    _MENU = filters.Regex(_MENU_RE)
+    async def _menu_exit(update, context):
+        await main_menu_text_handler(update, context)
+        return ConversationHandler.END
     conv = ConversationHandler(per_chat=True, per_user=True, per_message=False,
         entry_points=[CallbackQueryHandler(on_button, pattern="^check$"), CallbackQueryHandler(book_this_cb, pattern="^book_this$")],
-        states={DATES:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_dates)],
-                PEOPLE:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_people)],
+        states={DATES:[MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_dates)],
+                PEOPLE:[MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_people)],
                 PICKUP:[CallbackQueryHandler(on_pickup_btn, pattern="^(pick_hadera|pick_delivery)$")],
-                ADDONS_S:[CallbackQueryHandler(on_addon_toggle, pattern="^addon_"), CallbackQueryHandler(on_addons_done, pattern="^addons_"), MessageHandler(filters.TEXT & ~filters.COMMAND, on_addons)],
-                DETAILS:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_details)],
-                DETAILS_PHONE:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_details_phone)],
-                DETAILS_LICENSE:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_details_license)],
-                DEPOSIT:[CallbackQueryHandler(deposit_cb, pattern="^deposit_"), MessageHandler(filters.PHOTO | filters.TEXT & ~filters.COMMAND, on_deposit)],
-                PAYMENT:[CallbackQueryHandler(on_payment_btn, pattern="^pay_"), MessageHandler(filters.PHOTO | filters.Document.ALL, on_payment_proof), MessageHandler(filters.TEXT & ~filters.COMMAND, on_payment)]},
-        fallbacks=[CommandHandler("cancel", cancel)])
+                ADDONS_S:[CallbackQueryHandler(on_addon_toggle, pattern="^addon_"), CallbackQueryHandler(on_addons_done, pattern="^addons_"), MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_addons)],
+                DETAILS:[MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_details)],
+                DETAILS_PHONE:[MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_details_phone)],
+                DETAILS_LICENSE:[MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_details_license)],
+                DEPOSIT:[CallbackQueryHandler(deposit_cb, pattern="^deposit_"), MessageHandler(filters.PHOTO | filters.TEXT & ~filters.COMMAND & ~_MENU, on_deposit)],
+                PAYMENT:[CallbackQueryHandler(on_payment_btn, pattern="^pay_"), MessageHandler(filters.PHOTO | filters.Document.ALL, on_payment_proof), MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_payment)]},
+        fallbacks=[CommandHandler("cancel", cancel), MessageHandler(_MENU, _menu_exit)])
     app.add_handler(conv)
     app.add_handler(CallbackQueryHandler(contact_admin_cb, pattern='^contact_admin$'))
     app.add_handler(CallbackQueryHandler(interactive_cb, pattern='^(people_|pickup_)'))
@@ -2413,7 +2418,7 @@ def main():
     app.add_handler(CommandHandler("cancel_policy", cancel_policy_cmd))
     app.add_handler(CommandHandler("search", search_cmd))
     app.add_handler(CommandHandler("favorites", favorites_cmd))
-    app.add_handler(MessageHandler(filters.Regex(r"^(🚐 קרוואנים|🔍 חיפוש|❤ מועדפים|⭐ ביקורות|🏠 הקרוואן שלי|👤 הפרופיל שלי|🛠 אדמין|👥 קהילה|🏕 קבוצת בעלים)$"), main_menu_text_handler))  # ONLY menu buttons - other text falls through to Conversations
+    app.add_handler(MessageHandler(_MENU, main_menu_text_handler))  # menu buttons only
     app.add_handler(CallbackQueryHandler(fav_toggle_cb, pattern="^fav_"))
     app.add_handler(CallbackQueryHandler(calendar_cb, pattern="^cal_"))
     app.add_handler(CallbackQueryHandler(gallery_cb, pattern="^gallery_"))
