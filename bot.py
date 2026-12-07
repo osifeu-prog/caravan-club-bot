@@ -2443,6 +2443,184 @@ def _is_menu_button_text(text: str | None) -> bool:
     return any(t.startswith(pfx) for pfx in prefixes)
 
 
+
+import json as _f_json
+from telegram import ChatMemberUpdated as _ChatMemberUpdated
+from telegram.ext import ChatMemberHandler as _ChatMemberHandler
+
+
+def _funnel_load_ids(path_str: str) -> set[str]:
+    if not path_str or not os.path.exists(path_str):
+        return set()
+    try:
+        data = _f_json.load(open(path_str, encoding="utf-8"))
+    except Exception:
+        return set()
+    ids: set[str] = set()
+    if isinstance(data, dict):
+        for k, v in data.items():
+            if str(k).isdigit():
+                ids.add(str(k))
+            if isinstance(v, dict):
+                for fld in ("user_id", "id", "uid", "telegram_id"):
+                    if v.get(fld) is not None and str(v.get(fld)).isdigit():
+                        ids.add(str(v.get(fld)))
+    elif isinstance(data, list):
+        for item in data:
+            if isinstance(item, (int, str)) and str(item).isdigit():
+                ids.add(str(item))
+            elif isinstance(item, dict):
+                for fld in ("user_id", "id", "uid", "telegram_id", "customer_id"):
+                    if item.get(fld) is not None and str(item.get(fld)).isdigit():
+                        ids.add(str(item.get(fld)))
+    return ids
+
+
+def _funnel_record_bot_user(user_id: int | str | None) -> None:
+    if user_id is None:
+        return
+    uid = str(user_id).strip()
+    if not uid.isdigit():
+        return
+    upath = DP("users.json") if "DP" in globals() else os.path.join(os.getenv("DATA_DIR", "/data"), "users.json")
+    os.makedirs(os.path.dirname(upath) or ".", exist_ok=True)
+    cur: dict = {}
+    if os.path.exists(upath):
+        try:
+            loaded = _f_json.load(open(upath, encoding="utf-8"))
+            if isinstance(loaded, dict):
+                cur = loaded
+            elif isinstance(loaded, list):
+                cur = {str(x): {"seen": True} for x in loaded if str(x).isdigit()}
+        except Exception:
+            cur = {}
+    if uid not in cur:
+        cur[uid] = {"first_seen": str(_d.today()) if "_d" in globals() else ""}
+        if "atomic_write_json" in globals():
+            atomic_write_json(upath, cur)
+        else:
+            with open(upath, "w", encoding="utf-8") as fh:
+                _f_json.dump(cur, fh, ensure_ascii=False, indent=2)
+
+
+def _funnel_record_group_member(chat_id: int | str | None, user_id: int | str | None, status: str | None) -> None:
+    if user_id is None:
+        return
+    uid = str(user_id).strip()
+    if not uid.isdigit():
+        return
+    gpath = DP("group_members.json") if "DP" in globals() else os.path.join(os.getenv("DATA_DIR", "/data"), "group_members.json")
+    os.makedirs(os.path.dirname(gpath) or ".", exist_ok=True)
+    data: dict = {"members": {}, "chats": {}}
+    if os.path.exists(gpath):
+        try:
+            loaded = _f_json.load(open(gpath, encoding="utf-8"))
+            if isinstance(loaded, dict):
+                data.setdefault("members", loaded.get("members", {}) if isinstance(loaded.get("members"), dict) else {})
+                data.setdefault("chats", loaded.get("chats", {}) if isinstance(loaded.get("chats"), dict) else {})
+        except Exception:
+            pass
+    cid = str(chat_id) if chat_id is not None else "unknown"
+    st = (status or "").lower()
+    active_statuses = {"member", "administrator", "creator", "owner", "restricted"}
+    if st in active_statuses:
+        m_entry = data["members"].setdefault(uid, {"groups": []})
+        if cid not in m_entry["groups"]:
+            m_entry["groups"].append(cid)
+        m_entry["active"] = True
+        data["chats"][cid] = True
+    elif st in {"left", "kicked", "banned"}:
+        m_entry = data["members"].get(uid)
+        if isinstance(m_entry, dict):
+            if cid in m_entry.get("groups", []):
+                m_entry["groups"].remove(cid)
+            m_entry["active"] = len(m_entry.get("groups", [])) > 0
+    if "atomic_write_json" in globals():
+        atomic_write_json(gpath, data)
+    else:
+        with open(gpath, "w", encoding="utf-8") as fh:
+            _f_json.dump(data, fh, ensure_ascii=False, indent=2)
+
+
+async def _track_chat_member_update(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    cmu: _ChatMemberUpdated | None = update.chat_member or update.my_chat_member
+    if not cmu:
+        return
+    chat_id = cmu.chat.id if cmu.chat else None
+    new_st = getattr(cmu.new_chat_member, "status", None)
+    target_user = getattr(cmu.new_chat_member, "user", None) or cmu.from_user
+    _funnel_record_group_member(chat_id, getattr(target_user, "id", None), new_st)
+
+
+async def funnel_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    uid = getattr(getattr(update, "effective_user", None), "id", None)
+    if "is_admin" in globals() and not is_admin(uid):
+        if update.message:
+            await update.message.reply_text("פקודה זו זמינה לאדמין בלבד.")
+        return
+
+    _dp = DP if "DP" in globals() else (lambda n: os.path.join(os.getenv("DATA_DIR", "/data"), n))
+    bot_users = _funnel_load_ids(_dp("users.json"))
+
+    owners_path = _dp("owners.json")
+    if os.path.exists(owners_path):
+        try:
+            odata = _f_json.load(open(owners_path, encoding="utf-8"))
+            if isinstance(odata, dict):
+                for k, v in odata.items():
+                    if str(k).isdigit():
+                        bot_users.add(str(k))
+                    if isinstance(v, dict) and v.get("user_id") is not None and str(v.get("user_id")).isdigit():
+                        bot_users.add(str(v.get("user_id")))
+        except Exception:
+            pass
+
+    bookings_path = _dp("bookings.json")
+    if os.path.exists(bookings_path):
+        try:
+            bdata = _f_json.load(open(bookings_path, encoding="utf-8"))
+            if isinstance(bdata, list):
+                for b in bdata:
+                    if isinstance(b, dict) and b.get("customer_id") is not None and str(b.get("customer_id")).isdigit():
+                        bot_users.add(str(b.get("customer_id")))
+        except Exception:
+            pass
+
+    gpath = _dp("group_members.json")
+    joined_users: set[str] = set()
+    tracked_chats = 0
+    if os.path.exists(gpath):
+        try:
+            gdata = _f_json.load(open(gpath, encoding="utf-8"))
+            if isinstance(gdata, dict):
+                members = gdata.get("members", {})
+                if isinstance(members, dict):
+                    for m_uid, info in members.items():
+                        if str(m_uid).isdigit() and isinstance(info, dict):
+                            if info.get("active") or len(info.get("groups", [])) > 0:
+                                joined_users.add(str(m_uid))
+                chats = gdata.get("chats", {})
+                if isinstance(chats, dict):
+                    tracked_chats = len(chats)
+        except Exception:
+            pass
+
+    total_bot = len(bot_users)
+    total_joined = len(joined_users)
+    not_joined = max(0, len(bot_users - joined_users))
+    conv_pct = round((total_joined / total_bot) * 100, 1) if total_bot > 0 else 0.0
+
+    lines = [
+        "📊 דוח משפך קבוצות ובוט (/funnel)",
+        f"• פרופילים בבוט: {total_bot}",
+        f"• נכנסו לקבוצה: {total_joined} ({conv_pct}%)",
+        f"• לא נכנסו לאף קבוצה: {not_joined}",
+        f"• קבוצות במעקב: {tracked_chats}",
+    ]
+    if update.message:
+        await update.message.reply_text("\n".join(lines))
+
+
 def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
@@ -2575,6 +2753,10 @@ def main():
     print(f"WEBHOOK URL: {_url} PORT: {_port}")
     app.add_error_handler(error_handler)
     _ops_log_op('bot_startup_hooks_registered')
+    app.add_handler(CommandHandler("funnel", funnel_cmd))
+    app.add_handler(_ChatMemberHandler(_track_chat_member_update, _ChatMemberHandler.CHAT_MEMBER))
+    app.add_handler(_ChatMemberHandler(_track_chat_member_update, _ChatMemberHandler.MY_CHAT_MEMBER))
+
     app.run_webhook(listen="0.0.0.0", port=_port, url_path="webhook", webhook_url=_url, drop_pending_updates=True)
 
 if __name__ == "__main__":
