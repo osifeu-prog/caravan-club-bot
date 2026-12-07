@@ -804,7 +804,7 @@ async def _auto_finish_booking(update, context):
         except Exception: pass
 
 async def on_payment_proof(update, context):
-    # לקוח שלח הוכחה: PHOTO או DOCUMENT (PDF/תמונה ללא דחיסה) - שומרים מיד ב-state
+    # תמונה / PDF לבד סוגרת - בלי "שילמתי" נוסף
     context.user_data["payment_proof"] = True
     if update.message.photo:
         context.user_data["payment_proof_photo"] = update.message.photo[-1].file_id
@@ -817,16 +817,7 @@ async def on_payment_proof(update, context):
         context.user_data["payment_proof_photo"] = None
         context.user_data["payment_proof_type"] = "unknown"
     await _auto_finish_booking(update, context)
-        return PAYMENT
-    if False:
-        await update.message.reply_text("✅ הוכחת העברה התקבלה.\nעכשיו שלח כאן את המילה: שילמתי\nהבעלים יבדוק ויאשר ידנית.")
     return PAYMENT
-    # תמונה לבד סוגרת: אם כל הנתונים קיימים - שומר הזמנה מיד, בלי "שילמתי" נוסף
-    if not context.user_data.get("booking_saved") and context.user_data.get("calc") and context.user_data.get("dates"):
-        try:
-            await _auto_finish_booking(update, context)
-        except Exception:
-            pass
 
 async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
