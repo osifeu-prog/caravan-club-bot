@@ -139,7 +139,7 @@ async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_T
         return
     txt = (update.message.text or "").strip()
     # רק כפתורי תפריט - שאר טקסט עובר הלאה
-    if txt not in ["🚐 קרוואנים", "🔍 חיפוש", "❤️ מועדפים", "⭐ ביקורות", "🏠 הקרוואן שלי", "👤 הפרופיל שלי", "🛠 אדמין", "👥 קהילה", "🏕 קבוצת בעלים", "📅 ההזמנות שלי", "🆘 נתקעתי"]:
+    if txt not in MENU_LABELS:
         return
     if txt == "🚐 קרוואנים":
         await caravans_cmd(update, context)
@@ -157,8 +157,6 @@ async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_T
         await my_profile_cmd(update, context)
     elif txt == "👥 קהילה":
         await community_cmd(update, context)
-    elif txt == "🏕 קבוצת בעלים":
-        await owners_group_cmd(update, context)
     elif txt == "📅 ההזמנות שלי":
         await my_bookings_renter_cmd(update, context)
     elif txt == "🆘 נתקעתי":
@@ -725,20 +723,41 @@ async def my_bookings_cmd(update, context):
         kb = _M([[_B("✅ אשר אחרונה", callback_data=f"approve_{last.get('id')}"), _B("❌ דחה אחרונה", callback_data=f"reject_{last.get('id')}")]])
     await update.message.reply_text("📅 הזמנות אחרונות:\n" + "\n".join(lines), reply_markup=kb)
 
+# --- MENU: מקור אמת אחד לכל התפריטים ---
+MENU_BUTTONS = [
+    ("🚐 קרוואנים", "caravans"),
+    ("🔍 חיפוש", "search"),
+    ("❤ מועדפים", "favorites"),
+    ("⭐ ביקורות", "reviews"),
+    ("👤 הפרופיל שלי", "profile"),
+    ("📅 ההזמנות שלי", "my_bookings"),
+    ("🏠 הקרוואן שלי", "my_caravan"),
+    ("👥 קהילה", "community"),
+    ("🛠 אדמין", "admin"),
+    ("🆘 נתקעתי", "stuck"),
+]
+MENU_LABELS = [label for label, _key in MENU_BUTTONS]
+MENU_OWNER_ONLY = {"my_caravan"}
+MENU_ADMIN_ONLY = {"admin"}
+
 def get_main_kb(uid):
-    # שוכר: 5 כפתורים בלבד. בעלים: + הקרוואן שלי + הזמנות שלי. אדמין: + אדמין
     from telegram import ReplyKeyboardMarkup as _RKB
-    rows = [["🚐 קרוואנים", "🔍 חיפוש"], ["❤ מועדפים", "⭐ ביקורות"], ["👤 הפרופיל שלי", "📅 ההזמנות שלי"]]
     try:
-        if _my_oid(uid) is not None:
-            rows.append(["🏠 הקרוואן שלי"])
-    except Exception: pass
+        _is_owner = _my_oid(uid) is not None
+    except Exception:
+        _is_owner = False
     try:
-        if is_admin(uid):
-            rows.append(["🛠 אדמין"])
-    except Exception: pass
-    rows.append(["👥 קהילה", "🏕 קבוצת בעלים"])
-    rows.append(["🆘 נתקעתי"])
+        _is_admin = is_admin(uid)
+    except Exception:
+        _is_admin = False
+    labels = []
+    for _label, _key in MENU_BUTTONS:
+        if _key in MENU_OWNER_ONLY and not _is_owner:
+            continue
+        if _key in MENU_ADMIN_ONLY and not _is_admin:
+            continue
+        labels.append(_label)
+    rows = [labels[i:i + 2] for i in range(0, len(labels), 2)]
     return _RKB(rows, resize_keyboard=True, is_persistent=True)
 
 
@@ -2599,12 +2618,12 @@ async def health_cmd(update, context):
 
 async def post_init(app):
     from telegram import BotCommand as _BC
-    await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_caravan', '🏠 הקרוואן שלי'), _BC('help', 'ℹ️ עזרה'), _BC('cancel', '❌ ביטול')])
+    await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_bookings', '📅 ההזמנות שלי'), _BC('profile', '👤 הפרופיל שלי'), _BC('community', '👥 קהילה'), _BC('help', 'ℹ️ עזרה'), _BC('cancel', '❌ ביטול')])
     try:
         from telegram import BotCommandScopeChat
         _aid = os.getenv('ADMIN_ID', '').strip()
         if _aid.isdigit():
-            await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_caravan', '🏠 הקרוואן שלי'), _BC('help', 'ℹ️ עזרה'), _BC('cancel', '❌ ביטול'), _BC('admin', '🛠 פאנל אדמין'), _BC('health', '🩺 בריאות'), _BC('funnel', '📊 משפך'), _BC('events', '🖱 אירועים'), _BC('map', '🗺 מפת מערכת')], scope=BotCommandScopeChat(chat_id=int(_aid)))
+            await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_bookings', '📅 ההזמנות שלי'), _BC('profile', '👤 הפרופיל שלי'), _BC('community', '👥 קהילה'), _BC('help', 'ℹ️ עזרה'), _BC('cancel', '❌ ביטול'), _BC('admin', '🛠 פאנל אדמין'), _BC('health', '🩺 בריאות'), _BC('funnel', '📊 משפך'), _BC('events', '🖱 אירועים'), _BC('map', '🗺 מפת מערכת')], scope=BotCommandScopeChat(chat_id=int(_aid)))
     except Exception:
         pass
     print('BOT COMMANDS SET')
@@ -3148,7 +3167,7 @@ def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
     app = Application.builder().token(token).post_init(post_init).build()
-    _MENU_RE = r"(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן שלי|הפרופיל שלי|אדמין|קהילה|קבוצת בעלים|תאריכים|ההזמנות שלי|נתקעתי)"
+    _MENU_RE = r"(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן שלי|הפרופיל שלי|אדמין|קהילה|תאריכים|ההזמנות שלי|נתקעתי)"
     _MENU = filters.Regex(_MENU_RE)
     async def _menu_exit(update, context):
         await main_menu_text_handler(update, context)

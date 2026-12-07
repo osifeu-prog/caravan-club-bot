@@ -7,7 +7,7 @@ from telegram import Update
 from telegram.ext import Application, ConversationHandler
 
 MENU = ["🚐 קרוואנים", "🔍 חיפוש", "❤️ מועדפים", "⭐ ביקורות", "🏠 הקרוואן שלי",
-        "👤 הפרופיל שלי", "🛠️ אדמין", "👥 קהילה", "🏕️ קבוצת בעלים"]
+        "👤 הפרופיל שלי", "🛠️ אדמין", "👥 קהילה", ]
 STATES = ["DATES", "PEOPLE", "ADDONS_S", "DETAILS", "DETAILS_PHONE", "DETAILS_LICENSE", "DEPOSIT", "PAYMENT"]
 
 @pytest.fixture
@@ -599,7 +599,7 @@ def test_main_menu_buttons_match_menu_regex(botmod):
     assert m, "_MENU_RE not found"
     rx = re.compile(m.group(2))
     kb_fn = fn_map["get_main_kb"]
-    candidate_btns = [n.value.strip() for n in ast.walk(kb_fn) if isinstance(n, ast.Constant) and isinstance(n.value, str) and any(ch.isalpha() for ch in n.value)]
+    candidate_btns = [label for label, _k in getattr(botmod, 'MENU_BUTTONS', [])] or [n.value.strip() for n in ast.walk(kb_fn) if isinstance(n, ast.Constant) and isinstance(n.value, str) and any(ch.isalpha() for ch in n.value)]
     assert candidate_btns, "No main menu button labels found in get_main_kb"
     for btn_txt in candidate_btns:
         assert rx.search(btn_txt), f"Main menu label not matched by _MENU_RE: {btn_txt!r}"
