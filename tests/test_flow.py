@@ -345,3 +345,63 @@ def test_menu_buttons_in_dates_state_do_not_return_bad_date(botmod, btn_text, mo
         kwargs_str = str(call.kwargs.get("text", ""))
         assert "לא הבנתי תאריך" not in args_str
         assert "לא הבנתי תאריך" not in kwargs_str
+def test_help_cmd_available_to_user(botmod):
+    reply_mock = AsyncMock()
+    upd = SimpleNamespace(
+        message=SimpleNamespace(reply_text=reply_mock),
+        effective_message=SimpleNamespace(reply_text=reply_mock),
+        effective_user=SimpleNamespace(id=555, first_name="User", username="user"),
+    )
+    ctx = SimpleNamespace(user_data={}, bot=SimpleNamespace(send_message=AsyncMock()))
+
+    asyncio.run(botmod.help_cmd(upd, ctx))
+
+    assert reply_mock.await_count >= 1
+    out = "\n".join(str(a) for c in reply_mock.await_args_list for a in c.args)
+    assert "/start" in out
+    assert "/help" in out
+
+
+def test_map_cmd_admin_only_and_shows_counts_and_commands(botmod, tmp_path, monkeypatch):
+    import json as _json
+
+    data_dir = tmp_path / "map_data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    (data_dir / "users.json").write_text(_json.dumps({"10": {}, "20": {}, "30": {}}), encoding="utf-8")
+    (data_dir / "bookings.json").write_text(_json.dumps([{"id": "1"}, {"id": "2"}]), encoding="utf-8")
+
+    monkeypatch.setenv("DATA_DIR", str(data_dir))
+    if hasattr(botmod, "DATA_DIR"):
+        monkeypatch.setattr(botmod, "DATA_DIR", str(data_dir))
+    if hasattr(botmod, "DP") and callable(botmod.DP):
+        monkeypatch.setattr(botmod, "DP", lambda name: str(data_dir / name))
+
+    # Non-admin check
+    monkeypatch.setattr(botmod, "is_admin", lambda _uid: False)
+    non_admin_reply = AsyncMock()
+    upd_non_admin = SimpleNamespace(
+        message=SimpleNamespace(reply_text=non_admin_reply),
+        effective_message=SimpleNamespace(reply_text=non_admin_reply),
+        effective_user=SimpleNamespace(id=10, first_name="Guest", username="guest"),
+    )
+    ctx = SimpleNamespace(user_data={}, bot=SimpleNamespace(send_message=AsyncMock()))
+    asyncio.run(botmod.map_cmd(upd_non_admin, ctx))
+    assert non_admin_reply.await_count == 1
+    assert "אדמין" in str(non_admin_reply.await_args_list[0].args[0])
+
+    # Admin check
+    monkeypatch.setattr(botmod, "is_admin", lambda _uid: True)
+    admin_reply = AsyncMock()
+    upd_admin = SimpleNamespace(
+        message=SimpleNamespace(reply_text=admin_reply),
+        effective_message=SimpleNamespace(reply_text=admin_reply),
+        effective_user=SimpleNamespace(id=999, first_name="Admin", username="admin"),
+    )
+    asyncio.run(botmod.map_cmd(upd_admin, ctx))
+    assert admin_reply.await_count == 1
+    out = str(admin_reply.await_args_list[0].args[0])
+    assert "3" in out
+    assert "2" in out
+    assert "/health" in out
+    assert "/funnel" in out
+    assert "/map" in out

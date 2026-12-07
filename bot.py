@@ -2621,6 +2621,91 @@ async def funnel_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         await update.message.reply_text("\n".join(lines))
 
 
+async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not update.message:
+        return
+    lines = [
+        "ℹ️ עזרה - Caravan Club Israel",
+        "• /start - תפריט ראשי והתחלת חיפוש או הזמנה",
+        "• /search - חיפוש קרוואנים לפי תאריכים ונוסעים",
+        "• /favorites - צפייה בקרוואנים המועדפים שלך",
+        "• /reviews - קריאה וכתיבה של ביקורות",
+        "• /my_caravan - ניהול קרוואן לבעלי קרוואנים",
+        "• /cancel - ביטול פעולה או יציאה ממצב נוכחי",
+        "• /help - הצגת הודעת עזרה זו",
+    ]
+    await update.message.reply_text("\n".join(lines))
+
+
+async def map_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    uid = getattr(getattr(update, "effective_user", None), "id", None)
+    if "is_admin" in globals() and not is_admin(uid):
+        if update.message:
+            await update.message.reply_text("פקודה זו זמינה לאדמין בלבד.")
+        return
+
+    _dp = DP if "DP" in globals() else (lambda n: os.path.join(os.getenv("DATA_DIR", "/data"), n))
+    data_dir = os.path.dirname(_dp("bookings.json")) or os.getenv("DATA_DIR", "/data")
+    env_name = os.getenv("RAILWAY_ENVIRONMENT_NAME") or os.getenv("RAILWAY_ENVIRONMENT") or ("railway" if os.path.exists("/data") else "local")
+    dep_id = (os.getenv("RAILWAY_DEPLOYMENT_ID") or "")[:8] or "local"
+
+    users_count = 0
+    upath = _dp("users.json")
+    if os.path.exists(upath):
+        try:
+            udata = _f_json.load(open(upath, encoding="utf-8"))
+            if isinstance(udata, dict):
+                users_count = len(udata)
+            elif isinstance(udata, list):
+                users_count = len(udata)
+        except Exception:
+            users_count = 0
+
+    bookings_count = 0
+    bpath = _dp("bookings.json")
+    if os.path.exists(bpath):
+        try:
+            bdata = _f_json.load(open(bpath, encoding="utf-8"))
+            if isinstance(bdata, list):
+                bookings_count = len(bdata)
+            elif isinstance(bdata, dict):
+                bookings_count = len(bdata)
+        except Exception:
+            bookings_count = 0
+
+    last_backup = "אין"
+    bak_dir = os.path.join(data_dir, "backups")
+    if os.path.isdir(bak_dir):
+        try:
+            baks = sorted(os.listdir(bak_dir))
+            if baks:
+                last_backup = baks[-1]
+        except Exception:
+            pass
+
+    recent_errors = "ללא"
+    epath = _dp("events.jsonl")
+    if os.path.exists(epath):
+        try:
+            with open(epath, encoding="utf-8") as fh:
+                err_lines = [ln.strip() for ln in fh if "error" in ln.lower() or "traceback" in ln.lower()]
+            if err_lines:
+                recent_errors = str(len(err_lines))
+        except Exception:
+            pass
+
+    lines = [
+        "🗺️ מפת מערכת (/map)",
+        f"• מצב: Online | סביבה: {env_name} | גרסה: {dep_id}",
+        f"• משתמשים: {users_count} | הזמנות: {bookings_count}",
+        f"• גיבוי אחרון: {last_backup} | שגיאות מתועדות: {recent_errors}",
+        "• פקודות משתמש: /start, /help, /search, /favorites, /reviews, /my_caravan, /cancel",
+        "• פקודות אדמין: /health, /funnel, /map, /admin, /delbooking",
+    ]
+    if update.message:
+        await update.message.reply_text("\n".join(lines))
+
+
 def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
@@ -2757,6 +2842,7 @@ def main():
     app.add_handler(_ChatMemberHandler(_track_chat_member_update, _ChatMemberHandler.CHAT_MEMBER))
     app.add_handler(_ChatMemberHandler(_track_chat_member_update, _ChatMemberHandler.MY_CHAT_MEMBER))
 
+    app.add_handler(CommandHandler("map", map_cmd))
     app.run_webhook(listen="0.0.0.0", port=_port, url_path="webhook", webhook_url=_url, drop_pending_updates=True)
 
 if __name__ == "__main__":
