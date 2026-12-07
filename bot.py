@@ -144,7 +144,7 @@ async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_T
         await caravans_cmd(update, context)
     elif txt == "🔍 חיפוש":
         await search_cmd(update, context)
-    elif txt == "❤️ מועדפים":
+    elif txt in ("❤️ מועדפים", "❤ מועדפים"):
         await favorites_cmd(update, context)
     elif txt == "⭐ ביקורות":
         await reviews_cmd(update, context)
