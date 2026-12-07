@@ -1622,7 +1622,14 @@ async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     _wallet_line = f"\n💳 ארנק TON / טלגרם: {pay.get('wallet') or pay.get('ton','-')} (https://t.me/wallet)" if (pay.get("wallet") or pay.get("ton")) else ""
     _ton_line = ""  # TON = ארנק טלגרם, אותו ארנק - לא מציגים פעמיים
     _bit_line = f"\n💳 ביט: {pay.get('bit','-')}" if pay.get("bit") else ""
-    txt = f"{o['name']}\n\n💰 אמצע שבוע: {o['price_mid']} ₪\n💰 סופש: {o['price_weekend']} ₪\n⭐ בארנק טלגרם: מ-{wprice} ₪ (חסכת {wd}%){_bit_line}{_wallet_line}{_ton_line}\n\n📅 חסומים: {len(o.get('blocked', []))} תאריכים\n📸 תמונות: {len(o.get('photos', []))}"
+    _promo = str(o.get("promo") or "").strip()
+    _long = str(o.get("long_term") or "").strip()
+    _extra_lines = ""
+    if _promo:
+        _extra_lines += f"\n🎁 מבצע: {_promo}"
+    if _long:
+        _extra_lines += f"\n📅 השכרה ארוכה: {_long}"
+    txt = f"{o['name']}\n\n💰 אמצע שבוע: {o['price_mid']} ₪\n💰 סופש: {o['price_weekend']} ₪{_extra_lines}\n⭐ בארנק טלגרם: מ-{wprice} ₪ (חסכת {wd}%){_bit_line}{_wallet_line}{_ton_line}\n\n📅 חסומים: {len(o.get('blocked', []))} תאריכים\n📸 תמונות: {len(o.get('photos', []))}"
     kb = _M([[_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("🗓️ יומן פנויות 14 יום", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0")], [_B("📤 שתף את הקרוואן", callback_data=f"share_{oid}")], [_B("📸 תמונות גולשים", callback_data=f"guest_gallery_{oid}_0"), _B("⭐ ביקורות", callback_data=f"reviews_{oid}")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
     _owner_photo = o.get("owner_photo")
     if _owner_photo:
@@ -1921,14 +1928,14 @@ async def my_caravan_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     o = load_owners().get(oid, {})
     pay = o.get("pay", {})
     txt = f"🏠 הפרופיל שלי - {o.get('name','')}\n\n📸 תמונות: {len(o.get('photos', []))}\n📞 טלפון: {o.get('phone','- לא הוגדר -')}\n💳 ביט: {pay.get('bit','-')}\n💳 ארנק: {pay.get('wallet','-')}\n💳 TON: {pay.get('ton','-')}\n💰 אמצע שבוע: {o.get('price_mid')} ₪ | סופש: {o.get('price_weekend')} ₪\n👥 נוסעים: {o.get('passengers','-')} | 🛏️ מיטות: {o.get('beds','-')} | 📏 גודל: {o.get('size','-')}\n📝 תיאור: {o.get('desc','- לא הוגדר -')[:120]}"
-    kb = _M([[_B("👤 תמונת פרופיל בעלים", callback_data="edit_owner_photo")], [_B("📸 הוסף תמונות", callback_data="edit_photos")], [_B("📞 טלפון", callback_data="edit_phone"), _B("💳 ביט", callback_data="edit_bit")], [_B("💳 ארנק טלגרם", callback_data="edit_wallet"), _B("💳 TON", callback_data="edit_ton")], [_B("💰 מחיר אמצע שבוע", callback_data="edit_price_mid"), _B("💰 מחיר סופש", callback_data="edit_price_weekend")], [_B("👥 נוסעים", callback_data="edit_passengers"), _B("🛏️ מיטות", callback_data="edit_beds"), _B("📏 גודל", callback_data="edit_size")], [_B("🏦 חשבון בנק", callback_data="edit_bank")], [_B("📝 תיאור", callback_data="edit_desc")], [_B("👁️ תצוגה מקדימה כלקוח", callback_data=f"choose_{oid}")]])
+    kb = _M([[_B("👤 תמונת פרופיל בעלים", callback_data="edit_owner_photo")], [_B("📸 הוסף תמונות", callback_data="edit_photos")], [_B("📞 טלפון", callback_data="edit_phone"), _B("💳 ביט", callback_data="edit_bit")], [_B("💳 ארנק טלגרם", callback_data="edit_wallet"), _B("💳 TON", callback_data="edit_ton")], [_B("💰 מחיר אמצע שבוע", callback_data="edit_price_mid"), _B("💰 מחיר סופש", callback_data="edit_price_weekend")], [_B("👥 נוסעים", callback_data="edit_passengers"), _B("🛏️ מיטות", callback_data="edit_beds"), _B("📏 גודל", callback_data="edit_size")], [_B("🏦 חשבון בנק", callback_data="edit_bank")], [_B("📝 תיאור", callback_data="edit_desc")], [_B("🎁 מבצע", callback_data="edit_promo"), _B("📅 השכרה ארוכה", callback_data="edit_long_term")], [_B("👁️ תצוגה מקדימה כלקוח", callback_data=f"choose_{oid}")]])
     await update.message.reply_text(txt, reply_markup=kb)
 
 async def edit_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     field = q.data.replace("edit_", "")
     context.user_data["edit_field"] = field
-    labels = {"phone":"📞 שלח טלפון / וואטסאפ, לדוגמה: 052-1234567","bit":"💳 שלח מספר ביט אמיתי, לדוגמה: 052-1234567","wallet":"💳 שלח ארנק טלגרם, לדוגמה: @Osif83","ton":"💳 שלח כתובת TON","price_mid":"💰 שלח מחיר אמצע שבוע, לדוגמה: 800","price_weekend":"💰 שלח מחיר סופש, לדוגמה: 1200","passengers":"👥 שלח מספר נוסעים, לדוגמה: 4","beds":"🛏️ שלח מספר מיטות, לדוגמה: 2","size":"📏 שלח גודל, לדוגמה: 6 מטר","desc":"📝 שלח תיאור קצר לקרוואן","bank":"🏦 שלח פרטי חשבון בנק בפורמט: בנק, סניף, חשבון, שם בעל החשבון\nלדוגמה: הפועלים, 123, 456789, אליהו זהר","owner_photo":"👤 שלח תמונת פרופיל שלך כבעל הקרוואן","photos":"📸 שלח תמונות אחת אחת. כשסיימת שלח /done"}
+    labels = {"phone":"📞 שלח טלפון / וואטסאפ, לדוגמה: 052-1234567","bit":"💳 שלח מספר ביט אמיתי, לדוגמה: 052-1234567","wallet":"💳 שלח ארנק טלגרם, לדוגמה: @Osif83","ton":"💳 שלח כתובת TON","price_mid":"💰 שלח מחיר אמצע שבוע, לדוגמה: 800","price_weekend":"💰 שלח מחיר סופש, לדוגמה: 1200","passengers":"👥 שלח מספר נוסעים, לדוגמה: 4","beds":"🛏️ שלח מספר מיטות, לדוגמה: 2","size":"📏 שלח גודל, לדוגמה: 6 מטר","desc":"📝 שלח תיאור קצר לקרוואן","promo":"🎁 שלח טקסט מבצע קצר (או - לניקוי)","long_term":"📅 שלח תנאי השכרה ארוכה (או - לניקוי)","bank":"🏦 שלח פרטי חשבון בנק בפורמט: בנק, סניף, חשבון, שם בעל החשבון\nלדוגמה: הפועלים, 123, 456789, אליהו זהר","owner_photo":"👤 שלח תמונת פרופיל שלך כבעל הקרוואן","photos":"📸 שלח תמונות אחת אחת. כשסיימת שלח /done"}
     await q.message.reply_text(labels.get(field, "שלח ערך חדש:"))
     return EDIT_PHOTO if field in ("photos", "owner_photo") else EDIT_VALUE
 
@@ -2033,6 +2040,11 @@ async def confirm_edit_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.pop("pending_val", None)
     context.user_data.pop("pending_oid", None)
     context.user_data.pop("edit_field", None)
+    if field in ("promo", "long_term") and val.strip() in ("-", "ללא", "נקה"):
+        o.pop(field, None)
+        save_owners(owners)
+        await q.message.reply_text(f"✅ נוקה: {field}\nראה הכל עם /my_caravan")
+        return ConversationHandler.END
     await q.message.reply_text(f"✅ נשמר: {field} = {val}\nראה הכל עם /my_caravan")
     return ConversationHandler.END
 
