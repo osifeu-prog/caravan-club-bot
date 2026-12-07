@@ -2517,7 +2517,7 @@ def main():
             _long_html = f'<p style="margin:0 0 8px;color:#334155;font-size:14px;">📅 השכרה ארוכה: {_html.escape(_long)}</p>' if _long else ""
             _cards.append(f'''<div style="border:1px solid #cbd5e1;border-radius:14px;padding:14px;background:#fff;"><h2 style="margin:0 0 6px;font-size:18px;">{_name}</h2><p style="margin:0 0 12px;color:#334155;font-size:14px;">אמצע שבוע: <strong>{_mid} ₪</strong> | סופ"ש: <strong>{_wknd} ₪</strong></p>{_promo_html}{_long_html}<a href="https://t.me/CaravanIL_bot?start=book_{_html.escape(str(_cid))}" style="display:inline-block;text-decoration:none;background:#0f766e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;">הזמן בבוט</a></div>''')
         _body = f'''<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>Caravan Club Israel</title></head><body style="margin:0;padding:16px;font-family:system-ui,sans-serif;background:#f8fafc;"><div style="max-width:520px;margin:0 auto;display:grid;gap:14px;"><h1 style="margin:0;font-size:22px;">🚐 קרוואנים זמינים</h1>{"".join(_cards) if _cards else "<p>אין קרוואנים מאושרים כרגע.</p>"}</div></body></html>'''
-        return _web.Response(text=_body, content_type="text/html; charset=utf-8")
+        return _web.Response(text=_body, content_type="text/html", charset="utf-8")
     async def _health_handler(_req):
         return _web.json_response({"status": "ok", "readonly_miniapp": True})
     async def _webhook_handler(_req):
@@ -2539,6 +2539,10 @@ def main():
         _webapp.router.add_get("/health", _health_handler)
         _webapp.router.add_post("/webhook", _webhook_handler)
         await app.initialize()
+        try:
+            await post_init(app)
+        except Exception as _pe:
+            print(f"POST_INIT FAILED: {_pe}")
         await app.start()
         await app.bot.set_webhook(_url, drop_pending_updates=True)
         _runner = _web.AppRunner(_webapp)
