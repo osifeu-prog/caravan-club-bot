@@ -2497,7 +2497,62 @@ def main():
     _domain = _osw.getenv("RAILWAY_PUBLIC_DOMAIN", "caravan-club-bot-production.up.railway.app")
     _url = f"https://{_domain}/webhook"
     print(f"WEBHOOK URL: {_url} PORT: {_port}")
-    app.run_webhook(listen="0.0.0.0", port=_port, url_path="webhook", webhook_url=_url, drop_pending_updates=True)
+    # Custom aiohttp server: same port serves Telegram webhook + /miniapp + /health.
+    # PTB 22.8 run_webhook has no web_app param, so we forward updates manually.
+    import asyncio as _aio
+    from aiohttp import web as _web
+    async def _miniapp_handler(_req):
+        import html as _html
+        _owners = load_owners()
+        _cards = []
+        for _cid, _v in _owners.items():
+            if not isinstance(_v, dict) or not _v.get("approved", True):
+                continue
+            _name = _html.escape(str(_v.get("name") or "קרוואן"))
+            _mid = _html.escape(str(_v.get("price_mid", "-")))
+            _wknd = _html.escape(str(_v.get("price_weekend", "-")))
+            _promo = str(_v.get("promo") or "").strip()
+            _long = str(_v.get("long_term") or "").strip()
+            _promo_html = f'<p style="margin:0 0 8px;color:#166534;font-size:14px;">🎁 מבצע: {_html.escape(_promo)}</p>' if _promo else ""
+            _long_html = f'<p style="margin:0 0 8px;color:#334155;font-size:14px;">📅 השכרה ארוכה: {_html.escape(_long)}</p>' if _long else ""
+            _cards.append(f'''<div style="border:1px solid #cbd5e1;border-radius:14px;padding:14px;background:#fff;"><h2 style="margin:0 0 6px;font-size:18px;">{_name}</h2><p style="margin:0 0 12px;color:#334155;font-size:14px;">אמצע שבוע: <strong>{_mid} ₪</strong> | סופ"ש: <strong>{_wknd} ₪</strong></p>{_promo_html}{_long_html}<a href="https://t.me/CaravanIL_bot?start=book_{_html.escape(str(_cid))}" style="display:inline-block;text-decoration:none;background:#0f766e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;">הזמן בבוט</a></div>''')
+        _body = f'''<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /><title>Caravan Club Israel</title></head><body style="margin:0;padding:16px;font-family:system-ui,sans-serif;background:#f8fafc;"><div style="max-width:520px;margin:0 auto;display:grid;gap:14px;"><h1 style="margin:0;font-size:22px;">🚐 קרוואנים זמינים</h1>{"".join(_cards) if _cards else "<p>אין קרוואנים מאושרים כרגע.</p>"}</div></body></html>'''
+        return _web.Response(text=_body, content_type="text/html; charset=utf-8")
+    async def _health_handler(_req):
+        return _web.json_response({"status": "ok", "readonly_miniapp": True})
+    async def _webhook_handler(_req):
+        try:
+            _data = await _req.json()
+        except Exception:
+            return _web.Response(status=400, text="bad json")
+        try:
+            _upd = Update.de_json(_data, app.bot)
+            if _upd is not None:
+                await app.process_update(_upd)
+        except Exception as _e:
+            print(f"WEBHOOK PROCESS ERROR: {_e}")
+        return _web.Response(status=200, text="ok")
+    async def _serve():
+        _webapp = _web.Application()
+        _webapp.router.add_get("/miniapp", _miniapp_handler)
+        _webapp.router.add_get("/miniapp/", _miniapp_handler)
+        _webapp.router.add_get("/health", _health_handler)
+        _webapp.router.add_post("/webhook", _webhook_handler)
+        await app.initialize()
+        await app.start()
+        await app.bot.set_webhook(_url, drop_pending_updates=True)
+        _runner = _web.AppRunner(_webapp)
+        await _runner.setup()
+        _site = _web.TCPSite(_runner, "0.0.0.0", _port)
+        await _site.start()
+        print(f"SERVING webhook+miniapp on 0.0.0.0:{_port}")
+        try:
+            await _aio.Event().wait()
+        finally:
+            await _runner.cleanup()
+            await app.stop()
+            await app.shutdown()
+    _aio.run(_serve())
 
 if __name__ == "__main__":
     main()
