@@ -768,7 +768,14 @@ async def diagkb_cmd(update, context):
     labels = [[b.text for b in row] for row in kb.keyboard]
     await update.message.reply_text(f"🔍 DIAG KB\nADMIN_ID env: {ADMIN_ID}\nuid: {uid}\nis_admin: {is_admin(uid)}\nis_owner: {_my_oid(uid) is not None}\nkeyboard rows: {len(labels)}\n{labels}")
 
+async def diagkb_cmd(update, context):
+    uid = update.effective_user.id if getattr(update, "effective_user", None) else 0
+    kb = get_main_kb(uid)
+    labels = [[b.text for b in row] for row in kb.keyboard]
+    await update.message.reply_text(f"🔍 DIAG KB\nADMIN_ID env: {ADMIN_ID}\nuid: {uid}\nis_admin: {is_admin(uid)}\nis_owner: {_my_oid(uid) is not None}\nkeyboard rows: {len(labels)}\n{labels}")
+
 async def continue_cmd(update, context):
+
 
     uid = update.effective_user.id if update.effective_user else 0
     d = load_draft(uid)
@@ -3200,6 +3207,7 @@ def main():
                 ROTATE_NEW:[MessageHandler(filters.TEXT & ~filters.COMMAND, rotate_new)]},
         fallbacks=[CommandHandler("cancel", cancel)])
     app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("diagkb", diagkb_cmd))
     app.add_handler(CommandHandler("diagkb", diagkb_cmd))
     app.add_handler(CommandHandler("cancel", cancel))
     app.add_handler(CommandHandler("continue", continue_cmd))
