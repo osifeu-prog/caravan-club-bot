@@ -182,6 +182,44 @@ async def _cleanup_bad_data():
 def help_keyboard():
     return InlineKeyboardMarkup([[InlineKeyboardButton("❓ FAQ", callback_data="show_faq"), InlineKeyboardButton("📩 פנה לאדמין", callback_data="contact_admin")]])
 
+
+# --- טיוטות: שמירה אוטומטית בכל שלב, המשך מאיפה שהפסקת ---
+import json as _jd, os as _od, time as _tm
+def save_draft(user_id, user_data, state_name=""):
+    try:
+        path = DP("drafts.json") if "DP" in dir() else "drafts.json"
+        drafts = {}
+        if _od.path.exists(path):
+            try: drafts = _jd.load(open(path, encoding="utf-8"))
+            except Exception: drafts = {}
+        # לא שומרים תמונות בינאריות, רק מזהים
+        clean = {k: v for k, v in (user_data or {}).items() if k not in ("payment_proof_photo",)}
+        if clean.get("payment_proof_photo"):
+            clean["has_proof_photo"] = True
+        drafts[str(user_id)] = {"data": clean, "state": state_name, "updated_at": int(_tm.time()), "reminded": drafts.get(str(user_id), {}).get("reminded", False)}
+        _jd.dump(drafts, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+def load_draft(user_id):
+    try:
+        path = DP("drafts.json") if "DP" in dir() else "drafts.json"
+        if not _od.path.exists(path): return None
+        drafts = _jd.load(open(path, encoding="utf-8"))
+        return drafts.get(str(user_id))
+    except Exception:
+        return None
+
+def clear_draft(user_id):
+    try:
+        path = DP("drafts.json") if "DP" in dir() else "drafts.json"
+        if _od.path.exists(path):
+            drafts = _jd.load(open(path, encoding="utf-8"))
+            drafts.pop(str(user_id), None)
+            _jd.dump(drafts, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.clear()
     await _cleanup_bad_data()
@@ -488,6 +526,29 @@ def get_main_kb(uid):
     return _RKB(rows, resize_keyboard=True, is_persistent=True)
 
 
+
+async def continue_cmd(update, context):
+    uid = update.effective_user.id if update.effective_user else 0
+    d = load_draft(uid)
+    if not d or not d.get("data"):
+        await update.message.reply_text("אין טיוטה שמורה. התחל מחדש עם /start")
+        return
+    context.user_data.clear()
+    context.user_data.update(d.get("data") or {})
+    state = d.get("state", "")
+    # מחזיר לשלב הנכון לפי מה שחסר
+    if not context.user_data.get("details"):
+        await update.message.reply_text(f"👋 חזרת! מצאתי טיוטה.\nממשיכים מאיפה שהפסקת: 1/3 מה השם המלא?\n(כבר יש: {context.user_data.get('caravan_name','קרוואן')}, {context.user_data.get('dates','')})")
+        return DETAILS
+    if not context.user_data.get("deposit"):
+        await update.message.reply_text("👋 חזרת! נשאר רק פיקדון.\n🛡 פיקדון: צק ערבות - שלח תמונה או בחר אביא באיסוף.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("📸 שלח תמונה של צק", callback_data="deposit_photo")],[InlineKeyboardButton("אביא באיסוף", callback_data="deposit_pickup")]]))
+        return DEPOSIT
+    if not context.user_data.get("payment"):
+        await update.message.reply_text("👋 חזרת! נשאר רק תשלום.\nבחר איך לשלם:", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🏦 העברה בנקאית", callback_data="pay_bank")],[InlineKeyboardButton("💳 ביט", callback_data="pay_bit")]]))
+        return PAYMENT
+    await update.message.reply_text("👋 חזרת! נשאר רק לשלוח תמונה של האסמכתא - וזהו.")
+    return PAYMENT
+
 async def faq_cmd(update, context):
     txt = """❓ שאלות נפוצות - Caravan Club Israel
 
@@ -755,7 +816,10 @@ async def on_payment_proof(update, context):
     else:
         context.user_data["payment_proof_photo"] = None
         context.user_data["payment_proof_type"] = "unknown"
-    await update.message.reply_text("✅ הוכחת העברה התקבלה.\nעכשיו שלח כאן את המילה: שילמתי\nהבעלים יבדוק ויאשר ידנית.")
+    await _auto_finish_booking(update, context)
+        return PAYMENT
+    if False:
+        await update.message.reply_text("✅ הוכחת העברה התקבלה.\nעכשיו שלח כאן את המילה: שילמתי\nהבעלים יבדוק ויאשר ידנית.")
     return PAYMENT
     # תמונה לבד סוגרת: אם כל הנתונים קיימים - שומר הזמנה מיד, בלי "שילמתי" נוסף
     if not context.user_data.get("booking_saved") and context.user_data.get("calc") and context.user_data.get("dates"):
@@ -2151,6 +2215,7 @@ def main():
         fallbacks=[CommandHandler("cancel", cancel)])
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("cancel", cancel))
+    app.add_handler(CommandHandler("continue", continue_cmd))
     app.add_handler(CommandHandler("faq", faq_cmd))
     app.add_handler(CommandHandler("qa", qa_cmd))
     app.add_handler(CommandHandler("setdeposit", setdeposit_cmd))
