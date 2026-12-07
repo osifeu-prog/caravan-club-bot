@@ -768,33 +768,6 @@ async def diagkb_cmd(update, context):
     labels = [[b.text for b in row] for row in kb.keyboard]
     await update.message.reply_text(f"🔍 DIAG KB\nADMIN_ID env: {ADMIN_ID}\nuid: {uid}\nis_admin: {is_admin(uid)}\nis_owner: {_my_oid(uid) is not None}\nkeyboard rows: {len(labels)}\n{labels}")
 
-async def diagkb_cmd(update, context):
-    uid = update.effective_user.id if getattr(update, "effective_user", None) else 0
-    kb = get_main_kb(uid)
-    labels = [[b.text for b in row] for row in kb.keyboard]
-    await update.message.reply_text(f"🔍 DIAG KB\nADMIN_ID env: {ADMIN_ID}\nuid: {uid}\nis_admin: {is_admin(uid)}\nis_owner: {_my_oid(uid) is not None}\nkeyboard rows: {len(labels)}\n{labels}")
-
-async def reply_cmd(update, context):
-    uid = update.effective_user.id if getattr(update, "effective_user", None) else 0
-    if not is_admin(uid):
-        await update.message.reply_text("רק אדמין יכול לענות למשתמשים.")
-        return
-    args = (context.args or [])
-    if len(args) < 2:
-        await update.message.reply_text("שימוש: /reply <ID> <הודעה>\nלדוגמה: /reply 8789977826 היי, ראיתי שנתקעת - איך אפשר לעזור?")
-        return
-    try:
-        target = int(args[0])
-    except ValueError:
-        await update.message.reply_text("ה-ID חייב להיות מספר.")
-        return
-    text = " ".join(args[1:])
-    try:
-        await context.bot.send_message(chat_id=target, text=f"💬 הודעה מהצוות של Caravan Club:\n\n{text}")
-        await update.message.reply_text(f"✅ נשלח ל-{target}")
-    except Exception as e:
-        await update.message.reply_text(f"❌ לא נשלח ל-{target}: {e}")
-
 async def continue_cmd(update, context):
 
 
@@ -3199,6 +3172,27 @@ async def notify_recent_joiners(
         "text": msg,
     }
 
+async def reply_cmd(update, context):
+    uid = update.effective_user.id if getattr(update, "effective_user", None) else 0
+    if not is_admin(uid):
+        await update.message.reply_text("רק אדמין יכול לענות למשתמשים.")
+        return
+    args = (context.args or [])
+    if len(args) < 2:
+        await update.message.reply_text("שימוש: /reply <ID> <הודעה>\nלדוגמה: /reply 8789977826 היי, ראיתי שנתקעת - איך אפשר לעזור?")
+        return
+    try:
+        target = int(args[0])
+    except ValueError:
+        await update.message.reply_text("ה-ID חייב להיות מספר.")
+        return
+    text = " ".join(args[1:])
+    try:
+        await context.bot.send_message(chat_id=target, text=f"💬 הודעה מהצוות של Caravan Club:\n\n{text}")
+        await update.message.reply_text(f"✅ נשלח ל-{target}")
+    except Exception as e:
+        await update.message.reply_text(f"❌ לא נשלח ל-{target}: {e}")
+
 def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
@@ -3231,7 +3225,6 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("diagkb", diagkb_cmd))
     app.add_handler(CommandHandler("reply", reply_cmd))
-    app.add_handler(CommandHandler("diagkb", diagkb_cmd))
     app.add_handler(CommandHandler("cancel", cancel))
     app.add_handler(CommandHandler("continue", continue_cmd))
     app.add_handler(CommandHandler("faq", faq_cmd))
