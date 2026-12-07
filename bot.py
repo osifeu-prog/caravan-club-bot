@@ -1,4 +1,4 @@
-﻿import os, json, requests
+import os, json, requests
 from datetime import datetime, timedelta
 import pathlib
 DATA_DIR = os.getenv("DATA_DIR", "/data" if os.path.exists("/data") else ".")
@@ -178,6 +178,10 @@ async def _cleanup_bad_data():
     except Exception:
         pass
 
+
+def help_keyboard():
+    return InlineKeyboardMarkup([[InlineKeyboardButton("❓ FAQ", callback_data="show_faq"), InlineKeyboardButton("📩 פנה לאדמין", callback_data="contact_admin")]])
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data.clear()
     await _cleanup_bad_data()
@@ -307,12 +311,12 @@ async def on_addons_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
     names = [ADDONS[k]['label'] for k in sel]
     context.user_data["addons_raw"] = ", ".join(names) if names else "בלי תוספות"
     await q.message.reply_text(f"✅ תוספות נשמרו: {context.user_data['addons_raw']}")
-    await q.message.reply_text("פרטים להזמנה - שלח בשורה אחת:\nשם מלא | טלפון | מספר רישיון\nלדוגמה: ישראל ישראלי | 0500000000 | 1234567")
+    await q.message.reply_text("פרטים להזמנה - 3 שאלות קצרות:\n1/3 מה השם המלא?\nלדוגמה: ישראל ישראלי | 0500000000 | 1234567")
     return DETAILS
 
 async def on_addons(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["addons_raw"] = update.message.text.strip()
-    await update.message.reply_text("פרטים להזמנה - שלח בשורה אחת:\nשם מלא | טלפון | מספר רישיון\nלדוגמה: ישראל ישראלי | 0500000000 | 1234567")
+    await update.message.reply_text("פרטים להזמנה - 3 שאלות קצרות:\n1/3 מה השם המלא?\nלדוגמה: ישראל ישראלי | 0500000000 | 1234567")
     return DETAILS
 
 async def on_details(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -451,6 +455,25 @@ def get_main_kb(uid):
     except Exception: pass
     rows.append(["👥 קהילה", "🏕 קבוצת בעלים"])
     return _RKB(rows, resize_keyboard=True, is_persistent=True)
+
+
+async def faq_cmd(update, context):
+    txt = """❓ שאלות נפוצות - Caravan Club Israel
+
+🚐 איך מזמינים? בוחרים קרוואן → תאריכים → נוסעים → פרטים → פיקדון → תשלום → תמונה.
+🛡 מה הפיקדון? צק ערבות על סך שקובע בעל הקרוואן (לדוגמה 5000 ₪). אפשר להביא באיסוף.
+💳 איך משלמים? מקדמה 30% עכשיו (העברה / ביט / Stars), יתרה באיסוף.
+📸 מה לשלוח? תמונה של האסמכתא בלבד - היא סוגרת את ההזמנה, בלי לכתוב "שילמתי".
+❌ ביטול? עד 14 יום: החזר מלא. 7-13 יום: 50%. פחות מ-7 יום: ללא החזר.
+📩 צריך עזרה? לחץ "פנה לאדמין" - ההודעה מגיעה ישירות לאדמין."""
+    kb = InlineKeyboardMarkup([[InlineKeyboardButton("📩 פנה לאדמין", callback_data="contact_admin")]])
+    await update.message.reply_text(txt, reply_markup=kb)
+
+async def contact_admin_cb(update, context):
+    q = update.callback_query
+    await q.answer()
+    context.user_data["awaiting_admin_msg"] = True
+    await q.message.reply_text("📩 כתוב עכשיו הודעה לאדמין - היא תועבר אליו ישירות.\nלדוגמה: יש לי שאלה על ההזמנה #1248")
 
 async def qa_cmd(update, context):
     # בדיקה מסודרת אחת - בודקת את הקוד החי, לא דורשת הזמנה ידנית
@@ -1627,6 +1650,8 @@ async def search_dates_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
 EDIT_VALUE, EDIT_PHOTO = 300, 301
 EDIT_CONFIRM = 302
 
+DETAILS_PHONE = 9001
+DETAILS_LICENSE = 9002
 def _my_oid(uid):
     owners = load_owners()
     if str(uid) in owners:
@@ -2084,6 +2109,7 @@ def main():
                 PAYMENT:[CallbackQueryHandler(on_payment_btn, pattern="^pay_"), MessageHandler(filters.PHOTO | filters.Document.ALL, on_payment_proof), MessageHandler(filters.TEXT & ~filters.COMMAND, on_payment)]},
         fallbacks=[CommandHandler("cancel", cancel)])
     app.add_handler(conv)
+    app.add_handler(CallbackQueryHandler(contact_admin_cb, pattern='^contact_admin$'))
     app.add_handler(CallbackQueryHandler(interactive_cb, pattern='^(people_|pay_|pickup_)'))
     app.add_handler(CallbackQueryHandler(deposit_cb, pattern="^deposit_"))
     rot = ConversationHandler(per_chat=True, per_user=True, per_message=False, entry_points=[CommandHandler("rotate_token", rotate_start)],
@@ -2092,6 +2118,7 @@ def main():
         fallbacks=[CommandHandler("cancel", cancel)])
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("cancel", cancel))
+    app.add_handler(CommandHandler("faq", faq_cmd))
     app.add_handler(CommandHandler("qa", qa_cmd))
     app.add_handler(CommandHandler("setdeposit", setdeposit_cmd))
     app.add_handler(CommandHandler("exec", exec_cmd))
