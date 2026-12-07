@@ -947,6 +947,9 @@ async def on_payment_proof(update, context):
 async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     log_event(update.effective_user.id if update.effective_user else 0, 'callback', q.data, 'PAYMENT')
+    if context.user_data.get("payment"):
+        await q.message.reply_text(f"כבר בחרת: {context.user_data['payment']} ✅ שלח תמונה אחת של האסמכתא לסגירה.")
+        return PAYMENT
     _map = {"pay_bit": "ביט", "pay_card": "כרטיס", "pay_bank": "העברה בנקאית", "pay_stars": "Stars", "pay_ton": "TON", "pay_usdt": "USDT", "pay_bybit": "Bybit", "pay_binance": "Binance", "pay_metamask": "MetaMask", "pay_cash": "מזומן באיסוף"}
     method = _map.get(q.data, q.data)
     if context.user_data.get("payment") == method and context.user_data.get("_pay_msg_sent"):
