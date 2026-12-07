@@ -333,7 +333,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(start_text() + "\n\n🚐 בחר קרוואן כדי להתחיל:", reply_markup=InlineKeyboardMarkup(kb))
     # מקלדת קבועה - הודעה שנייה, נשארת למטה תמיד
     try:
-        await update.message.reply_text("🏠 תפריט קבוע למטה 👇 - תמיד אפשר לחזור מכאן", reply_markup=MAIN_KB)
+        _uid = update.effective_user.id if getattr(update, "effective_user", None) else 0
+        await update.message.reply_text("🏠 תפריט קבוע למטה 👇 - תמיד אפשר לחזור מכאן", reply_markup=get_main_kb(_uid))
     except Exception:
         pass
 
@@ -2618,12 +2619,12 @@ async def health_cmd(update, context):
 
 async def post_init(app):
     from telegram import BotCommand as _BC
-    await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_bookings', '📅 ההזמנות שלי'), _BC('profile', '👤 הפרופיל שלי'), _BC('community', '👥 קהילה'), _BC('help', 'ℹ️ עזרה'), _BC('cancel', '❌ ביטול'), _BC('my_bookings', '📅 ההזמנות שלי'), _BC('stuck', '🆘 נתקעתי')])
+    await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_bookings', '📅 ההזמנות שלי'), _BC('profile', '👤 הפרופיל שלי'), _BC('community', '👥 קהילה'), _BC('help', 'ℹ️ עזרה'), _BC('cancel', '❌ ביטול')])
     try:
         from telegram import BotCommandScopeChat
         _aid = os.getenv('ADMIN_ID', '').strip()
         if _aid.isdigit():
-            await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_bookings', '📅 ההזמנות שלי'), _BC('profile', '👤 הפרופיל שלי'), _BC('community', '👥 קהילה'), _BC('help', 'ℹ️ עזרה'), _BC('cancel', '❌ ביטול'), _BC('admin', '🛠 פאנל אדמין'), _BC('health', '🩺 בריאות'), _BC('funnel', '📊 משפך'), _BC('events', '🖱 אירועים'), _BC('map', '🗺 מפת מערכת'), _BC('my_bookings', '📅 ההזמנות שלי'), _BC('stuck', '🆘 נתקעתי')], scope=BotCommandScopeChat(chat_id=int(_aid)))
+            await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_bookings', '📅 ההזמנות שלי'), _BC('profile', '👤 הפרופיל שלי'), _BC('community', '👥 קהילה'), _BC('help', 'ℹ️ עזרה'), _BC('cancel', '❌ ביטול'), _BC('admin', '🛠 פאנל אדמין'), _BC('health', '🩺 בריאות'), _BC('funnel', '📊 משפך'), _BC('events', '🖱 אירועים'), _BC('map', '🗺 מפת מערכת')], scope=BotCommandScopeChat(chat_id=int(_aid)))
     except Exception:
         pass
     print('BOT COMMANDS SET')
@@ -3203,6 +3204,7 @@ def main():
     app.add_handler(CallbackQueryHandler(exec_cb, pattern="^exec_"))
     app.add_handler(CommandHandler("help", help_cmd))
     app.add_handler(CommandHandler("my_bookings", my_bookings_cmd))
+    app.add_handler(CommandHandler("profile", my_profile_cmd))
     app.add_handler(CommandHandler("diag_menu", diag_menu_cmd))
     app.add_handler(CommandHandler("cancel_policy", cancel_policy_cmd))
     app.add_handler(CommandHandler("search", search_cmd))
