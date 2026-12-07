@@ -139,7 +139,7 @@ async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_T
         return
     txt = (update.message.text or "").strip()
     # רק כפתורי תפריט - שאר טקסט עובר הלאה
-    if txt not in ["🚐 קרוואנים", "🔍 חיפוש", "❤️ מועדפים", "⭐ ביקורות", "🏠 הקרוואן שלי", "👤 הפרופיל שלי", "🛠 אדמין", "👥 קהילה", "🏕 קבוצת בעלים"]:
+    if txt not in ["🚐 קרוואנים", "🔍 חיפוש", "❤️ מועדפים", "⭐ ביקורות", "🏠 הקרוואן שלי", "👤 הפרופיל שלי", "🛠 אדמין", "👥 קהילה", "🏕 קבוצת בעלים", "📅 ההזמנות שלי", "🆘 נתקעתי"]:
         return
     if txt == "🚐 קרוואנים":
         await caravans_cmd(update, context)
@@ -159,6 +159,10 @@ async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_T
         await community_cmd(update, context)
     elif txt == "🏕 קבוצת בעלים":
         await owners_group_cmd(update, context)
+    elif txt == "📅 ההזמנות שלי":
+        await my_bookings_renter_cmd(update, context)
+    elif txt == "🆘 נתקעתי":
+        await stuck_cmd(update, context)
     else:
         return
 
@@ -178,6 +182,67 @@ TOKEN_FILE = ".env"
 DATES, PEOPLE, PICKUP, ADDONS_S, DETAILS, DEPOSIT, PAYMENT, ROTATE_CHECK, ROTATE_NEW = range(9)
 
 def is_admin(uid): return uid == ADMIN_ID
+
+
+async def stuck_cmd(update, context):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    uid = getattr(getattr(update, "effective_user", None), "id", 0)
+    try:
+        ctx_keys = sorted((context.user_data or {}).keys())
+    except Exception:
+        ctx_keys = []
+    txt = (
+        "🆘 נתקעת? אני פה.\n\n"
+        "לא אשנה כסף, זמינות, אישור הזמנה או פיקדון - רק אעזור לך להמשיך.\n"
+        f"מה שיש לי כרגע: ID שלך {uid}, שדות פתוחים: {', '.join(ctx_keys) if ctx_keys else 'אין'}.\n\n"
+        "בחר מה לעשות:"
+    )
+    kb = _M([
+        [_B("🔄 התחלה מחדש", callback_data="stuck_restart")],
+        [_B("🏠 חזרה לתפריט", callback_data="stuck_menu")],
+        [_B("📩 העבר לאדמין עם כל ההקשר", callback_data="stuck_escalate")],
+    ])
+    if getattr(update, "callback_query", None):
+        await update.callback_query.message.reply_text(txt, reply_markup=kb)
+    else:
+        await update.message.reply_text(txt, reply_markup=kb)
+
+async def stuck_cb(update, context):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    q = update.callback_query; await q.answer()
+    data = q.data or ""
+    uid = getattr(getattr(update, "effective_user", None), "id", 0)
+    user = update.effective_user
+    if data == "stuck_restart":
+        try: context.user_data.clear()
+        except Exception: pass
+        await q.message.reply_text("🔄 מתחילים מחדש - נקי.\nשלח /start ונמשיך יחד, שלב אחרי שלב.")
+        await show_main_menu(update)
+        return
+    if data == "stuck_menu":
+        await show_main_menu(update, "🏠 חזרת לתפריט הראשי - מה הלאה?")
+        return
+    if data == "stuck_escalate":
+        try: ctx_keys = sorted((context.user_data or {}).keys())
+        except Exception: ctx_keys = []
+        try: caravan = (context.user_data or {}).get("caravan_name", "")
+        except Exception: caravan = ""
+        try: dates = (context.user_data or {}).get("dates", "")
+        except Exception: dates = ""
+        msg = (
+            f"🆘 הסלמה ממשתמש תקוע\n"
+            f"👤 {getattr(user, 'first_name', '') or ''} (@{getattr(user, 'username', '') or 'אין'}) ID: {uid}\n"
+            f"קרוואן: {caravan or 'לא נבחר'}\nתאריכים: {dates or 'לא הוזנו'}\n"
+            f"שדות פתוחים: {', '.join(ctx_keys) if ctx_keys else 'אין'}\n"
+            "המשתמש ביקש עזרה - נא לחזור אליו. הבוט לא הכריע בכסף / זמינות / אישור / פיקדון."
+        )
+        try:
+            await context.bot.send_message(chat_id=ADMIN_ID, text=msg)
+            await q.message.reply_text("📩 העברתי לאדמין עם כל ההקשר שלך. יחזרו אליך בהקדם.\nבינתיים אפשר להמשיך מהתפריט 👇", reply_markup=_M([[_B("🏠 תפריט ראשי", callback_data="back_to_menu")]]))
+        except Exception:
+            await q.message.reply_text("לא הצלחתי להעביר לאדמין כרגע. נסה שוב בעוד כמה דקות, או שלח /start.")
+        return
+
 
 async def _cleanup_bad_data():
     try:
@@ -673,6 +738,7 @@ def get_main_kb(uid):
             rows.append(["🛠 אדמין"])
     except Exception: pass
     rows.append(["👥 קהילה", "🏕 קבוצת בעלים"])
+    rows.append(["🆘 נתקעתי"])
     return _RKB(rows, resize_keyboard=True, is_persistent=True)
 
 
@@ -3081,7 +3147,7 @@ def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
     app = Application.builder().token(token).post_init(post_init).build()
-    _MENU_RE = r"(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן שלי|הפרופיל שלי|אדמין|קהילה|קבוצת בעלים|תאריכים|ההזמנות שלי)"
+    _MENU_RE = r"(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן שלי|הפרופיל שלי|אדמין|קהילה|קבוצת בעלים|תאריכים|ההזמנות שלי|נתקעתי)"
     _MENU = filters.Regex(_MENU_RE)
     async def _menu_exit(update, context):
         await main_menu_text_handler(update, context)
@@ -3122,6 +3188,8 @@ def main():
     app.add_handler(CommandHandler("search", search_cmd))
     app.add_handler(CommandHandler("favorites", favorites_cmd))
     app.add_handler(MessageHandler(_MENU, main_menu_text_handler))  # menu buttons only
+    app.add_handler(CallbackQueryHandler(stuck_cb, pattern="^stuck_"))
+    app.add_handler(CommandHandler("stuck", stuck_cmd))
     app.add_handler(CallbackQueryHandler(fav_toggle_cb, pattern="^fav_"))
     app.add_handler(CallbackQueryHandler(calendar_cb, pattern="^cal_"))
     app.add_handler(CallbackQueryHandler(gallery_cb, pattern="^gallery_"))
