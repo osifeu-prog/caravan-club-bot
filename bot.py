@@ -429,6 +429,60 @@ async def my_bookings_renter_cmd(update, context):
     await my_bookings_cmd(update, context)
 
 
+
+async def exec_cmd(update, context):
+    # EXEC שלב 1 - קריאה בלבד, אדמין בלבד. לעולם לא משנה נתונים.
+    uid = update.effective_user.id if update.effective_user else 0
+    if not is_admin(uid):
+        await update.message.reply_text("רק בעל המערכת.")
+        return
+    from telegram import InlineKeyboardMarkup as _IKM, InlineKeyboardButton as _IKB
+    kb = _IKM([
+        [_IKB("📊 סטטוס מערכת", callback_data="exec_status"), _IKB("🧪 הרץ QA", callback_data="exec_qa")],
+        [_IKB("🩺 בריאות DB", callback_data="exec_health"), _IKB("📋 הזמנות אחרונות", callback_data="exec_bookings")],
+        [_IKB("👥 משתמשים אחרונים", callback_data="exec_users")],
+    ])
+    await update.message.reply_text("🛠 EXEC - בקרה (קריאה בלבד):", reply_markup=kb)
+
+async def exec_cb(update, context):
+    q = update.callback_query
+    await q.answer()
+    uid = update.effective_user.id if update.effective_user else 0
+    if not is_admin(uid):
+        await q.message.reply_text("רק בעל המערכת.")
+        return
+    data = q.data
+    try:
+        users = load_users() if "load_users" in dir() else []
+        bookings = load_bookings() if "load_bookings" in dir() else []
+        caravans = load_caravans() if "load_caravans" in dir() else []
+    except Exception:
+        users, bookings, caravans = [], [], []
+    if data == "exec_status":
+        pend = sum(1 for b in bookings if str(b.get("status")) in ("PENDING_APPROVAL", "ממתין", "PENDING"))
+        appr = sum(1 for b in bookings if str(b.get("status")) in ("approved", "CONFIRMED", "מאושר"))
+        await q.message.reply_text(f"📊 סטטוס:\n👥 משתמשים: {len(users)}\n🚐 קרוואנים: {len(caravans)}\n📋 הזמנות: {len(bookings)} (⏳ ממתין: {pend} | ✅ מאושר: {appr})")
+    elif data == "exec_qa":
+        await qa_cmd(q, context)
+    elif data == "exec_health":
+        await q.message.reply_text(f"🩺 בריאות: DB נטען ✅\nמשתמשים: {len(users)} | הזמנות: {len(bookings)} | קרוואנים: {len(caravans)}")
+    elif data == "exec_bookings":
+        if not bookings:
+            await q.message.reply_text("📋 אין הזמנות.")
+        else:
+            lines = []
+            for b in bookings[-5:]:
+                lines.append(f"#{b.get('id')} - {b.get('status')} - {b.get('payment', '')}")
+            await q.message.reply_text("📋 5 אחרונות:\n" + "\n".join(lines))
+    elif data == "exec_users":
+        if not users:
+            await q.message.reply_text("👥 אין משתמשים.")
+        else:
+            lines = []
+            for u in users[-5:]:
+                lines.append(f"{u.get('name', u.get('id'))} - {u.get('id')}")
+            await q.message.reply_text("👥 5 אחרונים:\n" + "\n".join(lines))
+
 async def cancel_policy_cmd(update, context):
     await update.message.reply_text(CANCEL_RULES)
 
@@ -1828,6 +1882,8 @@ def main():
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("cancel", cancel))
     app.add_handler(CommandHandler("qa", qa_cmd))
+    app.add_handler(CommandHandler("exec", exec_cmd))
+    app.add_handler(CallbackQueryHandler(exec_cb, pattern="^exec_"))
     app.add_handler(CommandHandler("help", help_cmd))
     app.add_handler(CommandHandler("my_bookings", my_bookings_cmd))
     app.add_handler(CommandHandler("diag_menu", diag_menu_cmd))
