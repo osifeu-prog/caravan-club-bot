@@ -435,3 +435,97 @@ def test_atomic_write_json_and_backup_data_dir(botmod, tmp_path):
     assert (snap_dir / "bookings.json").exists()
     assert _json.loads((snap_dir / "users.json").read_text(encoding="utf-8"))["101"]["name"] == "דני"
     assert not list(data_dir.glob(".*.tmp"))
+def test_build_calendar_keyboard_shared_and_blocks_dates(botmod):
+    from datetime import date
+
+    d0 = date(2026, 12, 10)
+    kb = botmod.build_calendar_keyboard(
+        start_date=d0,
+        days_count=6,
+        blocked_dates={"2026-12-12"},
+        callback_prefix="booking_date_pick_",
+        columns=3,
+        back_callback="back_to_menu",
+        back_label="⬅ חזרה",
+    )
+
+    flat_buttons = [btn for row in kb.inline_keyboard for btn in row]
+    # 6 date buttons + 1 back button
+    assert len(flat_buttons) == 7
+
+    blocked_btn = next(b for b in flat_buttons if "12.12" in b.text)
+    assert blocked_btn.callback_data == "noop"
+    assert "⛔" in blocked_btn.text
+
+    free_btn = next(b for b in flat_buttons if "10.12" in b.text)
+    assert free_btn.callback_data == "booking_date_pick_2026-12-10"
+
+    back_btn = flat_buttons[-1]
+    assert back_btn.callback_data == "back_to_menu"
+def test_newcomer_guide_and_notify_dry_run(botmod, tmp_path):
+    import asyncio, json as _json
+    from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+
+    guide = botmod.build_newcomer_help_guide()
+    assert "בעלי קרוואנים" in guide
+    assert "ביקורות" in guide
+    assert "/join" in guide
+
+    now_iso = _dt.now(_tz.utc).isoformat()
+    old_iso = (_dt.now(_tz.utc) - _td(hours=72)).isoformat()
+
+    users_file = tmp_path / "users.json"
+    users_file.write_text(
+        _json.dumps(
+            {
+                "501": {"name": "חדש", "joined_at": now_iso},
+                "502": {"name": "ישן", "joined_at": old_iso},
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    sent_calls = []
+
+    class DummyBot:
+        async def send_message(self, chat_id, text):
+            sent_calls.append((chat_id, text))
+
+    preview = asyncio.run(
+        botmod.notify_recent_joiners(bot=DummyBot(), users_path=str(users_file), hours=24, dry_run=True)
+    )
+    assert preview["dry_run"] is True
+    assert preview["count"] == 1
+    assert preview["recipient_ids"] == ["501"]
+    assert preview["sent_ids"] == []
+    assert len(sent_calls) == 0
+
+    live_res = asyncio.run(
+        botmod.notify_recent_joiners(bot=DummyBot(), users_path=str(users_file), hours=24, dry_run=False)
+    )
+    assert live_res["dry_run"] is False
+    assert live_res["sent_ids"] == ["501"]
+    assert len(sent_calls) == 1
+    assert sent_calls[0][0] == 501
+def test_help_cmd_includes_newcomer_guide(botmod):
+    import asyncio
+
+    sent = []
+
+    class DummyMsg:
+        async def reply_text(self, text, reply_markup=None):
+            sent.append(text)
+
+    class DummyUser:
+        id = 7001
+
+    class DummyUpdate:
+        effective_user = DummyUser()
+        message = DummyMsg()
+
+    asyncio.run(botmod.help_cmd(DummyUpdate(), None))
+    assert len(sent) == 1
+    assert "עזרה" in sent[0]
+    assert "איך אפשר לעזור ולתרום" in sent[0]
+    assert "/join" in sent[0]

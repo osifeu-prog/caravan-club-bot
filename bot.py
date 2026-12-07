@@ -1955,6 +1955,47 @@ async def calendar_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     kb = _M([[_B("➡️ 14 יום הבאים", callback_data=f"cal_{oid}_{offset+14}")], [_B("⬅ חזרה לקרוואן", callback_data=f"choose_{oid}")]])
     await q.message.reply_text("\n".join(lines), reply_markup=kb)
 
+
+def build_calendar_keyboard(
+    start_date=None,
+    days_count: int = 14,
+    blocked_dates=None,
+    callback_prefix: str = "search_dates_pick_",
+    columns: int = 4,
+    back_callback: str | None = None,
+    back_label: str = "⬅ חזרה",
+):
+    from datetime import date as _date, timedelta as _td
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+
+    blocked_set = {str(x) for x in (blocked_dates or ())}
+    base_d = start_date if isinstance(start_date, _date) else _date.today()
+    cols = max(1, int(columns or 4))
+    rows = []
+    cur_row = []
+
+    for offset in range(max(1, int(days_count or 14))):
+        d = base_d + _td(days=offset)
+        iso_s = d.isoformat()
+        if iso_s in blocked_set or str(d) in blocked_set:
+            label = f"⛔ {d.strftime('%d.%m')}"
+            cb = "noop"
+        else:
+            label = f"📅 {d.strftime('%d.%m')}"
+            cb = f"{callback_prefix}{iso_s}"
+        cur_row.append(_B(label, callback_data=cb))
+        if len(cur_row) == cols:
+            rows.append(cur_row)
+            cur_row = []
+
+    if cur_row:
+        rows.append(cur_row)
+
+    if back_callback:
+        rows.append([_B(back_label, callback_data=back_callback)])
+
+    return _M(rows)
+
 async def search_dates_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'SEARCH', 'SEARCH')
@@ -1965,32 +2006,30 @@ async def search_dates_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     # search_dates_start -> הצג 14 יום לבחירת התחלה | search_dates_end_YYYY-MM-DD -> הצג 14 יום לבחירת סיום
     if q.data == "search_dates_start":
-        kb = []
-        row = []
-        for i in range(14):
-            d = _date.today() + _td(days=i)
-            row.append(_B(d.strftime("%d.%m"), callback_data=f"search_dates_pick_{d.isoformat()}"))
-            if len(row) == 4:
-                kb.append(row); row = []
-        if row:
-            kb.append(row)
-        await q.message.reply_text("📅 בחר תאריך התחלה:", reply_markup=_M(kb))
+        _blocked = _all_blocked_dates() if "_all_blocked_dates" in globals() else set()
+        _kb = build_calendar_keyboard(
+            start_date=_date.today(),
+            days_count=14,
+            blocked_dates=_blocked,
+            callback_prefix="search_dates_pick_",
+            columns=4,
+        )
+        await q.message.reply_text("📅 בחר תאריך התחלה:", reply_markup=_kb)
         return
     if q.data.startswith("search_dates_pick_"):
         start_s = q.data.replace("search_dates_pick_", "")
         context.user_data["search_start"] = start_s
         from datetime import date as _date, timedelta as _td
         start_d = _date.fromisoformat(start_s)
-        kb = []
-        row = []
-        for i in range(1, 15):
-            d = start_d + _td(days=i)
-            row.append(_B(d.strftime("%d.%m"), callback_data=f"search_dates_end_{d.isoformat()}"))
-            if len(row) == 4:
-                kb.append(row); row = []
-        if row:
-            kb.append(row)
-        await q.message.reply_text(f"התחלה: {start_d.strftime('%d.%m.%Y')} ✅\nעכשיו בחר תאריך סיום:", reply_markup=_M(kb))
+        _blocked = _all_blocked_dates() if "_all_blocked_dates" in globals() else set()
+        _kb = build_calendar_keyboard(
+            start_date=start_d + _td(days=1),
+            days_count=14,
+            blocked_dates=_blocked,
+            callback_prefix="search_dates_end_",
+            columns=4,
+        )
+        await q.message.reply_text(f"התחלה: {start_d.strftime('%d.%m.%Y')} ✅\nעכשיו בחר תאריך סיום:", reply_markup=_kb)
         return
     if q.data.startswith("search_dates_end_"):
         from datetime import date as _date, timedelta as _td
@@ -2737,7 +2776,7 @@ async def funnel_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
 
 
 async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not update.message:
+    if not getattr(update, "message", None):
         return
     lines = [
         "ℹ️ עזרה - Caravan Club Israel",
@@ -2749,7 +2788,11 @@ async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         "• /cancel - ביטול פעולה או יציאה ממצב נוכחי",
         "• /help - הצגת הודעת עזרה זו",
     ]
-    await update.message.reply_text("\n".join(lines))
+    guide = build_newcomer_help_guide() if "build_newcomer_help_guide" in globals() else ""
+    base_txt = "\n".join(lines)
+    msg = f"{base_txt}\n\n{guide}" if guide else base_txt
+    await update.message.reply_text(msg)
+
 
 
 async def map_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -2921,8 +2964,7 @@ async def funnel2_cmd(update, context):
         lines.append("— לחיצות אחרונות (מקובץ) —")
         for k, v in other.most_common(8):
             lines.append(f"• {k}: {v}")
-        await update.message.reply_text("
-".join(lines))
+        await update.message.reply_text("\n".join(lines))
     except Exception as e:
         await update.message.reply_text(f"שגיאה ב-/funnel2: {e}")
 
@@ -2943,6 +2985,110 @@ async def _log_all_messages(update, context):
             log_event(update.effective_user.id if update.effective_user else 0, "message", (m.text or "")[:60], "MESSAGE")
     except Exception:
         pass
+
+
+def build_newcomer_help_guide() -> str:
+    return (
+        "🤝 איך אפשר לעזור ולתרום ל-Caravan Club Israel ישירות דרך הבוט:\n"
+        "• 🚐 **בעלי קרוואנים:** הוסיפו קרוואן, מחירים, תמונות ויומן זמינות דרך /join או 🏠 הקרוואן שלי.\n"
+        "• ⭐ **מטיילים:** שתפו ביקורות אמיתיות ודירוגים אחרי טיול דרך ⭐ ביקורות כדי לעזור למטיילים הבאים.\n"
+        "• 👥 **קהילה ושיתוף:** הצטרפו לקהילה (/community) או לקבוצת הבעלים (/owners_group) והזמינו חברים.\n"
+        "• 💡 **שיפור המערכת:** שלחו הצעות, רעיונות או דיווח על באגים דרך /suggest או /faq."
+    )
+
+
+def _parse_join_ts(val):
+    from datetime import datetime as _dt, timezone as _tz
+    if val is None or val == "":
+        return None
+    if isinstance(val, (int, float)):
+        try:
+            return _dt.fromtimestamp(float(val), tz=_tz.utc)
+        except Exception:
+            return None
+    s = str(val).strip()
+    if not s:
+        return None
+    try:
+        if s.isdigit():
+            return _dt.fromtimestamp(float(s), tz=_tz.utc)
+        dt = _dt.fromisoformat(s.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=_tz.utc)
+        return dt.astimezone(_tz.utc)
+    except Exception:
+        return None
+
+
+def get_recent_joiners(users_path: str | None = None, hours: int = 24):
+    from datetime import datetime as _dt, timedelta as _td, timezone as _tz
+    import json as _json, os as _os
+
+    target = users_path or (DP("users.json") if "DP" in globals() else _os.path.join(_os.getenv("DATA_DIR", "/data"), "users.json"))
+    if not target or not _os.path.exists(target):
+        return []
+
+    try:
+        raw = _json.load(open(target, encoding="utf-8"))
+    except Exception:
+        return []
+
+    if isinstance(raw, dict):
+        entries = [(str(k), v if isinstance(v, dict) else {"value": v}) for k, v in raw.items()]
+    elif isinstance(raw, list):
+        entries = [(str(item.get("id") or item.get("user_id") or idx), item) for idx, item in enumerate(raw) if isinstance(item, dict)]
+    else:
+        return []
+
+    cutoff = _dt.now(_tz.utc) - _td(hours=max(1, int(hours or 24)))
+    matched = []
+    for uid, rec in entries:
+        ts_val = rec.get("joined_at") or rec.get("created_at") or rec.get("first_seen") or rec.get("last_seen")
+        parsed = _parse_join_ts(ts_val)
+        if parsed is None or parsed >= cutoff:
+            matched.append({"uid": uid, "record": rec})
+    return matched
+
+
+async def notify_recent_joiners(
+    bot=None,
+    users_path: str | None = None,
+    hours: int = 24,
+    dry_run: bool = True,
+    text: str | None = None,
+):
+    recipients = get_recent_joiners(users_path=users_path, hours=hours)
+    msg = text or build_newcomer_help_guide()
+
+    if dry_run or bot is None:
+        return {
+            "dry_run": True,
+            "count": len(recipients),
+            "recipient_ids": [r["uid"] for r in recipients],
+            "sent_ids": [],
+            "text": msg,
+        }
+
+    sent_ids = []
+    errors = []
+    for r in recipients:
+        uid_str = str(r["uid"])
+        if not uid_str.lstrip("-").isdigit():
+            continue
+        try:
+            await bot.send_message(chat_id=int(uid_str), text=msg)
+            sent_ids.append(uid_str)
+        except Exception as exc:
+            errors.append({"uid": uid_str, "error": str(exc)})
+
+    return {
+        "dry_run": False,
+        "count": len(recipients),
+        "recipient_ids": [r["uid"] for r in recipients],
+        "sent_ids": sent_ids,
+        "errors": errors,
+        "text": msg,
+    }
 
 def main():
     token = os.getenv("BOT_TOKEN","")
