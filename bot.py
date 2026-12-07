@@ -2386,7 +2386,14 @@ async def health_cmd(update, context):
 
 async def post_init(app):
     from telegram import BotCommand as _BC
-    await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_caravan', '🏠 הקרוואן שלי'), _BC('admin', '🛠 פאנל אדמין'), _BC('cancel', '❌ ביטול')])
+    await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_caravan', '🏠 הקרוואן שלי'), _BC('help', 'ℹ️ עזרה'), _BC('cancel', '❌ ביטול')])
+    try:
+        from telegram import BotCommandScopeChat
+        _aid = os.getenv('ADMIN_ID', '').strip()
+        if _aid.isdigit():
+            await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_caravan', '🏠 הקרוואן שלי'), _BC('help', 'ℹ️ עזרה'), _BC('cancel', '❌ ביטול'), _BC('admin', '🛠 פאנל אדמין'), _BC('health', '🩺 בריאות'), _BC('funnel', '📊 משפך'), _BC('events', '🖱 אירועים'), _BC('map', '🗺 מפת מערכת')], scope=BotCommandScopeChat(chat_id=int(_aid)))
+    except Exception:
+        pass
     print('BOT COMMANDS SET')
 
 from ops_observability import delbooking_callback as _ops_delbooking_cb, delbooking_cmd as _ops_delbooking_cmd, error_handler as _ops_error_handler, health_cmd as _ops_health_cmd, log_operation as _ops_log_op
@@ -2698,7 +2705,7 @@ async def map_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         "🗺️ מפת מערכת (/map)",
         f"• מצב: Online | סביבה: {env_name} | גרסה: {dep_id}",
         f"• משתמשים: {users_count} | הזמנות: {bookings_count}",
-        f"• גיבוי אחרון: {last_backup} | שגיאות מתועדות: {recent_errors}",
+        f"• גיבוי אחרון: {last_backup}",
         "• פקודות משתמש: /start, /help, /search, /favorites, /reviews, /my_caravan, /cancel",
         "• פקודות אדמין: /health, /funnel, /map, /admin, /delbooking",
     ]
