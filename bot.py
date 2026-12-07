@@ -424,6 +424,7 @@ async def on_details_license(update, context):
 async def interactive_cb(update, context):
     q = update.callback_query
     await q.answer()
+    log_event(update.effective_user.id if update.effective_user else 0, 'callback', q.data, 'INTERACTIVE')
     data = q.data or ""
     # נוסעים
     if data.startswith("people_"):
@@ -451,6 +452,7 @@ async def interactive_cb(update, context):
 async def deposit_cb(update, context):
     q = update.callback_query
     await q.answer()
+    log_event(update.effective_user.id if update.effective_user else 0, 'callback', q.data, 'DEPOSIT')
     if context.user_data.get('deposit_handled'): return
     context.user_data['deposit_handled'] = True
     if q.data == "deposit_pickup":
@@ -856,6 +858,30 @@ def format_admin_card(bid, ud, tag="🔔 הזמנה חדשה"):
         f"🆔 לקוח: {ud.get('customer_id') or ud.get('user_id','-')}"
     )
 
+
+def log_event(uid, kind, data, state=""):
+    try:
+        import json as _j, os as _o, datetime as _dt
+        _rec = {"ts": _dt.datetime.now().isoformat(timespec="seconds"), "uid": str(uid or ""), "kind": kind, "data": str(data or "")[:100], "state": str(state or "")[:60]}
+        with open(DP("events.jsonl"), "a", encoding="utf-8") as _f:
+            _f.write(_j.dumps(_rec, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
+
+async def events_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("אין גישה.")
+        return
+    try:
+        import os as _o
+        if not _o.path.exists(DP("events.jsonl")):
+            await update.message.reply_text("אין אירועים עדיין.")
+            return
+        _lines = open(DP("events.jsonl"), encoding="utf-8").read().strip().splitlines()[-10:]
+        await update.message.reply_text("📊 10 לחיצות אחרונות:\n" + "\n".join(_lines) if _lines else "אין אירועים עדיין.")
+    except Exception as e:
+        await update.message.reply_text(f"שגיאה: {e}")
+
 async def _auto_finish_booking(update, context):
     # יוצר הזמנה בדיוק כמו on_payment, אבל נקרא מתוך שליחת תמונה
     import json as _j, os as _o
@@ -900,6 +926,7 @@ async def on_payment_proof(update, context):
 
 async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
+    log_event(update.effective_user.id if update.effective_user else 0, 'callback', q.data, 'PAYMENT')
     if context.user_data.get("payment"):
         await q.message.reply_text(f"כבר בחרת: {context.user_data['payment']} ✅ שלח 'שילמתי' + צילום מסך.")
         return PAYMENT
@@ -970,6 +997,7 @@ async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def on_admin_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
+    log_event(update.effective_user.id if update.effective_user else 0, 'callback', q.data, 'ADMIN_DECISION')
     if not is_admin(update.effective_user.id):
         await q.message.reply_text("אין גישה.")
         return
@@ -2303,6 +2331,7 @@ def main():
     app.add_handler(CommandHandler("continue", continue_cmd))
     app.add_handler(CommandHandler("faq", faq_cmd))
     app.add_handler(CommandHandler("qa", qa_cmd))
+    app.add_handler(CommandHandler("events", events_cmd))
     app.add_handler(CommandHandler("setdeposit", setdeposit_cmd))
     app.add_handler(CommandHandler("exec", exec_cmd))
     app.add_handler(CallbackQueryHandler(exec_cb, pattern="^exec_"))
