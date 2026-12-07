@@ -2497,44 +2497,7 @@ def main():
     _domain = _osw.getenv("RAILWAY_PUBLIC_DOMAIN", "caravan-club-bot-production.up.railway.app")
     _url = f"https://{_domain}/webhook"
     print(f"WEBHOOK URL: {_url} PORT: {_port}")
-    # Mini-App על אותו תהליך / פורט: קריאה בלבד, אותם נתונים מ-owners.json
-    try:
-        from aiohttp import web as _web
-        _has_aiohttp = True
-    except Exception:
-        _web = None
-        _has_aiohttp = False
-    async def _miniapp_handler(_req):
-        try:
-            _owners = load_owners()
-        except Exception:
-            _owners = {}
-        _cards = ""
-        for _oid, _o in _owners.items():
-            if not isinstance(_o, dict):
-                continue
-            _name = str(_o.get("name") or "קרוואן").replace("<", "").replace(">", "")
-            _mid = _o.get("price_mid", "-")
-            _wk = _o.get("price_weekend", "-")
-            _promo = str(_o.get("promo") or "").strip()
-            _long = str(_o.get("long_term") or "").strip()
-            _promo_html = f"<div>🎁 מבצע: {_promo}</div>" if _promo else ""
-            _long_html = f"<div>📅 השכרה ארוכה: {_long}</div>" if _long else ""
-            _cards += f"<div style='border:1px solid #ddd;border-radius:12px;padding:14px;margin:12px 0'><h3>{_name}</h3><div>💰 אמצע שבוע: {_mid} ₪ | סופש: {_wk} ₪</div>{_promo_html}{_long_html}<p><a href='https://t.me/CaravanIL_bot?start=book_{_oid}' style='display:inline-block;background:#0088cc;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none'>הזמן בבוט</a></p></div>"
-        if not _cards:
-            _cards = "<p>אין קרוואנים עדיין.</p>"
-        _html = f"<!doctype html><html lang='he' dir='rtl'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Caravan Club Israel</title></head><body style='font-family:system-ui;padding:16px'><h2>🚐 Caravan Club Israel</h2>{_cards}</body></html>"
-        return _web.Response(text=_html, content_type="text/html")
-    if _has_aiohttp:
-        _webapp = _web.Application()
-        _webapp.router.add_get("/miniapp", _miniapp_handler)
-    else:
-        _webapp = None
-    if _has_aiohttp:
-        app.run_webhook(listen="0.0.0.0", port=_port, url_path="webhook", webhook_url=_url, drop_pending_updates=True, web_app=_webapp)
-    else:
-        print("MINIAPP DISABLED: aiohttp missing")
-        app.run_webhook(listen="0.0.0.0", port=_port, url_path="webhook", webhook_url=_url, drop_pending_updates=True)
+    app.run_webhook(listen="0.0.0.0", port=_port, url_path="webhook", webhook_url=_url, drop_pending_updates=True)
 
 if __name__ == "__main__":
     main()
