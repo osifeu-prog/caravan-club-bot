@@ -1927,7 +1927,14 @@ async def my_caravan_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     o = load_owners().get(oid, {})
     pay = o.get("pay", {})
-    txt = f"🏠 הפרופיל שלי - {o.get('name','')}\n\n📸 תמונות: {len(o.get('photos', []))}\n📞 טלפון: {o.get('phone','- לא הוגדר -')}\n💳 ביט: {pay.get('bit','-')}\n💳 ארנק: {pay.get('wallet','-')}\n💳 TON: {pay.get('ton','-')}\n💰 אמצע שבוע: {o.get('price_mid')} ₪ | סופש: {o.get('price_weekend')} ₪\n👥 נוסעים: {o.get('passengers','-')} | 🛏️ מיטות: {o.get('beds','-')} | 📏 גודל: {o.get('size','-')}\n📝 תיאור: {o.get('desc','- לא הוגדר -')[:120]}"
+    _promo2 = str(o.get("promo") or "").strip()
+    _long2 = str(o.get("long_term") or "").strip()
+    _extra2 = ""
+    if _promo2:
+        _extra2 += f"\n🎁 מבצע: {_promo2}"
+    if _long2:
+        _extra2 += f"\n📅 השכרה ארוכה: {_long2}"
+    txt = f"🏠 הפרופיל שלי - {o.get('name','')}{_extra2}\n\n📸 תמונות: {len(o.get('photos', []))}\n📞 טלפון: {o.get('phone','- לא הוגדר -')}\n💳 ביט: {pay.get('bit','-')}\n💳 ארנק: {pay.get('wallet','-')}\n💳 TON: {pay.get('ton','-')}\n💰 אמצע שבוע: {o.get('price_mid')} ₪ | סופש: {o.get('price_weekend')} ₪\n👥 נוסעים: {o.get('passengers','-')} | 🛏️ מיטות: {o.get('beds','-')} | 📏 גודל: {o.get('size','-')}\n📝 תיאור: {o.get('desc','- לא הוגדר -')[:120]}"
     kb = _M([[_B("👤 תמונת פרופיל בעלים", callback_data="edit_owner_photo")], [_B("📸 הוסף תמונות", callback_data="edit_photos")], [_B("📞 טלפון", callback_data="edit_phone"), _B("💳 ביט", callback_data="edit_bit")], [_B("💳 ארנק טלגרם", callback_data="edit_wallet"), _B("💳 TON", callback_data="edit_ton")], [_B("💰 מחיר אמצע שבוע", callback_data="edit_price_mid"), _B("💰 מחיר סופש", callback_data="edit_price_weekend")], [_B("👥 נוסעים", callback_data="edit_passengers"), _B("🛏️ מיטות", callback_data="edit_beds"), _B("📏 גודל", callback_data="edit_size")], [_B("🏦 חשבון בנק", callback_data="edit_bank")], [_B("📝 תיאור", callback_data="edit_desc")], [_B("🎁 מבצע", callback_data="edit_promo"), _B("📅 השכרה ארוכה", callback_data="edit_long_term")], [_B("👁️ תצוגה מקדימה כלקוח", callback_data=f"choose_{oid}")]])
     await update.message.reply_text(txt, reply_markup=kb)
 
