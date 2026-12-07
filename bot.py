@@ -2534,6 +2534,22 @@ async def owner_wizard_start(update: Update, context: ContextTypes.DEFAULT_TYPE)
     await update.message.reply_text("ברוך הבא! רוצה להשכיר את הקרוואן שלך?\n60 שניות ואתה באוויר.", reply_markup=kb)
     return 200
 
+async def _wiz_nudge(update, context, state):
+    await update.message.reply_text('לחץ על אחד הכפתורים למעלה')
+    return state
+
+async def wiz_nudge_202(update, context):
+    return await _wiz_nudge(update, context, 202)
+
+async def wiz_nudge_204(update, context):
+    return await _wiz_nudge(update, context, 204)
+
+async def wiz_nudge_205(update, context):
+    return await _wiz_nudge(update, context, 205)
+
+async def wiz_nudge_207(update, context):
+    return await _wiz_nudge(update, context, 207)
+
 async def wiz_name_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     await q.message.reply_text("איך קוראים לקרוואן שלך?\nשלח שם, לדוגמה: הקראוון של דני")
@@ -2613,7 +2629,7 @@ async def wiz_skip_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     uid = str(update.effective_user.id)
     owners = load_owners()
-    owners[uid] = {"name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": {}, "approved": True, "passengers": context.user_data.get("wiz_passengers", 4), "beds": context.user_data.get("wiz_beds", 2), "size": context.user_data.get("wiz_size", ""), "amenities": context.user_data.get("wiz_amenities", []), "description": context.user_data.get("wiz_desc", "")}
+    owners[uid] = {"name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": {}, "approved": True, "wallet_discount": 5, "passengers": context.user_data.get("wiz_passengers", 4), "beds": context.user_data.get("wiz_beds", 2), "size": context.user_data.get("wiz_size", ""), "amenities": context.user_data.get("wiz_amenities", []), "description": context.user_data.get("wiz_desc", "")}
     save_owners(owners)
     await q.message.reply_text(f"✅ מוכן! הקרוואן שלך באוויר.\n\n{owners[uid]['name']}\n\nאפשר להוסיף ביט אחר כך: /mypay bit 0500000000")
     return ConversationHandler.END
@@ -3464,7 +3480,7 @@ def main():
     app.add_handler(CommandHandler("whoami", whoami_cmd))
     app.add_handler(CommandHandler("join", owner_wizard_start))
     app.add_handler(CommandHandler("invite", invite_cmd))
-    app.add_handler(ConversationHandler(entry_points=[CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], states={200: [CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], 201: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_name)], 202: [CallbackQueryHandler(wiz_price_btn, pattern="^wiz_p")], 203: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_pay), CallbackQueryHandler(wiz_skip_pay, pattern="^wiz_skip_pay$")], 204: [CallbackQueryHandler(wiz_pass_btn, pattern="^wiz_pass")], 205: [CallbackQueryHandler(wiz_bed_btn, pattern="^wiz_bed")], 206: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_size)], 207: [CallbackQueryHandler(wiz_am_btn, pattern="^wiz_am")], 208: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_desc)]}, fallbacks=[CommandHandler("cancel", cancel)], per_chat=True, per_user=True, per_message=False))
+    app.add_handler(ConversationHandler(entry_points=[CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], states={200: [CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], 201: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_name)], 202: [CallbackQueryHandler(wiz_price_btn, pattern="^wiz_p"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_202)], 203: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_pay), CallbackQueryHandler(wiz_skip_pay, pattern="^wiz_skip_pay$")], 204: [CallbackQueryHandler(wiz_pass_btn, pattern="^wiz_pass"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_204)], 205: [CallbackQueryHandler(wiz_bed_btn, pattern="^wiz_bed"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_205)], 206: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_size)], 207: [CallbackQueryHandler(wiz_am_btn, pattern="^wiz_am"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_207)], 208: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_desc)]}, fallbacks=[CommandHandler("cancel", cancel)], per_chat=True, per_user=True, per_message=False))
     app.add_handler(CallbackQueryHandler(choose_caravan_cb, pattern="^choose_"))
     
     app.add_handler(CallbackQueryHandler(wallet_guide_btn_cb, pattern="^wallet_guide_btn$"))
