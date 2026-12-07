@@ -328,6 +328,8 @@ async def on_details(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def deposit_cb(update, context):
     q = update.callback_query
     await q.answer()
+    if context.user_data.get('deposit_handled'): return
+    context.user_data['deposit_handled'] = True
     if q.data == "deposit_pickup":
         context.user_data["deposit"] = "אביא באיסוף"
         # ממשיך לשלב תשלום - קורא לאותה לוגיקה של on_deposit עם ערך תקין
@@ -341,7 +343,7 @@ async def deposit_cb(update, context):
 
 async def on_deposit(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # טקסט חופשי לא סוגר הזמנה - רק כפתור או תמונה
-    _txt = (update.message.text or "").strip() if update.message and update.message.text else ""
+    _txt = (update.message.text or "").strip().strip("'\"").strip() if update.message and update.message.text else ""
     if update.message and update.message.text and _txt not in ("אביא באיסוף", "אביא באיסוף'"):
         await update.message.reply_text("בחר כפתור 👇\n📸 שלח תמונה של צ'ק, או אביא באיסוף.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("📸 שלח תמונה של צ'ק", callback_data="deposit_photo")],[InlineKeyboardButton("אביא באיסוף", callback_data="deposit_pickup")]]))
         return DEPOSIT
@@ -2054,6 +2056,7 @@ def main():
                 PAYMENT:[CallbackQueryHandler(on_payment_btn, pattern="^pay_"), MessageHandler(filters.PHOTO | filters.Document.ALL, on_payment_proof), MessageHandler(filters.TEXT & ~filters.COMMAND, on_payment)]},
         fallbacks=[CommandHandler("cancel", cancel)])
     app.add_handler(conv)
+    app.add_handler(CallbackQueryHandler(deposit_cb, pattern="^deposit_"))
     rot = ConversationHandler(per_chat=True, per_user=True, per_message=False, entry_points=[CommandHandler("rotate_token", rotate_start)],
         states={ROTATE_CHECK:[MessageHandler(filters.TEXT & ~filters.COMMAND, rotate_check)],
                 ROTATE_NEW:[MessageHandler(filters.TEXT & ~filters.COMMAND, rotate_new)]},
