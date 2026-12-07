@@ -238,6 +238,10 @@ def clear_draft(user_id):
         pass
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'START', 'START')
+    except Exception:
+        pass
     context.user_data.clear()
     await _cleanup_bad_data()
     try:
@@ -300,6 +304,10 @@ def _resolve_range(a, b, today):
     return d1, d2
 
 async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'DATES', 'DATES')
+    except Exception:
+        pass
     _txt = update.message.text.strip().replace("–", "-").replace("—", "-")
     if len(_txt) < 5 or '-' not in _txt and '–' not in _txt and '.' not in _txt:
         if _is_menu_button_text(getattr(getattr(update, "message", None), "text", None)):
@@ -330,6 +338,10 @@ async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("פורמט לא תקין. שלח כך: 12.06-15.06"); return DATES
 
 async def on_people(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'PEOPLE', 'PEOPLE')
+    except Exception:
+        pass
     _txt = update.message.text.strip()
     if not _txt.isdigit() or not (1 <= int(_txt) <= 12):
         await update.message.reply_text('כמה נוסעים? ❌ שלח רק מספר, לדוגמה: 4', reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("2 נוסעים", callback_data="people_2"), InlineKeyboardButton("4 נוסעים", callback_data="people_4"), InlineKeyboardButton("6 נוסעים", callback_data="people_6")]]))
@@ -341,6 +353,10 @@ async def on_people(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return PICKUP
 
 def _addons_kb(selected):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'ADDONS', 'ADDONS')
+    except Exception:
+        pass
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     rows = []
     for key, v in ADDONS.items():
@@ -375,6 +391,10 @@ async def on_addon_toggle(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return ADDONS_S
 
 async def on_addons_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'ADDONS', 'ADDONS')
+    except Exception:
+        pass
     q = update.callback_query; await q.answer()
     sel = context.user_data.get("addons_selected", [])
     if q.data == "addons_none":
@@ -387,11 +407,19 @@ async def on_addons_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return DETAILS
 
 async def on_addons(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'ADDONS', 'ADDONS')
+    except Exception:
+        pass
     context.user_data["addons_raw"] = update.message.text.strip()
     await update.message.reply_text("פרטים להזמנה - 3 שאלות קצרות:\n1/3 מה השם המלא?\nלדוגמה: ישראל ישראלי")
     return DETAILS
 
 async def on_details(update, context):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'DETAILS', 'DETAILS')
+    except Exception:
+        pass
     # שלב 1/3: שם מלא
     name = (update.message.text or "").strip()
     if not name or "|" in name:
@@ -402,6 +430,10 @@ async def on_details(update, context):
     return DETAILS_PHONE
 
 async def on_details_phone(update, context):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'DETAILS', 'DETAILS')
+    except Exception:
+        pass
     # שלב 2/3: טלפון
     phone = (update.message.text or "").strip().replace(" ", "").replace("-", "")
     if not phone.isdigit() or len(phone) < 9:
@@ -412,6 +444,10 @@ async def on_details_phone(update, context):
     return DETAILS_LICENSE
 
 async def on_details_license(update, context):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'DETAILS', 'DETAILS')
+    except Exception:
+        pass
     # שלב 3/3: רישיון - מאחד ל-details הישן כדי לא לשבור הזמנות קיימות
     lic = (update.message.text or "").strip()
     if not lic or len(lic) < 5:
@@ -550,6 +586,10 @@ def get_owner_pay(context):
     return {k: v for k, v in pay.items() if v and str(v).strip()}
 
 async def on_deposit(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'DEPOSIT', 'DEPOSIT')
+    except Exception:
+        pass
     # טקסט חופשי לא סוגר הזמנה - רק כפתור או תמונה
     _txt = (update.message.text or "").strip().strip("'\"").strip() if update.message and update.message.text else ""
     if update.message and update.message.text and _txt not in ("אביא באיסוף",):
@@ -752,6 +792,10 @@ def _build_exec_kb():
     ])
 
 def _confirm_kb(cb):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'CONFIRMED', 'CONFIRMED')
+    except Exception:
+        pass
     from telegram import InlineKeyboardMarkup as _IKM, InlineKeyboardButton as _IKB
     return _IKM([[_IKB("✅ אישור סופי", callback_data=cb), _IKB("❌ בטל", callback_data="exec_s2_cancel")]])
 
@@ -867,6 +911,10 @@ async def exec_cb(update, context):
 
 
 async def setdeposit_cmd(update, context):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'DEPOSIT', 'DEPOSIT')
+    except Exception:
+        pass
     # בעלים קובע סכום צק פיקדון שלו. דוגמה: /setdeposit 5000
     uid = update.effective_user.id if update.effective_user else 0
     oid = _my_oid(uid)
@@ -964,6 +1012,10 @@ async def _auto_finish_booking(update, context):
         except Exception: pass
 
 async def on_payment_proof(update, context):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'PAYMENT', 'PAYMENT')
+    except Exception:
+        pass
     # תמונה / PDF לבד סוגרת - בלי "שילמתי" נוסף
     context.user_data["payment_proof"] = True
     if update.message.photo:
@@ -1017,6 +1069,10 @@ async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return ConversationHandler.END
 
 async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'PAYMENT', 'PAYMENT')
+    except Exception:
+        pass
     if context.user_data.get("booking_saved"):
         await update.message.reply_text("ההזמנה כבר נקלטה ✅ לא שולחים פעמיים.")
         return ConversationHandler.END
@@ -1112,6 +1168,10 @@ async def bookings_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # --- Token rotation: admin only, 2 steps ---
 async def rotate_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'START', 'START')
+    except Exception:
+        pass
     if not is_admin(update.effective_user.id):
         await update.message.reply_text("אין גישה."); return ConversationHandler.END
     await update.message.reply_text("החלפת טוקן:\nשלח את 4 התווים האחרונים של הטוקן הנוכחי לאימות.")
@@ -1358,6 +1418,10 @@ async def owner_register_name(update: Update, context: ContextTypes.DEFAULT_TYPE
     return ConversationHandler.END
 
 async def mycaravan_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'CARAVAN_PICKED', 'CARAVAN_PICKED')
+    except Exception:
+        pass
     if not is_owner(update.effective_user.id):
         await update.message.reply_text("קודם תירשם: /owner"); return
     if not context.args:
@@ -1596,6 +1660,10 @@ async def mywalletoffer_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # --- Customer: choose caravan ---
 async def search_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'SEARCH', 'SEARCH')
+    except Exception:
+        pass
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     kb = _M([[_B("👥 2 נוסעים", callback_data="search_pass2"), _B("👥 4 נוסעים", callback_data="search_pass4"), _B("👥 6 נוסעים", callback_data="search_pass6")], [_B("💰 עד 800 ₪", callback_data="search_price800"), _B("💰 עד 1000 ₪", callback_data="search_price1000"), _B("💰 עד 1200 ₪", callback_data="search_price1200")], [_B("📅 חיפוש לפי תאריכים", callback_data="search_dates_start")], [_B("🔄 הצג הכל", callback_data="search_all")]])
     msg = update.effective_message
@@ -1603,6 +1671,10 @@ async def search_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await msg.reply_text("🔍 חיפוש וסינון - מה חשוב לך?", reply_markup=kb)
 
 async def search_filter_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'SEARCH', 'SEARCH')
+    except Exception:
+        pass
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     q = update.callback_query; await q.answer()
     owners = load_owners()
@@ -1631,6 +1703,10 @@ async def search_filter_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await q.message.reply_text(f"✅ נמצאו {len(filtered)} קרוואנים - {label}:", reply_markup=_M(kb))
 
 async def caravans_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'CARAVAN_PICKED', 'CARAVAN_PICKED')
+    except Exception:
+        pass
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     owners = load_owners()
     # Hide demo owners unless you are admin testing
@@ -1645,6 +1721,10 @@ async def caravans_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("🚐 בחר קרוואן:", reply_markup=_M(kb))
 
 async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'CARAVAN_PICKED', 'CARAVAN_PICKED')
+    except Exception:
+        pass
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     q = update.callback_query; await q.answer()
     oid = q.data.replace("choose_", "")
@@ -1739,6 +1819,10 @@ def _avg_rating(oid):
     return round(avg, 1), len(revs)
 
 async def review_start_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'START', 'START')
+    except Exception:
+        pass
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     q = update.callback_query; await q.answer()
     oid = q.data.replace("review_", "")
@@ -1820,6 +1904,10 @@ async def reviews_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("⭐ ביקורות:\n\n" + "\n".join(lines))
 
 def _all_blocked_dates(oid=None):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'DATES', 'DATES')
+    except Exception:
+        pass
     blocked = set()
     try:
         blocked.update(json.load(open(DP("blocked.json"), encoding="utf-8")))
@@ -1868,6 +1956,10 @@ async def calendar_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await q.message.reply_text("\n".join(lines), reply_markup=kb)
 
 async def search_dates_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'SEARCH', 'SEARCH')
+    except Exception:
+        pass
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     from datetime import date as _date, timedelta as _td
     q = update.callback_query; await q.answer()
@@ -1946,6 +2038,10 @@ def _my_oid(uid):
     return None
 
 async def my_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'CARAVAN_PICKED', 'CARAVAN_PICKED')
+    except Exception:
+        pass
     q = update.callback_query; await q.answer()
     # בונה update מזויף ל-my_caravan_cmd - פשוט קורא ללוגיקה ישירות
     class _FakeMsg:
@@ -1957,6 +2053,10 @@ async def my_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await my_caravan_cmd(_FakeUpd(), context)
 
 async def my_caravan_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'CARAVAN_PICKED', 'CARAVAN_PICKED')
+    except Exception:
+        pass
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     oid = _my_oid(update.effective_user.id)
     if not oid:
@@ -1976,6 +2076,10 @@ async def my_caravan_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(txt, reply_markup=kb)
 
 async def edit_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'START', 'START')
+    except Exception:
+        pass
     q = update.callback_query; await q.answer()
     field = q.data.replace("edit_", "")
     context.user_data["edit_field"] = field
@@ -2053,6 +2157,10 @@ async def edit_save_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return EDIT_CONFIRM
 
 async def confirm_edit_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'CONFIRMED', 'CONFIRMED')
+    except Exception:
+        pass
     q = update.callback_query; await q.answer()
     field = context.user_data.get("pending_field")
     val = context.user_data.get("pending_val")
@@ -2283,6 +2391,10 @@ async def whoami_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # --- Owner Wizard: 3 questions, buttons only ---
 async def owner_wizard_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'START', 'START')
+    except Exception:
+        pass
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     kb = _M([[_B("כן, בוא נתחיל 🚐", callback_data="wiz_start")]])
     await update.message.reply_text("ברוך הבא! רוצה להשכיר את הקרוואן שלך?\n60 שניות ואתה באוויר.", reply_markup=kb)
