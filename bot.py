@@ -17,6 +17,28 @@ except Exception as _e:
     print(f"MIGRATION SKIP: {_e}")
 def DP(n):
     return os.path.join(DATA_DIR, n)
+
+def atomic_write_json(path, data, backup=True):
+    path_str = str(path)
+    parent = os.path.dirname(path_str) or "."
+    os.makedirs(parent, exist_ok=True)
+    if backup and os.path.exists(path_str):
+        try:
+            with open(path_str, "r", encoding="utf-8") as _rf:
+                json.load(_rf)
+            bak_dir = os.path.join(DATA_DIR, "backups")
+            os.makedirs(bak_dir, exist_ok=True)
+            bak_path = os.path.join(bak_dir, os.path.basename(path_str) + ".bak")
+            with open(path_str, "rb") as _sf, open(bak_path, "wb") as _bf:
+                _bf.write(_sf.read())
+        except Exception:
+            pass
+    tmp_path = f"{path_str}.tmp.{os.getpid()}"
+    with open(tmp_path, "w", encoding="utf-8") as _tf:
+        json.dump(data, _tf, ensure_ascii=False, indent=2)
+        _tf.flush()
+        os.fsync(_tf.fileno())
+    os.replace(tmp_path, path_str)
 from dotenv import load_dotenv
 load_dotenv()
 
@@ -702,7 +724,7 @@ def _exec_load(name):
 def _exec_save(name, data):
     try:
         import json as _j
-        _j.dump(data, open(DP(name), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        atomic_write_json(DP(name), data)
         return True
     except Exception:
         return False
@@ -1120,7 +1142,7 @@ import json as _json, os as _os
 def load_owners():
     return _json.load(open(DP("owners.json"), encoding="utf-8")) if _os.path.exists(DP("owners.json")) else {}
 def save_owners(d):
-    _json.dump(d, open(DP("owners.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    atomic_write_json(DP("owners.json"), d)
 def load_users():
     try:
         d = json.load(open(DP("users.json"), encoding="utf-8"))
@@ -2475,7 +2497,32 @@ def main():
     _domain = _osw.getenv("RAILWAY_PUBLIC_DOMAIN", "caravan-club-bot-production.up.railway.app")
     _url = f"https://{_domain}/webhook"
     print(f"WEBHOOK URL: {_url} PORT: {_port}")
-    app.run_webhook(listen="0.0.0.0", port=_port, url_path="webhook", webhook_url=_url, drop_pending_updates=True)
+    # Mini-App על אותו תהליך / פורט: קריאה בלבד, אותם נתונים מ-owners.json
+    from aiohttp import web as _web
+    async def _miniapp_handler(_req):
+        try:
+            _owners = load_owners()
+        except Exception:
+            _owners = {}
+        _cards = ""
+        for _oid, _o in _owners.items():
+            if not isinstance(_o, dict):
+                continue
+            _name = str(_o.get("name") or "קרוואן").replace("<", "").replace(">", "")
+            _mid = _o.get("price_mid", "-")
+            _wk = _o.get("price_weekend", "-")
+            _promo = str(_o.get("promo") or "").strip()
+            _long = str(_o.get("long_term") or "").strip()
+            _promo_html = f"<div>🎁 מבצע: {_promo}</div>" if _promo else ""
+            _long_html = f"<div>📅 השכרה ארוכה: {_long}</div>" if _long else ""
+            _cards += f"<div style='border:1px solid #ddd;border-radius:12px;padding:14px;margin:12px 0'><h3>{_name}</h3><div>💰 אמצע שבוע: {_mid} ₪ | סופש: {_wk} ₪</div>{_promo_html}{_long_html}<p><a href='https://t.me/CaravanIL_bot?start=book_{_oid}' style='display:inline-block;background:#0088cc;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none'>הזמן בבוט</a></p></div>"
+        if not _cards:
+            _cards = "<p>אין קרוואנים עדיין.</p>"
+        _html = f"<!doctype html><html lang='he' dir='rtl'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Caravan Club Israel</title></head><body style='font-family:system-ui;padding:16px'><h2>🚐 Caravan Club Israel</h2>{_cards}</body></html>"
+        return _web.Response(text=_html, content_type="text/html")
+    _webapp = _web.Application()
+    _webapp.router.add_get("/miniapp", _miniapp_handler)
+    app.run_webhook(listen="0.0.0.0", port=_port, url_path="webhook", webhook_url=_url, drop_pending_updates=True, web_app=_webapp)
 
 if __name__ == "__main__":
     main()
