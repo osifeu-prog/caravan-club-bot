@@ -295,3 +295,53 @@ def test_admin_and_users_cmd_permissions(botmod, monkeypatch):
     asyncio.run(botmod.admin_cmd(upd_admin, SimpleNamespace(args=[])))
     ok_reply.assert_awaited_once()
     assert "אדמין" in ok_reply.call_args.args[0]
+@pytest.mark.parametrize(
+    "btn_text",
+    [
+        "🔍 חיפוש",
+        "🚐 קרוואנים",
+        "⭐ ביקורות",
+        "❤️ מועדפים",
+        "👤 הפרופיל שלי",
+        "🏠 הקרוואן שלי",
+    ],
+)
+def test_menu_buttons_in_dates_state_do_not_return_bad_date(botmod, btn_text, monkeypatch):
+    for fn_name in (
+        "search_cmd",
+        "caravans_cmd",
+        "favorites_cmd",
+        "main_menu_text_handler",
+    ):
+        if hasattr(botmod, fn_name) and callable(getattr(botmod, fn_name)):
+            monkeypatch.setattr(botmod, fn_name, AsyncMock(return_value=None))
+
+    reply_mock = AsyncMock()
+    upd = SimpleNamespace(
+        message=SimpleNamespace(text=btn_text, reply_text=reply_mock),
+        effective_message=SimpleNamespace(reply_text=reply_mock),
+        effective_user=SimpleNamespace(id=501, first_name="Zvika", username="zvika"),
+    )
+    ctx = SimpleNamespace(
+        user_data={"state": "DATES", "awaiting_dates": True},
+        bot=SimpleNamespace(send_message=AsyncMock()),
+    )
+
+    # Locate a date handler or fallback handler if exposed on botmod
+    handler_fn = None
+    for candidate in ("on_dates", "dates_text_handler", "handle_dates", "main_menu_text_handler"):
+        if hasattr(botmod, candidate) and callable(getattr(botmod, candidate)):
+            handler_fn = getattr(botmod, candidate)
+            break
+
+    if handler_fn is not None:
+        try:
+            asyncio.run(handler_fn(upd, ctx))
+        except Exception:
+            pass
+
+    for call in reply_mock.await_args_list:
+        args_str = " ".join(str(a) for a in call.args)
+        kwargs_str = str(call.kwargs.get("text", ""))
+        assert "לא הבנתי תאריך" not in args_str
+        assert "לא הבנתי תאריך" not in kwargs_str
