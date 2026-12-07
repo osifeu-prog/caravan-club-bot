@@ -344,12 +344,12 @@ async def on_addons_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
     names = [ADDONS[k]['label'] for k in sel]
     context.user_data["addons_raw"] = ", ".join(names) if names else "בלי תוספות"
     await q.message.reply_text(f"✅ תוספות נשמרו: {context.user_data['addons_raw']}")
-    await q.message.reply_text("פרטים להזמנה - 3 שאלות קצרות:\n1/3 מה השם המלא?\nלדוגמה: ישראל ישראלי | 0500000000 | 1234567")
+    await q.message.reply_text("פרטים להזמנה - 3 שאלות קצרות:\n1/3 מה השם המלא?\nלדוגמה: ישראל ישראלי")
     return DETAILS
 
 async def on_addons(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["addons_raw"] = update.message.text.strip()
-    await update.message.reply_text("פרטים להזמנה - 3 שאלות קצרות:\n1/3 מה השם המלא?\nלדוגמה: ישראל ישראלי | 0500000000 | 1234567")
+    await update.message.reply_text("פרטים להזמנה - 3 שאלות קצרות:\n1/3 מה השם המלא?\nלדוגמה: ישראל ישראלי")
     return DETAILS
 
 async def on_details(update, context):
@@ -412,6 +412,9 @@ async def on_details_license(update, context):
             pass
     if amt:
         dep_txt = dep_txt.replace("צק ערבות", f"צק ערבות על סך {amt} ₪")
+        dep_txt = dep_txt.replace("צ'ק ערבות", f"צ'ק ערבות על סך {amt} ₪")
+        if str(amt) not in dep_txt:
+            dep_txt = dep_txt + f"\n💰 סכום פיקדון: {amt} ₪"
     kb = InlineKeyboardMarkup([[InlineKeyboardButton("📸 שלח תמונה של צק", callback_data="deposit_photo")],[InlineKeyboardButton("אביא באיסוף", callback_data="deposit_pickup")]])
     await update.message.reply_text(dep_txt, reply_markup=kb)
     return DEPOSIT
@@ -931,7 +934,11 @@ async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if method == "מזומן באיסוף":
         await q.message.reply_text("✅ בחרת: 💵 מזומן באיסוף\nמשלמים את מלוא הסכום באיסוף + צ'ק ערבות / צילום צ'ק. לא צריך מקדמה עכשיו.")
     else:
-        await q.message.reply_text(f"✅ בחרת תשלום: {method}\nשלח כאן תמונה אחת של האסמכתא לסגירת ההזמנה (בלי לכתוב 'שילמתי').\n\n{CANCEL_RULES}")
+        _kb = None
+        if method == "TON":
+            from telegram import InlineKeyboardButton as _B2, InlineKeyboardMarkup as _M2
+            _kb = _M2([[_B2("📖 מדריך שליחה בארנק טלגרם - למשתמשים חדשים", callback_data="wallet_guide_btn")]])
+        await q.message.reply_text(f"✅ בחרת תשלום: {method}\nשלח כאן תמונה אחת של האסמכתא לסגירת ההזמנה (בלי לכתוב 'שילמתי').\n\n{CANCEL_RULES}", reply_markup=_kb)
         return PAYMENT
     # מזומן - שומרים הזמנה מיד
     bookings = []
