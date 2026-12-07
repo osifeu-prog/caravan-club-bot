@@ -1250,6 +1250,7 @@ async def photos_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def delphotos_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id): return
     s = load_settings(); s["photos"] = []; save_settings(s)
+    _ops_log_op("delphotos_cmd_cleared", uid=update.effective_user.id)
     await update.message.reply_text("🗑 כל התמונות נמחקו מהגלריה.")
 
 
@@ -1262,7 +1263,8 @@ async def block_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from datetime import date as _d, timedelta as _td
     blocked = _j.load(open(DP("blocked.json"), encoding="utf-8")) if _o.path.exists(DP("blocked.json")) else []
     try:
-        a,b = context.args[0].split("-")
+        _raw = str(context.args[0]).replace("–", "-").replace("—", "-").replace("−", "-")
+        a,b = _raw.split("-")
         d1 = _d(2026, int(a.split(".")[1]), int(a.split(".")[0]))
         d2 = _d(2026, int(b.split(".")[1]), int(b.split(".")[0]))
         days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
@@ -1417,10 +1419,10 @@ async def suggest_cmd(update, context):
     if not txt: await update.message.reply_text("שימוש: /suggest מה חסר לך במערכת?"); return
     # שמור לקובץ הצעות
     import json as _j
-    try: s = _j.load(open("suggestions.json", encoding="utf-8"))
+    try: s = _j.load(open(DP("suggestions.json"), encoding="utf-8"))
     except: s = []
     s.append({"user": update.effective_user.id, "name": update.effective_user.first_name, "text": txt})
-    _j.dump(s, open("suggestions.json","w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    _j.dump(s, open(DP("suggestions.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
     await update.message.reply_text("✅ תודה! ההצעה נשמרה ותיבדק. זה בדיוק איך המערכת משתפרת.")
 async def coowner_cmd(update, context):
     o = get_owner(update.effective_user.id)
@@ -1482,7 +1484,7 @@ async def cleanup_cmd(update, context):
     await update.message.reply_text("✅ ניקוי נתונים בוצע - בדוק עם /my_caravan")
 
 async def admin_cmd(update, context):
-    if update.effective_user.id != 7757102350:
+    if not is_admin(update.effective_user.id):
         await update.message.reply_text("רק בעל המערכת."); return
     u = update.effective_user
     # סטטיסטיקה חיה
@@ -1516,7 +1518,7 @@ async def admin_cmd(update, context):
     txt = f"👑 פרופיל אדמין\n\n👋 {u.first_name or ''} (@{u.username or 'אין'})\n🆔 ID: `{u.id}`\n\n📊 סטטיסטיקה חיה:\n👥 משתמשים: {_n_users} | 🚐 קרוואנים: {_n_caravans}\n📅 הזמנות: {_n_book} (מאושרות: {_n_approved}) | ⭐ ביקורות: {_n_revs}\n\nבחר מה לנהל:"
     await update.message.reply_text(txt, reply_markup=kb, parse_mode="Markdown")
 async def users_cmd(update, context):
-    if update.effective_user.id != 7757102350:
+    if not is_admin(update.effective_user.id):
         await update.message.reply_text("רק בעל המערכת רואה את זה."); return
     u = load_users()
     visitors = sum(1 for x in u.values() if x.get("role")=="visitor")
@@ -2375,17 +2377,28 @@ async def invite_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(f"🔗 לינק הזמנה לחברים בעלי קרוואנים:\n\nhttps://t.me/{botname}?start=owner\n\nשלח להם את זה בווטסאפ. הם ילחצו, יירשמו ב-60 שניות, ואתה תראה אותם ב-/owners")
 
 async def health_cmd(update, context):
-    try:
-        from health import status
-        s = status()
-        msg = 'HEALTH | Owners: ' + str(s['owners']) + ' | Bookings: ' + str(s['bookings']) + ' | Env: ' + str(s['env'])
-    except Exception as e:
-        msg = 'HEALTH ERROR: ' + str(e)
-    await update.message.reply_text(msg)
+    return await _ops_health_cmd(update, context)
+
+
 async def post_init(app):
     from telegram import BotCommand as _BC
     await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_caravan', '🏠 הקרוואן שלי'), _BC('admin', '🛠 פאנל אדמין'), _BC('cancel', '❌ ביטול')])
     print('BOT COMMANDS SET')
+
+from ops_observability import delbooking_callback as _ops_delbooking_cb, delbooking_cmd as _ops_delbooking_cmd, error_handler as _ops_error_handler, health_cmd as _ops_health_cmd, log_operation as _ops_log_op
+
+
+async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
+    return await _ops_error_handler(update, context)
+
+
+async def delbooking_cmd(update, context):
+    return await _ops_delbooking_cmd(update, context)
+
+
+async def delbooking_callback(update, context):
+    return await _ops_delbooking_cb(update, context)
+
 
 def main():
     token = os.getenv("BOT_TOKEN","")
@@ -2457,6 +2470,8 @@ def main():
     app.add_handler(CallbackQueryHandler(search_filter_cb, pattern="^search_"))
     app.add_handler(CallbackQueryHandler(on_admin_decision, pattern="^(approve_|reject_)"))
     app.add_handler(CommandHandler("health", health_cmd))
+    app.add_handler(CommandHandler("delbooking", delbooking_cmd))
+    app.add_handler(CallbackQueryHandler(delbooking_callback, pattern="^delb_(ok|no):"))
     app.add_handler(CommandHandler("admin", admin_cmd))
     app.add_handler(CommandHandler("cleanup_data", cleanup_cmd))
     app.add_handler(CallbackQueryHandler(admin_panel_cb, pattern="^admin_panel_btn$"))
@@ -2515,6 +2530,8 @@ def main():
     _domain = _osw.getenv("RAILWAY_PUBLIC_DOMAIN", "caravan-club-bot-production.up.railway.app")
     _url = f"https://{_domain}/webhook"
     print(f"WEBHOOK URL: {_url} PORT: {_port}")
+    app.add_error_handler(error_handler)
+    _ops_log_op('bot_startup_hooks_registered')
     app.run_webhook(listen="0.0.0.0", port=_port, url_path="webhook", webhook_url=_url, drop_pending_updates=True)
 
 if __name__ == "__main__":

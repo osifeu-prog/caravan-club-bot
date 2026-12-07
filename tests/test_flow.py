@@ -99,3 +99,199 @@ def test_dates_never_in_past(botmod):
 def test_range_crossing_new_year(botmod):
     state, ud = _run_dates(botmod, "28.12-02.01")
     assert state == botmod.PEOPLE and len(ud["dates"]) == 5
+def test_error_handler_without_admin_does_not_raise(botmod, monkeypatch):
+    monkeypatch.delenv("ADMIN_ID", raising=False)
+    monkeypatch.delenv("ADMIN_IDS", raising=False)
+    send_mock = AsyncMock(side_effect=RuntimeError("should not run"))
+    ctx = SimpleNamespace(error=ValueError("boom"), bot=SimpleNamespace(send_message=send_mock))
+    upd = SimpleNamespace(
+        effective_user=SimpleNamespace(id=42, full_name="Tester"),
+        message=SimpleNamespace(text="/health"),
+        callback_query=None,
+        effective_message=None,
+    )
+    asyncio.run(botmod.error_handler(upd, ctx))
+    send_mock.assert_not_awaited()
+
+
+def test_error_handler_notifies_admin_and_swallows_send_failure(botmod, monkeypatch):
+    monkeypatch.setenv("ADMIN_ID", "777")
+    monkeypatch.delenv("ADMIN_IDS", raising=False)
+    send_mock = AsyncMock(side_effect=RuntimeError("telegram unreachable"))
+    ctx = SimpleNamespace(error=RuntimeError("unexpected failure"), bot=SimpleNamespace(send_message=send_mock))
+    upd = SimpleNamespace(
+        effective_user=SimpleNamespace(id=42, full_name="Tester"),
+        message=None,
+        callback_query=SimpleNamespace(data="approve_1253"),
+        effective_message=SimpleNamespace(message_id=9),
+    )
+    asyncio.run(botmod.error_handler(upd, ctx))
+    send_mock.assert_awaited_once()
+    assert send_mock.call_args.kwargs["chat_id"] == 777
+
+
+def test_health_cmd_reports_healthy_and_bookings_counts(botmod, tmp_path):
+    (tmp_path / "bookings.json").write_text(
+        json.dumps([
+            {"id": 1, "status": "PENDING_APPROVAL", "dates": ["2027-04-12"]},
+            {"id": 2, "status": "approved", "dates": ["2027-05-01"]},
+        ]),
+        encoding="utf-8",
+    )
+    reply_mock = AsyncMock()
+    upd = SimpleNamespace(
+        message=None,
+        effective_message=SimpleNamespace(reply_text=reply_mock),
+        effective_user=SimpleNamespace(id=1),
+    )
+    ctx = SimpleNamespace(
+        bot=SimpleNamespace(get_me=AsyncMock(return_value=SimpleNamespace(id=10, username="caravan_test_bot")))
+    )
+    asyncio.run(botmod.health_cmd(upd, ctx))
+    reply_mock.assert_awaited_once()
+    text = reply_mock.call_args.args[0]
+    assert "HEALTHY" in text
+    assert "@caravan_test_bot" in text
+    assert "2" in text
+
+
+def test_health_cmd_handles_corrupt_json_and_api_failure(botmod, tmp_path):
+    (tmp_path / "bookings.json").write_text("{broken json", encoding="utf-8")
+    reply_mock = AsyncMock()
+    upd = SimpleNamespace(
+        message=None,
+        effective_message=SimpleNamespace(reply_text=reply_mock),
+        effective_user=SimpleNamespace(id=1),
+    )
+    ctx = SimpleNamespace(bot=SimpleNamespace(get_me=AsyncMock(side_effect=TimeoutError("api timeout"))))
+    asyncio.run(botmod.health_cmd(upd, ctx))
+    reply_mock.assert_awaited_once()
+    text = reply_mock.call_args.args[0]
+    assert "DEGRADED" in text
+    assert "JSONDecodeError" in text
+def test_delbooking_requires_admin_and_double_confirm(botmod, tmp_path, monkeypatch):
+    monkeypatch.setattr(botmod, "DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("ADMIN_ID", "100")
+    monkeypatch.delenv("ADMIN_IDS", raising=False)
+    b_path = tmp_path / "bookings.json"
+    b_path.write_text(
+        json.dumps([
+            {"id": 1253, "status": "approved", "dates": ["2026-04-12", "2026-04-13"]},
+            {"id": 1254, "status": "PENDING_APPROVAL", "dates": ["2027-04-12"]},
+        ]),
+        encoding="utf-8",
+    )
+
+    # 1. Non-admin is denied
+    non_admin_reply = AsyncMock()
+    upd_non_admin = SimpleNamespace(
+        effective_user=SimpleNamespace(id=999),
+        effective_message=SimpleNamespace(reply_text=non_admin_reply),
+    )
+    asyncio.run(botmod.delbooking_cmd(upd_non_admin, SimpleNamespace(args=["1253"])))
+    non_admin_reply.assert_awaited_once()
+    assert json.loads(b_path.read_text(encoding="utf-8"))[0]["id"] == 1253
+
+    # 2. Admin /delbooking 1253 shows confirmation prompt without deleting yet
+    prompt_reply = AsyncMock()
+    upd_admin = SimpleNamespace(
+        effective_user=SimpleNamespace(id=100),
+        effective_message=SimpleNamespace(reply_text=prompt_reply),
+    )
+    asyncio.run(botmod.delbooking_cmd(upd_admin, SimpleNamespace(args=["1253"])))
+    prompt_reply.assert_awaited_once()
+    assert len(json.loads(b_path.read_text(encoding="utf-8"))) == 2
+
+    # Extract callback_data from confirmation keyboard
+    markup = prompt_reply.call_args.kwargs["reply_markup"]
+    ok_cb_data = markup.inline_keyboard[0][0].callback_data
+    assert ok_cb_data.startswith("delb_ok:1253:")
+
+    # 3. Clicking cancel leaves booking intact
+    cancel_edit = AsyncMock()
+    upd_cancel = SimpleNamespace(
+        effective_user=SimpleNamespace(id=100),
+        callback_query=SimpleNamespace(
+            data="delb_no:1253:tid123",
+            answer=AsyncMock(),
+            edit_message_text=cancel_edit,
+        ),
+    )
+    asyncio.run(botmod.delbooking_callback(upd_cancel, SimpleNamespace()))
+    cancel_edit.assert_awaited_once()
+    assert len(json.loads(b_path.read_text(encoding="utf-8"))) == 2
+
+    # 4. Clicking confirm deletes #1253 and keeps #1254
+    confirm_edit = AsyncMock()
+    upd_confirm = SimpleNamespace(
+        effective_user=SimpleNamespace(id=100),
+        callback_query=SimpleNamespace(
+            data=ok_cb_data,
+            answer=AsyncMock(),
+            edit_message_text=confirm_edit,
+        ),
+    )
+    asyncio.run(botmod.delbooking_callback(upd_confirm, SimpleNamespace()))
+    confirm_edit.assert_awaited_once()
+    remaining = json.loads(b_path.read_text(encoding="utf-8"))
+    assert [x["id"] for x in remaining] == [1254]
+def test_block_with_en_dash_writes_to_data_dir(botmod, tmp_path, monkeypatch):
+    monkeypatch.setattr(botmod, "is_admin", lambda uid: True)
+    reply_mock = AsyncMock()
+    upd = SimpleNamespace(
+        effective_user=SimpleNamespace(id=100),
+        message=SimpleNamespace(reply_text=reply_mock),
+        effective_message=SimpleNamespace(reply_text=reply_mock),
+    )
+    asyncio.run(botmod.block_cmd(upd, SimpleNamespace(args=["12.04\u201314.04"])))
+    reply_mock.assert_awaited_once()
+    assert "נחסם" in reply_mock.call_args.args[0]
+
+    blocked_path = tmp_path / "blocked.json"
+    assert blocked_path.exists()
+    blocked_days = json.loads(blocked_path.read_text(encoding="utf-8"))
+    assert len(blocked_days) == 2
+
+
+def test_suggest_writes_inside_data_dir(botmod, tmp_path):
+    reply_mock = AsyncMock()
+    upd = SimpleNamespace(
+        effective_user=SimpleNamespace(id=55, first_name="Noa"),
+        message=SimpleNamespace(reply_text=reply_mock),
+        effective_message=SimpleNamespace(reply_text=reply_mock),
+    )
+    asyncio.run(botmod.suggest_cmd(upd, SimpleNamespace(args=["הוסף", "סינון", "לפי", "מיקום"])))
+    reply_mock.assert_awaited_once()
+
+    sug_path = tmp_path / "suggestions.json"
+    assert sug_path.exists()
+    items = json.loads(sug_path.read_text(encoding="utf-8"))
+    assert len(items) == 1
+    assert items[0]["user"] == 55
+    assert "סינון לפי מיקום" in items[0]["text"]
+
+
+def test_admin_and_users_cmd_permissions(botmod, monkeypatch):
+    monkeypatch.setattr(botmod, "is_admin", lambda uid: uid == 777)
+
+    # Non-admin denied in both commands
+    for fn in (botmod.admin_cmd, botmod.users_cmd):
+        denied_reply = AsyncMock()
+        upd_denied = SimpleNamespace(
+            effective_user=SimpleNamespace(id=123, first_name="Guest", username=None),
+            message=SimpleNamespace(reply_text=denied_reply),
+            effective_message=SimpleNamespace(reply_text=denied_reply),
+        )
+        asyncio.run(fn(upd_denied, SimpleNamespace(args=[])))
+        denied_reply.assert_awaited_once()
+
+    # Admin allowed in admin_cmd
+    ok_reply = AsyncMock()
+    upd_admin = SimpleNamespace(
+        effective_user=SimpleNamespace(id=777, first_name="Admin", username="admin_user"),
+        message=SimpleNamespace(reply_text=ok_reply),
+        effective_message=SimpleNamespace(reply_text=ok_reply),
+    )
+    asyncio.run(botmod.admin_cmd(upd_admin, SimpleNamespace(args=[])))
+    ok_reply.assert_awaited_once()
+    assert "אדמין" in ok_reply.call_args.args[0]
