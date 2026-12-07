@@ -463,7 +463,7 @@ async def deposit_cb(update, context):
         return DEPOSIT
 
 
-PAY_LABELS = {"bit": "ביט", "bank": "העברה בנקאית", "card": "כרטיס", "cash": "מזומן באיסוף", "ton": "TON", "usdt": "USDT", "【entity-bybit¦canonical_name=Bybit】": "【entity-Bybit¦canonical_name=Bybit】", "【entity-binance¦canonical_name=Binance】": "【entity-Binance¦canonical_name=Binance】", "metamask": "MetaMask"}
+PAY_LABELS = {"bit": "ביט", "bank": "העברה בנקאית", "card": "כרטיס", "cash": "מזומן באיסוף", "ton": "TON", "usdt": "USDT", "Bybit": "Bybit", "Binance": "Binance", "metamask": "MetaMask"}
 
 def get_owner_pay(context):
     pay = {}
@@ -922,17 +922,16 @@ async def on_payment_proof(update, context):
 async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     log_event(update.effective_user.id if update.effective_user else 0, 'callback', q.data, 'PAYMENT')
-    if context.user_data.get("payment"):
-        await q.message.reply_text(f"כבר בחרת: {context.user_data['payment']} ✅ שלח 'שילמתי' + צילום מסך.")
-        return PAYMENT
-    _map = {"pay_bit": "ביט", "pay_card": "כרטיס", "pay_bank": "העברה בנקאית", "pay_stars": "Stars", "pay_cash": "מזומן באיסוף"}
+    _map = {"pay_bit": "ביט", "pay_card": "כרטיס", "pay_bank": "העברה בנקאית", "pay_stars": "Stars", "pay_ton": "TON", "pay_usdt": "USDT", "pay_bybit": "Bybit", "pay_binance": "Binance", "pay_metamask": "MetaMask", "pay_cash": "מזומן באיסוף"}
     method = _map.get(q.data, q.data)
+    if context.user_data.get("payment") == method and context.user_data.get("_pay_msg_sent"):
+        return PAYMENT
     context.user_data["payment"] = method
+    context.user_data["_pay_msg_sent"] = True
     if method == "מזומן באיסוף":
         await q.message.reply_text("✅ בחרת: 💵 מזומן באיסוף\nמשלמים את מלוא הסכום באיסוף + צ'ק ערבות / צילום צ'ק. לא צריך מקדמה עכשיו.")
     else:
-        _extra = "\n\n🏦 העברה בנקאית: העבר לחשבון שפורסם, ואז שלח כאן צילום מסך של ההעברה + המילה: שילמתי\nהבעלים מאשר ידנית לאחר בדיקה." if method == "העברה בנקאית" else ""
-        await q.message.reply_text(f"✅ בחרת תשלום: {method}\nאחרי ששילמת, שלח כאן 'שילמתי' + צילום מסך.{_extra}\n\n{CANCEL_RULES}")
+        await q.message.reply_text(f"✅ בחרת תשלום: {method}\nשלח כאן תמונה אחת של האסמכתא לסגירת ההזמנה (בלי לכתוב 'שילמתי').\n\n{CANCEL_RULES}")
         return PAYMENT
     # מזומן - שומרים הזמנה מיד
     bookings = []
@@ -2320,7 +2319,7 @@ def main():
         fallbacks=[CommandHandler("cancel", cancel)])
     app.add_handler(conv)
     app.add_handler(CallbackQueryHandler(contact_admin_cb, pattern='^contact_admin$'))
-    app.add_handler(CallbackQueryHandler(interactive_cb, pattern='^(people_|pay_|pickup_)'))
+    app.add_handler(CallbackQueryHandler(interactive_cb, pattern='^(people_|pickup_)'))
     app.add_handler(CallbackQueryHandler(deposit_cb, pattern="^deposit_"))
     rot = ConversationHandler(per_chat=True, per_user=True, per_message=False, entry_points=[CommandHandler("rotate_token", rotate_start)],
         states={ROTATE_CHECK:[MessageHandler(filters.TEXT & ~filters.COMMAND, rotate_check)],
