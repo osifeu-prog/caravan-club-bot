@@ -122,12 +122,7 @@ async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_T
     if txt == "🚐 קרוואנים":
         await caravans_cmd(update, context)
     elif txt == "🔍 חיפוש":
-        await update.message.reply_text("🔍 חיפוש - בחר סינון:", reply_markup=MAIN_KB)
-        # מפעיל את תפריט חיפוש אם קיים
-        try:
-            await search_cmd(update, context)
-        except Exception:
-            pass
+        await search_cmd(update, context)
     elif txt == "❤️ מועדפים":
         await favorites_cmd(update, context)
     elif txt == "⭐ ביקורות":
@@ -1535,7 +1530,9 @@ async def mywalletoffer_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def search_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     kb = _M([[_B("👥 2 נוסעים", callback_data="search_pass2"), _B("👥 4 נוסעים", callback_data="search_pass4"), _B("👥 6 נוסעים", callback_data="search_pass6")], [_B("💰 עד 800 ₪", callback_data="search_price800"), _B("💰 עד 1000 ₪", callback_data="search_price1000"), _B("💰 עד 1200 ₪", callback_data="search_price1200")], [_B("📅 חיפוש לפי תאריכים", callback_data="search_dates_start")], [_B("🔄 הצג הכל", callback_data="search_all")]])
-    await update.message.reply_text("🔍 חיפוש וסינון - מה חשוב לך?", reply_markup=kb)
+    msg = update.effective_message
+    if msg:
+        await msg.reply_text("🔍 חיפוש וסינון - מה חשוב לך?", reply_markup=kb)
 
 async def search_filter_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
@@ -1645,6 +1642,9 @@ async def favorites_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         o = owners.get(oid)
         if o:
             kb.append([_B(f"{o['name']} - מ-{o['price_mid']} ₪", callback_data=f"choose_{oid}")])
+    if not kb:
+        await update.message.reply_text("אין מועדפים עדיין ❤️\nלחץ ❤️ על קרוואן כדי לשמור אותו.")
+        return
     await update.message.reply_text(f"❤️ המועדפים שלך ({len(kb)}):", reply_markup=_M(kb))
 
 def _load_reviews():
