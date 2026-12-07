@@ -441,7 +441,21 @@ def _exec_load(name):
         if not _o.path.exists(fp):
             return []
         d = _j.load(open(fp, encoding="utf-8"))
-        return d if isinstance(d, list) else [d] if isinstance(d, dict) else []
+        if isinstance(d, list):
+            return d
+        if isinstance(d, dict):
+            # dict של id -> רשומה: הופך לרשימה עם id בתוך כל פריט
+            out = []
+            for _k, _v in d.items():
+                if isinstance(_v, dict):
+                    _v = dict(_v)
+                    _v.setdefault('id', _k)
+                    _v.setdefault('user_id', _k)
+                    out.append(_v)
+                else:
+                    out.append({'id': _k, 'name': str(_v)})
+            return out
+        return []
     except Exception:
         return []
 
@@ -509,7 +523,14 @@ async def exec_cb(update, context):
         if not users:
             await q.message.reply_text("👥 אין משתמשים.")
         else:
-            lines = [f"{u.get('name', u.get('id'))} - {u.get('id')}" for u in users[-5:]]
+            lines = []
+            for u in users[-5:]:
+                if isinstance(u, dict):
+                    nm = u.get('name') or u.get('first_name') or u.get('username') or u.get('full_name') or 'ללא שם'
+                    uid = u.get('id') or u.get('user_id') or u.get('telegram_id') or u.get('chat_id') or '?'
+                    lines.append(f"{nm} - {uid}")
+                else:
+                    lines.append(str(u))
             await q.message.reply_text("👥 5 אחרונים:\n" + "\n".join(lines))
         return
     # --- שלב 2: ביטול ---
