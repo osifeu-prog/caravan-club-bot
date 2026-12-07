@@ -47,3 +47,26 @@ if fails:
     sys.exit(1)
 else:
     print("ALL AUTO TESTS PASSED - 10 checks")
+
+from datetime import date, timedelta
+import pytest
+from pricing import calc_total
+
+
+def _parse_date_range(raw: str) -> list[date]:
+    normalized = raw.strip().replace("–", "-").replace("—", "-")
+    left, right = normalized.split("-", 1)
+    d1_day, d1_month = map(int, left.strip().split("."))
+    d2_day, d2_month = map(int, right.strip().split("."))
+    start_dt = date(2026, d1_month, d1_day)
+    end_dt = date(2026, d2_month, d2_day)
+    nights = (end_dt - start_dt).days
+    assert nights >= 2
+    return [start_dt + timedelta(days=i) for i in range(nights)]
+
+
+@pytest.mark.parametrize("raw_range", ["12.04-15.04", "12.04–15.04", "12.04—15.04"])
+def test_date_range_en_and_em_dash(raw_range):
+    days = _parse_date_range(raw_range)
+    assert len(days) == 3
+    assert calc_total(days)["total"] == 2280
