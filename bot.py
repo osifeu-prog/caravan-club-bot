@@ -162,7 +162,7 @@ async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_T
     elif txt == "📅 ההזמנות שלי":
         await my_bookings_renter_cmd(update, context)
     elif txt == "🆘 נתקעתי":
-        await stuck_cmd(update, context)
+        await stuck_help_cmd(update, context)
     else:
         return
 
@@ -184,7 +184,7 @@ DATES, PEOPLE, PICKUP, ADDONS_S, DETAILS, DEPOSIT, PAYMENT, ROTATE_CHECK, ROTATE
 def is_admin(uid): return uid == ADMIN_ID
 
 
-async def stuck_cmd(update, context):
+async def stuck_help_cmd(update, context):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     uid = getattr(getattr(update, "effective_user", None), "id", 0)
     try:
@@ -207,7 +207,7 @@ async def stuck_cmd(update, context):
     else:
         await update.message.reply_text(txt, reply_markup=kb)
 
-async def stuck_cb(update, context):
+async def stuck_help_cb(update, context):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     q = update.callback_query; await q.answer()
     data = q.data or ""
@@ -2998,7 +2998,8 @@ async def funnel2_cmd(update, context):
     try:
         from stuck_tracker import load_events as _le, summarize_funnel2 as _sf2
         from collections import Counter as _C
-        evs = _le()
+        base = os.path.dirname(DP("events.jsonl"))
+        evs = _le(base)
         if evs:
             s2 = _sf2(evs)
             lines = [f"📊 משפך לפי שלבים (/funnel2)\nסהכ אירועים: {s2['total']}", "— שלבי הזמנה מרכזיים —"]
@@ -3188,8 +3189,7 @@ def main():
     app.add_handler(CommandHandler("search", search_cmd))
     app.add_handler(CommandHandler("favorites", favorites_cmd))
     app.add_handler(MessageHandler(_MENU, main_menu_text_handler))  # menu buttons only
-    app.add_handler(CallbackQueryHandler(stuck_cb, pattern="^stuck_"))
-    app.add_handler(CommandHandler("stuck", stuck_cmd))
+    app.add_handler(CallbackQueryHandler(stuck_help_cb, pattern="^stuck_"))
     app.add_handler(CallbackQueryHandler(fav_toggle_cb, pattern="^fav_"))
     app.add_handler(CallbackQueryHandler(calendar_cb, pattern="^cal_"))
     app.add_handler(CallbackQueryHandler(gallery_cb, pattern="^gallery_"))
