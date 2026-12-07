@@ -2490,9 +2490,32 @@ async def admin_users_cb(update, context):
 
 async def admin_owners_cb(update, context):
     q = update.callback_query; await q.answer()
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     owners = load_owners()
-    txt = chr(10).join([str(v.get('name')) + ' | ' + str(v.get('price_mid')) + ' NIS' for k, v in owners.items()]) if owners else 'No caravans'
-    await q.message.reply_text('Caravans: ' + str(len(owners)) + chr(10) + txt)
+    pending = []
+    approved = []
+    for k, v in owners.items():
+        if not isinstance(v, dict):
+            continue
+        st = str(v.get("status") or ("approved" if v.get("approved") else "pending_approval"))
+        (approved if (v.get("approved") and st != "rejected") else pending if st == "pending_approval" else []).append((k, v)) if st in ("approved", "pending_approval") else None
+    lines = [f"ממתינים לאישור: {len(pending)} | מאושרים: {len(approved)}"]
+    kb = []
+    if pending:
+        lines.append("")
+        lines.append("⏳ ממתינים:")
+        for k, v in pending:
+            pay = v.get("pay_methods") or list((v.get("pay") or {}).keys())
+            lines.append(f"- {v.get('name','-')} (ID {k}) | {v.get('price_mid','-')} NIS | תשלום: {', '.join(str(x) for x in pay) or '-'} | תמונות: {len(v.get('photos') or [])}")
+            kb.append([_B(f"✅ אשר {v.get('name','-')[:12]}", callback_data=f"owner_approve_{k}"), _B("❌ דחה", callback_data=f"owner_reject_{k}"), _B("📸 תמונות", callback_data=f"owner_photos_{k}")])
+    if approved:
+        lines.append("")
+        lines.append("✅ מאושרים:")
+        for k, v in approved:
+            lines.append(f"- {v.get('name','-')} (ID {k}) | {v.get('price_mid','-')} NIS")
+    if not pending and not approved:
+        lines.append("אין קרוואנים עדיין.")
+    await q.message.reply_text(chr(10).join(lines), reply_markup=_M(kb) if kb else None)
 
 async def admin_stub_cb(update, context):
     q = update.callback_query; await q.answer()
