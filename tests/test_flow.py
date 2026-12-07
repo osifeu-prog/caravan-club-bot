@@ -470,6 +470,7 @@ def test_newcomer_guide_and_notify_dry_run(botmod, tmp_path):
     assert "בעלי קרוואנים" in guide
     assert "ביקורות" in guide
     assert "/join" in guide
+    assert "**" not in guide
 
     now_iso = _dt.now(_tz.utc).isoformat()
     old_iso = (_dt.now(_tz.utc) - _td(hours=72)).isoformat()
@@ -529,6 +530,7 @@ def test_help_cmd_includes_newcomer_guide(botmod):
     assert "עזרה" in sent[0]
     assert "איך אפשר לעזור ולתרום" in sent[0]
     assert "/join" in sent[0]
+    assert "**" not in sent[0]
 def test_summarize_funnel2_separates_steps_and_raw_events(botmod):
     import asyncio
     from types import SimpleNamespace
