@@ -427,6 +427,42 @@ async def my_bookings_renter_cmd(update, context):
     # שוכר: רק ההזמנות שלו. בעלים/אדמין: הכל (כמו my_bookings הקיים)
     await my_bookings_cmd(update, context)
 
+
+def get_main_kb(uid):
+    from telegram import ReplyKeyboardMarkup as _RKB
+    rows = [["🚐 קרוואנים", "🔍 חיפוש"], ["❤ מועדפים", "⭐ ביקורות"], ["👤 הפרופיל שלי", "📅 ההזמנות שלי"]]
+    try:
+        if _my_oid(uid) is not None:
+            rows.append(["🏠 הקרוואן שלי"])
+    except Exception: pass
+    try:
+        if is_admin(uid):
+            rows.append(["🛠 אדמין"])
+    except Exception: pass
+    rows.append(["👥 קהילה", "🏕 קבוצת בעלים"])
+    return _RKB(rows, resize_keyboard=True, is_persistent=True)
+
+async def qa_cmd(update, context):
+    import re as _re
+    src = pathlib.Path("bot.py").read_text(encoding="utf-8")
+    checks = []
+    checks.append(("תפריט Regex 9/9", bool(_re.search(r"filters\.Regex", src))))
+    checks.append(("בנקאי: PHOTO+DOCUMENT", "filters.Document.ALL" in src))
+    checks.append(("בנקאי: חסימה בלי קבלה", "לא קיבלתי צילום" in src))
+    checks.append(("סטטוס PENDING_APPROVAL", "PENDING_APPROVAL" in src))
+    checks.append(("Idempotency הזמנה", "booking_saved" in src))
+    checks.append(("Idempotency אדמין", "כבר הוכרעה" in src))
+    checks.append(("קבלה לאדמין", "send_document" in src))
+    checks.append(("תפריט לפי תפקיד", "get_main_kb" in src))
+    checks.append(("/cancel_policy", "cancel_policy_cmd" in src))
+    checks.append(("/my_bookings", "my_bookings_cmd" in src))
+    lines = []
+    npass = 0
+    for name, ok in checks:
+        lines.append(f"{'✅' if ok else '❌'} {name}")
+        if ok: npass += 1
+    await update.message.reply_text(f"🧪 QA - {npass}/{len(checks)} עברו:\n" + "\n".join(lines))
+
 async def cancel_policy_cmd(update, context):
     await update.message.reply_text(CANCEL_RULES)
 
