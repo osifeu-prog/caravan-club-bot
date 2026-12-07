@@ -597,7 +597,7 @@ async def show_payment_step(update, context):
         pay_txt = "\n\n💳 לתשלום מקדמה:\nהבעלים עדיין לא הגדיר אמצעי תשלום - פנה לאדמין."
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     _btns = []
-    for _k in ["bit", "bank", "card", "ton", "usdt", "bybit", "binance", "metamask"]:
+    for _k in ["bit", "bank", "card", "ton", "usdt", "bybit", "binance", "metamask", "wallet", "stars"]:
         if _k in pay:
             _btns.append(_B(PAY_LABELS[_k], callback_data=f"pay_{_k}"))
     if not _btns:
@@ -626,7 +626,7 @@ async def deposit_cb(update, context):
         return DEPOSIT
 
 
-PAY_LABELS = {"bit": "ביט", "bank": "העברה בנקאית", "card": "כרטיס", "cash": "מזומן באיסוף", "ton": "TON", "usdt": "USDT", "Bybit": "Bybit", "Binance": "Binance", "metamask": "MetaMask"}
+PAY_LABELS = {"bit": "ביט", "bank": "העברה בנקאית", "card": "כרטיס", "cash": "מזומן באיסוף", "ton": "TON", "usdt": "USDT", "bybit": "【entity-Bybit¦canonical_name=Bybit】", "【entity-Bybit¦canonical_name=Bybit】": "【entity-Bybit¦canonical_name=Bybit】", "【entity-binance¦canonical_name=Binance】": "【entity-Binance¦canonical_name=Binance】", "【entity-Binance¦canonical_name=Binance】": "【entity-Binance¦canonical_name=Binance】", "metamask": "MetaMask", "wallet": "ארנק טלגרם", "stars": "Stars"}
 
 def get_owner_pay(context):
     pay = {}
@@ -635,7 +635,7 @@ def get_owner_pay(context):
         cid = str((context.user_data or {}).get("caravan_id") or "")
         if cid and cid in owners and isinstance(owners[cid].get("pay"), dict):
             pay = dict(owners[cid]["pay"])
-        if not pay:
+        if not pay and not cid:
             for o in owners.values():
                 if isinstance(o, dict) and o.get("pay"):
                     pay = dict(o["pay"]); break
@@ -673,7 +673,7 @@ async def on_deposit(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pay_txt = "\n\n💳 לתשלום מקדמה:\nהבעלים עדיין לא הגדיר אמצעי תשלום - פנה לאדמין."
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     _btns = []
-    for _k in ["bit", "bank", "card", "ton", "usdt", "bybit", "binance", "metamask"]:
+    for _k in ["bit", "bank", "card", "ton", "usdt", "bybit", "binance", "metamask", "wallet", "stars"]:
         if _k in pay:
             _btns.append(_B(PAY_LABELS[_k], callback_data=f"pay_{_k}"))
     if not _btns:
@@ -2532,6 +2532,15 @@ async def owner_wizard_start(update: Update, context: ContextTypes.DEFAULT_TYPE)
     except Exception:
         pass
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    _ex = load_owners().get(str(update.effective_user.id)) if update.effective_user else None
+    if isinstance(_ex, dict):
+        _st = str(_ex.get("status") or ("approved" if _ex.get("approved") else "pending_approval"))
+        if _st == "pending_approval" or not _ex.get("approved") and _st != "rejected":
+            await update.message.reply_text(f"⏳ הקרוואן שלך \"{_ex.get('name','-')}\" כבר ממתין לאישור אדמין.\nאין צורך להירשם שוב — נעדכן אותך מיד לאחר הבדיקה.\nלתמונות: /my_caravan")
+            return ConversationHandler.END
+        if _st != "rejected" and _ex.get("approved"):
+            await update.message.reply_text(f"✅ יש לך כבר קרוואן מאושר: \"{_ex.get('name','-')}\" — הוא כבר באוויר.\nלעריכה: /my_caravan\nלהחלפה מלאה: שלח /cancel ואז /join שוב — רק אחרי אישור מפורש שלך.")
+            return ConversationHandler.END
     kb = _M([[_B("כן, בוא נתחיל 🚐", callback_data="wiz_start")]])
     await update.message.reply_text("ברוך הבא! רוצה להשכיר את הקרוואן שלך?\n60 שניות ואתה באוויר.", reply_markup=kb)
     return 200
@@ -2617,8 +2626,16 @@ async def wiz_am_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def wiz_desc(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["wiz_desc"] = update.message.text.strip()
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
-    kb = _M([[_B("דלג בינתיים ⏭", callback_data="wiz_skip_pay")]])
-    await update.message.reply_text("✅ תיאור נשמר. לאן לשלם לך?\nשלח מספר ביט, או ארנק טלגרם (@יוזר), או כתובת TON (UQ...).\nאו לחץ דלג.", reply_markup=kb)
+    context.user_data["wiz_pay_methods"] = []
+    kb = _M([
+        [_B("⬜ ביט", callback_data="wiz_paym_bit"), _B("⬜ העברה בנקאית", callback_data="wiz_paym_bank")],
+        [_B("⬜ כרטיס", callback_data="wiz_paym_card"), _B("⬜ TON", callback_data="wiz_paym_ton")],
+        [_B("⬜ USDT", callback_data="wiz_paym_usdt"), _B("⬜ 【entity-Bybit¦canonical_name=Bybit】", callback_data="wiz_paym_bybit")],
+        [_B("⬜ 【entity-Binance¦canonical_name=Binance】", callback_data="wiz_paym_binance"), _B("⬜ MetaMask", callback_data="wiz_paym_metamask")],
+        [_B("⬜ מזומן באיסוף", callback_data="wiz_paym_cash"), _B("⬜ ארנק טלגרם", callback_data="wiz_paym_wallet")],
+        [_B("✅ סיימתי — שמור", callback_data="wiz_pay_done"), _B("⏭ דלג בינתיים", callback_data="wiz_skip_pay")],
+    ])
+    await update.message.reply_text("✅ תיאור נשמר. איך אפשר לשלם לך?\nלחץ על כל אמצעי שאתה מקבל (אפשר כמה), ובסוף 'סיימתי'.\nפרטים מדויקים (מספר ביט / כתובת TON...) מוסיפים אחר כך ב-/mypay.", reply_markup=kb)
     return 203
 
 
@@ -2766,6 +2783,56 @@ async def trail_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if len(txt) > 3800:
         txt = txt[:3800] + "\n... (המשך בקובץ SYSTEM_MAP.md)"
     await msg.reply_text(txt)
+
+
+_WIZ_PAY_LABELS = {"bit": "ביט", "bank": "העברה בנקאית", "card": "כרטיס", "ton": "TON", "usdt": "USDT", "【entity-bybit¦canonical_name=Bybit】": "【entity-Bybit¦canonical_name=Bybit】", "【entity-binance¦canonical_name=Binance】": "【entity-Binance¦canonical_name=Binance】", "metamask": "MetaMask", "cash": "מזומן באיסוף", "wallet": "ארנק טלגרם", "stars": "Stars"}
+
+def _wiz_pay_kb(selected):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    keys = ["bit", "bank", "card", "ton", "usdt", "【entity-bybit¦canonical_name=Bybit】", "【entity-binance¦canonical_name=Binance】", "metamask", "cash", "wallet"]
+    rows = []
+    for i in range(0, len(keys), 2):
+        row = []
+        for k in keys[i:i+2]:
+            mark = "✅" if k in selected else "⬜"
+            row.append(_B(f"{mark} {_WIZ_PAY_LABELS[k]}", callback_data=f"wiz_paym_{k}"))
+        rows.append(row)
+    rows.append([_B("✅ סיימתי — שמור", callback_data="wiz_pay_done"), _B("⏭ דלג בינתיים", callback_data="wiz_skip_pay")])
+    return _M(rows)
+
+async def wiz_pay_toggle(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    key = q.data.replace("wiz_paym_", "")
+    sel = list(context.user_data.get("wiz_pay_methods") or [])
+    if key in sel:
+        sel.remove(key)
+    else:
+        sel.append(key)
+    context.user_data["wiz_pay_methods"] = sel
+    names = ", ".join(_WIZ_PAY_LABELS.get(k, k) for k in sel) or "עוד לא נבחר"
+    try:
+        await q.edit_message_reply_markup(reply_markup=_wiz_pay_kb(sel))
+    except Exception:
+        pass
+    await q.message.reply_text(f"נבחר עד כה: {names}. המשך ללחוץ או 'סיימתי'.")
+    return 203
+
+def _wiz_save_owner(uid, context, pay_methods):
+    owners = load_owners()
+    pay = {m: "לעדכן ב-/mypay" for m in pay_methods}
+    owners[uid] = {"pay_methods": list(context.user_data.get("wiz_pay_methods") or []), "name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": pay, "pay_methods": list(pay_methods), "approved": False, "status": "pending_approval", "wallet_discount": 5, "passengers": context.user_data.get("wiz_passengers", 4), "beds": context.user_data.get("wiz_beds", 2), "size": context.user_data.get("wiz_size", ""), "amenities": context.user_data.get("wiz_amenities", []), "description": context.user_data.get("wiz_desc", "")}
+    save_owners(owners)
+    return owners[uid]
+
+async def wiz_pay_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    uid = str(update.effective_user.id)
+    methods = list(context.user_data.get("wiz_pay_methods") or [])
+    o = _wiz_save_owner(uid, context, methods)
+    await _notify_admins_new_owner(context, uid, o)
+    names = ", ".join(_WIZ_PAY_LABELS.get(k, k) for k in methods) or "לא נבחר — יוגדר ב-/mypay"
+    await q.message.reply_text(f"✅ נקלט! הקרוואן \"{o['name']}\" ממתין לאישור אדמין.\nאמצעי תשלום שנבחרו: {names}.\nפרטים מדויקים מוסיפים ב-/mypay.\nנעדכן אותך מיד לאחר בדיקת הפרטים והתמונות.")
+    return ConversationHandler.END
 
 async def wiz_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = str(update.effective_user.id)
@@ -3639,7 +3706,7 @@ def main():
     app.add_handler(CommandHandler("whoami", whoami_cmd))
     app.add_handler(CommandHandler("join", owner_wizard_start))
     app.add_handler(CommandHandler("invite", invite_cmd))
-    app.add_handler(ConversationHandler(entry_points=[CommandHandler("join", owner_wizard_start), CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], states={200: [CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], 201: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_name)], 202: [CallbackQueryHandler(wiz_price_btn, pattern="^wiz_p"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_202)], 203: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_pay), CallbackQueryHandler(wiz_skip_pay, pattern="^wiz_skip_pay$")], 204: [CallbackQueryHandler(wiz_pass_btn, pattern="^wiz_pass"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_204)], 205: [CallbackQueryHandler(wiz_bed_btn, pattern="^wiz_bed"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_205)], 206: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_size)], 207: [CallbackQueryHandler(wiz_am_btn, pattern="^wiz_am"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_207)], 208: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_desc)]}, fallbacks=[CommandHandler("cancel", cancel)], per_chat=True, per_user=True, per_message=False), group=-1)
+    app.add_handler(ConversationHandler(entry_points=[CommandHandler("join", owner_wizard_start), CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], states={200: [CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], 201: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_name)], 202: [CallbackQueryHandler(wiz_price_btn, pattern="^wiz_p"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_202)], 203: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_pay), CallbackQueryHandler(wiz_pay_toggle, pattern="^wiz_paym_"), CallbackQueryHandler(wiz_pay_done, pattern="^wiz_pay_done$"), CallbackQueryHandler(wiz_skip_pay, pattern="^wiz_skip_pay$")], 204: [CallbackQueryHandler(wiz_pass_btn, pattern="^wiz_pass"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_204)], 205: [CallbackQueryHandler(wiz_bed_btn, pattern="^wiz_bed"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_205)], 206: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_size)], 207: [CallbackQueryHandler(wiz_am_btn, pattern="^wiz_am"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_207)], 208: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_desc)]}, fallbacks=[CommandHandler("cancel", cancel)], per_chat=True, per_user=True, per_message=False), group=-1)
     app.add_handler(CallbackQueryHandler(choose_caravan_cb, pattern="^choose_"))
     
     app.add_handler(CallbackQueryHandler(wallet_guide_btn_cb, pattern="^wallet_guide_btn$"))
