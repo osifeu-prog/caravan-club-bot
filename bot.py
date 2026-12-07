@@ -324,7 +324,27 @@ async def on_details(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(DEPOSIT_TEXT)
     return DEPOSIT
 
+
+async def deposit_cb(update, context):
+    q = update.callback_query
+    await q.answer()
+    if q.data == "deposit_pickup":
+        context.user_data["deposit"] = "אביא באיסוף"
+        # ממשיך לשלב תשלום - קורא לאותה לוגיקה של on_deposit עם ערך תקין
+        # שולח את הודעת התשלום ישירות דרך on_deposit ע"י סימון
+        await q.message.reply_text("✅ בחרת: אביא באיסוף")
+        # מעביר למצב תשלום - קורא לפונקציית התשלום
+        return await show_payment_step(update, context)
+    elif q.data == "deposit_photo":
+        await q.message.reply_text("📸 שלח כאן תמונה של הצ'ק")
+        return DEPOSIT
+
 async def on_deposit(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    # טקסט חופשי לא סוגר הזמנה - רק כפתור או תמונה
+    _txt = (update.message.text or "").strip() if update.message and update.message.text else ""
+    if update.message and update.message.text and _txt not in ("אביא באיסוף", "אביא באיסוף'"):
+        await update.message.reply_text("בחר כפתור 👇\n📸 שלח תמונה של צ'ק, או אביא באיסוף.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("📸 שלח תמונה של צ'ק", callback_data="deposit_photo")],[InlineKeyboardButton("אביא באיסוף", callback_data="deposit_pickup")]]))
+        return DEPOSIT
     # Accept photo OR text "אביא באיסוף"
     if update.message.photo:
         context.user_data["deposit"] = "צילום צ'ק נשלח"
