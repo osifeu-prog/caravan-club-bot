@@ -836,6 +836,26 @@ async def cancel_policy_cmd(update, context):
     await update.message.reply_text(CANCEL_RULES)
 
 
+
+def format_admin_card(bid, ud, tag="🔔 הזמנה חדשה"):
+    calc = ud.get("calc") or {}
+    total = calc.get("total", ud.get("total", "-"))
+    adv = round(total * 0.3) if isinstance(total, (int, float)) else "-"
+    bal = (total - adv) if isinstance(total, (int, float)) and isinstance(adv, (int, float)) else "-"
+    details = ud.get("details") or f"{ud.get('details_name','-')} | {ud.get('details_phone','-')} | {ud.get('details_license','-')}"
+    return (
+        f"{tag} #{bid}\n"
+        f"🚐 קרוואן: {ud.get('caravan_name','-')}\n"
+        f"📅 תאריכים: {ud.get('dates') or ud.get('date_range','-')}\n"
+        f"👥 נוסעים: {ud.get('people','-')} | איסוף: {ud.get('pickup','-')}\n"
+        f"➕ תוספות: {ud.get('addons','-')}\n"
+        f"💰 סה\"כ: {total} ₪ | מקדמה 30%: {adv} ₪ | יתרה: {bal} ₪\n"
+        f"💳 תשלום: {ud.get('payment','-')}\n"
+        f"🛡 פיקדון: {ud.get('deposit','-')}\n"
+        f"👤 שוכר: {details}\n"
+        f"🆔 לקוח: {ud.get('customer_id') or ud.get('user_id','-')}"
+    )
+
 async def _auto_finish_booking(update, context):
     # יוצר הזמנה בדיוק כמו on_payment, אבל נקרא מתוך שליחת תמונה
     import json as _j, os as _o
@@ -854,6 +874,12 @@ async def _auto_finish_booking(update, context):
                 await context.bot.send_document(ADMIN_ID, context.user_data["payment_proof_photo"], caption=f"🧾 קבלה להזמנה #{bid}")
             else:
                 await context.bot.send_photo(ADMIN_ID, context.user_data["payment_proof_photo"], caption=f"🧾 קבלה להזמנה #{bid}")
+        except Exception: pass
+    if ADMIN_ID:
+        try:
+            from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+            _kb = _M([[_B("✅ אשר", callback_data=f"approve_{bid}"), _B("❌ דחה", callback_data=f"reject_{bid}")]])
+            await context.bot.send_message(ADMIN_ID, format_admin_card(bid, {**context.user_data, "customer_id": update.effective_user.id if update.effective_user else None}, "🔔 הזמנה חדשה"), reply_markup=_kb)
         except Exception: pass
 
 async def on_payment_proof(update, context):
@@ -898,7 +924,7 @@ async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
         try:
             from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
             _kb = _M([[_B("✅ אשר", callback_data=f"approve_{bid}"), _B("❌ דחה", callback_data=f"reject_{bid}")]])
-            await context.bot.send_message(ADMIN_ID, f"🔔 הזמנה חדשה #{bid} (מזומן)\n{context.user_data}", reply_markup=_kb)
+            await context.bot.send_message(ADMIN_ID, format_admin_card(bid, {**context.user_data, "customer_id": update.effective_user.id if hasattr(update, "effective_user") and update.effective_user else None}, "🔔 הזמנה חדשה (מזומן)"), reply_markup=_kb)
         except Exception: pass
     return ConversationHandler.END
 
@@ -938,7 +964,7 @@ async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
             _kb = _M([[_B("✅ אשר", callback_data=f"approve_{bid}"), _B("❌ דחה", callback_data=f"reject_{bid}")]])
             _is_bank = context.user_data.get("payment") == "העברה בנקאית"
             _tag = "🏦 העברה בנקאית - בדוק הוכחה ואשר ידנית" if _is_bank else "🔔 הזמנה חדשה"
-            await context.bot.send_message(ADMIN_ID, f"{_tag} #{bid}\n{context.user_data}\n{CANCEL_RULES}", reply_markup=_kb)
+            await context.bot.send_message(ADMIN_ID, format_admin_card(bid, {**context.user_data, "customer_id": update.effective_user.id if hasattr(update, "effective_user") and update.effective_user else None}, _tag) + f"\n\n{CANCEL_RULES}", reply_markup=_kb)
         except Exception: pass
     return ConversationHandler.END
 
