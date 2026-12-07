@@ -391,8 +391,30 @@ async def on_details_license(update, context):
         dep_txt = _DT
     except Exception:
         dep_txt = "🛡 פיקדון: צק ערבות.\nשלח כאן תמונה של הצק, או בחר 'אביא באיסוף'."
-    # מציג סכום אם נשמר
+    # מציג סכום אם נשמר - מהקרוואן / בעלים, לא מ-user_data של השוכר
     amt = context.user_data.get("deposit_amount")
+    if not amt:
+        try:
+            _cars = load_caravans() if "load_caravans" in dir() else []
+            _cid = str(context.user_data.get("caravan_id") or "")
+            for _c in _cars:
+                if str(_c.get("id") or _c.get("owner_id") or "") == _cid and _c.get("deposit_amount"):
+                    amt = _c.get("deposit_amount")
+                    break
+        except Exception:
+            pass
+    if not amt:
+        try:
+            import json as _j, os as _o
+            if _o.path.exists(DP("owners.json")):
+                _owners = _j.load(open(DP("owners.json"), encoding="utf-8"))
+                _vals = list(_owners.values()) if isinstance(_owners, dict) else _owners
+                for _o2 in _vals:
+                    if isinstance(_o2, dict) and _o2.get("deposit_amount"):
+                        amt = _o2.get("deposit_amount")
+                        break
+        except Exception:
+            pass
     if amt:
         dep_txt = dep_txt.replace("צק ערבות", f"צק ערבות על סך {amt} ₪")
     kb = InlineKeyboardMarkup([[InlineKeyboardButton("📸 שלח תמונה של צק", callback_data="deposit_photo")],[InlineKeyboardButton("אביא באיסוף", callback_data="deposit_pickup")]])
@@ -439,20 +461,21 @@ async def deposit_cb(update, context):
         # מעביר למצב תשלום - קורא לפונקציית התשלום
         return await show_payment_step(update, context)
     elif q.data == "deposit_photo":
-        await q.message.reply_text("📸 שלח כאן תמונה של הצ'ק")
+        # בלי הודעה שנייה - ההודעה הראשונה כבר אומרת לשלוח תמונה
+        context.user_data.pop("deposit_handled", None)
         return DEPOSIT
 
 async def on_deposit(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # טקסט חופשי לא סוגר הזמנה - רק כפתור או תמונה
     _txt = (update.message.text or "").strip().strip("'\"").strip() if update.message and update.message.text else ""
-    if update.message and update.message.text and _txt not in ("אביא באיסוף", "אביא באיסוף'"):
+    if update.message and update.message.text and _txt not in ("אביא באיסוף",):
         await update.message.reply_text("בחר כפתור 👇\n📸 שלח תמונה של צ'ק, או אביא באיסוף.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("📸 שלח תמונה של צ'ק", callback_data="deposit_photo")],[InlineKeyboardButton("אביא באיסוף", callback_data="deposit_pickup")]]))
         return DEPOSIT
     # Accept photo OR text "אביא באיסוף"
     if update.message.photo:
         context.user_data["deposit"] = "צילום צ'ק נשלח"
     else:
-        context.user_data["deposit"] = update.message.text.strip()
+        context.user_data["deposit"] = "אביא באיסוף"
     total = context.user_data["calc"]["total"]
     adv = round(total * 0.3)
     s = load_settings()
