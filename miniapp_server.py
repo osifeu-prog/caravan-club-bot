@@ -1,14 +1,15 @@
-﻿import html
+import html
 import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATA_DIR = os.getenv("DATA_DIR", "/data" if os.path.exists("/data") else BASE_DIR)
 
 def _load_caravans_readonly():
     items = []
     for fname in ("owners.json", "caravans.json"):
-        fp = os.path.join(BASE_DIR, fname)
+        fp = os.path.join(DATA_DIR, fname) if os.path.exists(os.path.join(DATA_DIR, fname)) else os.path.join(BASE_DIR, fname)
         if not os.path.exists(fp):
             continue
         try:
@@ -27,6 +28,8 @@ def _load_caravans_readonly():
                         "price_mid": val.get("price_mid", "-"),
                         "price_weekend": val.get("price_weekend", "-"),
                         "photo": first_photo,
+                        "promo": str(val.get("promo") or "").strip(),
+                        "long_term": str(val.get("long_term") or "").strip(),
                     })
         elif isinstance(data, list):
             for idx, val in enumerate(data):
@@ -39,6 +42,8 @@ def _load_caravans_readonly():
                         "price_mid": val.get("price_mid", "-"),
                         "price_weekend": val.get("price_weekend", "-"),
                         "photo": first_photo,
+                        "promo": str(val.get("promo") or "").strip(),
+                        "long_term": str(val.get("long_term") or "").strip(),
                     })
     if not items:
         items.append({
@@ -56,6 +61,10 @@ def _render_html(items):
         cid = html.escape(it["id"])
         name = html.escape(it["name"])
         mid = html.escape(str(it["price_mid"]))
+        _promo = str(it.get("promo") or "").strip()
+        _long = str(it.get("long_term") or "").strip()
+        promo_html = f'<p style="margin:0 0 8px;color:#166534;font-size:14px;">🎁 מבצע: {html.escape(_promo)}</p>' if _promo else ""
+        long_html = f'<p style="margin:0 0 8px;color:#334155;font-size:14px;">📅 השכרה ארוכה: {html.escape(_long)}</p>' if _long else ""
         wknd = html.escape(str(it["price_weekend"]))
         photo = it["photo"].strip()
         if photo.startswith(("http://", "https://")):
@@ -68,6 +77,7 @@ def _render_html(items):
           {img_tag}
           <h2 style="margin:12px 0 6px;font-size:18px;color:#0f172a;">{name}</h2>
           <p style="margin:0 0 12px;color:#334155;font-size:14px;">אמצע שבוע: <strong>{mid} ₪</strong> | סופ"ש: <strong>{wknd} ₪</strong></p>
+          {promo_html}{long_html}
           <a href="{html.escape(bot_url)}" style="display:inline-block;text-decoration:none;background:#0f766e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;">הזמן בבוט</a>
         </div>
         """)
@@ -113,7 +123,7 @@ class MiniAppHandler(BaseHTTPRequestHandler):
         return
 
 def main():
-    port = int(os.environ.get("MINIAPP_PORT", "8090"))
+    port = int(os.environ.get("PORT", os.environ.get("MINIAPP_PORT", "8090")))
     srv = ThreadingHTTPServer(("0.0.0.0", port), MiniAppHandler)
     print(f"Read-only MiniApp listening on 0.0.0.0:{port}/miniapp")
     srv.serve_forever()
