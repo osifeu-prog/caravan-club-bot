@@ -684,7 +684,7 @@ async def qa_cmd(update, context):
     for name, ok in checks:
         lines.append(f"{'✅' if ok else '❌'} {name}")
         if ok: npass += 1
-    await update.message.reply_text(f"🧪 QA - {npass}/{len(checks)} עברו:\n" + "\n".join(lines) + ("\n\n✅ מוכן לבדיקת הזמנה ידנית אחת." if npass == len(checks) else "\n\n❌ יש כשל - שלח לי את השורות עם ❌"))
+    await update.effective_message.reply_text(f"🧪 QA - {npass}/{len(checks)} עברו:\n" + "\n".join(lines) + ("\n\n✅ מוכן לבדיקת הזמנה ידנית אחת." if npass == len(checks) else "\n\n❌ יש כשל - שלח לי את השורות עם ❌"))
 
 async def my_bookings_renter_cmd(update, context):
     # שוכר: רק ההזמנות שלו. בעלים/אדמין: הכל (כמו my_bookings הקיים)
