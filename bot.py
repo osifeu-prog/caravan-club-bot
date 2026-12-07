@@ -302,6 +302,10 @@ def _resolve_range(a, b, today):
 async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
     _txt = update.message.text.strip().replace("–", "-").replace("—", "-")
     if len(_txt) < 5 or '-' not in _txt and '–' not in _txt and '.' not in _txt:
+        if _is_menu_button_text(getattr(getattr(update, "message", None), "text", None)):
+            if "main_menu_text_handler" in globals():
+                return await main_menu_text_handler(update, context)
+            return
         await update.message.reply_text('לא הבנתי תאריך ❌ שלח כמו: 12.06-15.06')
         return DATES
     try:
@@ -2398,6 +2402,43 @@ async def delbooking_cmd(update, context):
 
 async def delbooking_callback(update, context):
     return await _ops_delbooking_cb(update, context)
+
+
+
+MENU_BUTTON_TEXTS = {
+    "🔍 חיפוש",
+    "🚐 קרוואנים",
+    "⭐ ביקורות",
+    "❤️ מועדפים",
+    "❤ מועדפים",
+    "👤 הפרופיל שלי",
+    "🏠 הקרוואן שלי",
+    "🛠️ אדמין",
+    "👥 קהילה",
+    "🏕️ קבוצת בעלים",
+    "📅 תאריכים",
+}
+
+
+def _is_menu_button_text(text: str | None) -> bool:
+    if not text:
+        return False
+    t = text.strip()
+    if t in MENU_BUTTON_TEXTS:
+        return True
+    prefixes = (
+        "🔍 חיפוש",
+        "🚐 קרוואנים",
+        "⭐ ביקורות",
+        "❤️ מועדפים",
+        "❤ מועדפים",
+        "👤 הפרופיל שלי",
+        "🏠 הקרוואן שלי",
+        "🛠️ אדמין",
+        "👥 קהילה",
+        "🏕️ קבוצת בעלים",
+    )
+    return any(t.startswith(pfx) for pfx in prefixes)
 
 
 def main():
