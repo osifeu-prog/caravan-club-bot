@@ -1494,6 +1494,8 @@ async def payinfo_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # --- Owner: register + manage own caravan ---
 async def owner_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("הרישום עבר ל-/join — 60 שניות ואתה באוויר.\nשלח /join כדי להתחיל.")
+    return ConversationHandler.END
     uid = str(update.effective_user.id)
     owners = load_owners()
     if uid in owners:
@@ -1774,7 +1776,7 @@ async def search_filter_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     owners = load_owners()
     if not is_admin(update.effective_user.id):
-        owners = {k:v for k,v in owners.items() if not v.get("demo")}
+        owners = {k:v for k,v in owners.items() if not v.get("demo") and _is_owner_public(v)}
     data = q.data
     filtered = owners
     label = ""
@@ -1806,7 +1808,7 @@ async def caravans_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     owners = load_owners()
     # Hide demo owners unless you are admin testing
     if not is_admin(update.effective_user.id):
-        owners = {k:v for k,v in owners.items() if not v.get("demo")}
+        owners = {k:v for k,v in owners.items() if not v.get("demo") and _is_owner_public(v)}
     if not owners:
         await update.message.reply_text("עדיין אין קרוואנים. נסה שוב בקרוב."); return
     kb = []
@@ -2141,7 +2143,7 @@ async def search_dates_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
         owners = load_owners()
         if not is_admin(update.effective_user.id):
-            owners = {k:v for k,v in owners.items() if not v.get("demo")}
+            owners = {k:v for k,v in owners.items() if not v.get("demo") and _is_owner_public(v)}
         avail = []
         for oid, o in owners.items():
             blocked = _all_blocked_dates(oid)
@@ -2471,7 +2473,7 @@ async def back_to_list_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Re-show list
     owners = load_owners()
     if not is_admin(q.from_user.id):
-        owners = {k:v for k,v in owners.items() if not v.get("demo")}
+        owners = {k:v for k,v in owners.items() if not v.get("demo") and _is_owner_public(v)}
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     kb = [[_B(f"{o['name']} - מ-{o['price_mid']} ₪", callback_data=f"choose_{oid}")] for oid, o in owners.items()]
     await q.message.reply_text("🚐 בחר קרוואן:", reply_markup=_M(kb))
@@ -2715,6 +2717,55 @@ async def owner_review_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             await context.bot.send_message(chat_id=int(target_uid), text=f"📸 כדי להשלים אישור לקרוואן \"{cname}\", שלח תמונות ברורות של פנים, חוץ ומיטות/מטבח (אפשר גם לעדכן דרך /join).")
         except Exception:
             pass
+
+
+async def whereami_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    uid = str(update.effective_user.id)
+    u = update.effective_user
+    lines = [f"📍 איפה אתה עכשיו — {u.first_name or ''} (ID: {uid})"]
+    kb_rows = []
+    o = load_owners().get(uid)
+    if isinstance(o, dict):
+        st = str(o.get("status") or ("approved" if o.get("approved") else "pending_approval"))
+        if st == "rejected":
+            lines.append(f"🚐 \"{o.get('name','-')}\" נדחה — עדכן פרטים/תמונות ושלח שוב דרך /join.")
+            kb_rows.append([_B("🔁 הרשמה מחדש /join", callback_data="join_hint")])
+        elif st == "pending_approval" or not o.get("approved"):
+            lines.append(f"🚐 הקרוואן שלך \"{o.get('name','-')}\" ממתין לאישור אדמין.")
+            lines.append(f"📸 תמונות: {len(o.get('photos') or [])} — להשלמה: ערוך תמונות מהפרופיל /my_caravan")
+            kb_rows.append([_B("🏠 הקרוואן שלי", callback_data="owner_panel_btn")])
+        else:
+            lines.append(f"✅ בעלים מאושר — \"{o.get('name','-')}\" באוויר.")
+            kb_rows.append([_B("🏠 הקרוואן שלי", callback_data="owner_panel_btn")])
+    else:
+        lines.append("🚐 עוד לא נרשמת כבעל קרוואן — /join לוקח 60 שניות.")
+        kb_rows.append([_B("🚐 הצטרף כבעל קרוואן /join", callback_data="join_hint")])
+    try:
+        d = load_draft(update.effective_user.id)
+        if d and d.get("data"):
+            lines.append(f"📅 יש לך טיוטת הזמנה שמורה: {d['data'].get('caravan_name','קרוואן')} {d['data'].get('dates','')}")
+    except Exception:
+        pass
+    lines.append("\nהפקודות הקבועות: /whereami (כאן) · /trail (סטטוס מערכת) · /start (תפריט) · /continue (המשך הזמנה) · /cancel (ביטול)")
+    await update.message.reply_text("\n".join(lines), reply_markup=_M(kb_rows) if kb_rows else None)
+
+async def trail_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    msg = getattr(update, "effective_message", None)
+    if not msg:
+        return
+    import pathlib as _pl
+    mp = _pl.Path(__file__).resolve().parent / "SYSTEM_MAP.md"
+    txt = ""
+    if mp.exists():
+        full = mp.read_text(encoding="utf-8-sig", errors="ignore")
+        idx = full.find("## 7.")
+        txt = full[idx:] if idx >= 0 else full
+    if not txt:
+        txt = "🧭 SYSTEM_MAP.md לא נמצא. מצב: אלפא | DATA_DIR=/data | משימה פעילה: שער אישור לפני פייסבוק."
+    if len(txt) > 3800:
+        txt = txt[:3800] + "\n... (המשך בקובץ SYSTEM_MAP.md)"
+    await msg.reply_text(txt)
 
 async def wiz_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = str(update.effective_user.id)
@@ -3525,6 +3576,8 @@ def main():
     app.add_handler(CommandHandler("diagkb", diagkb_cmd))
     app.add_handler(CommandHandler("reply", reply_cmd))
     app.add_handler(CommandHandler("cancel", cancel))
+    app.add_handler(CommandHandler("whereami", whereami_cmd))
+    app.add_handler(CommandHandler("trail", trail_cmd))
     app.add_handler(CommandHandler("continue", continue_cmd))
     app.add_handler(CommandHandler("faq", faq_cmd))
     app.add_handler(CommandHandler("qa", qa_cmd))
