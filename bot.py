@@ -2904,6 +2904,23 @@ async def funnel2_cmd(update, context):
     except Exception as e:
         await update.message.reply_text(f"שגיאה ב-/funnel2: {e}")
 
+
+async def _log_all_callbacks(update, context):
+    try:
+        q = update.callback_query
+        if q:
+            log_event(update.effective_user.id if update.effective_user else 0, "callback", (q.data or "")[:60], (q.data or "")[:60])
+    except Exception:
+        pass
+
+async def _log_all_messages(update, context):
+    try:
+        m = update.message
+        if m and m.text and not m.text.startswith("/stuck") and not m.text.startswith("/funnel"):
+            log_event(update.effective_user.id if update.effective_user else 0, "message", (m.text or "")[:60], "MESSAGE")
+    except Exception:
+        pass
+
 def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
@@ -3042,6 +3059,8 @@ def main():
 
     app.add_handler(CommandHandler("map", map_cmd))
     app.add_handler(CommandHandler("stuck", stuck_cmd))
+    app.add_handler(CallbackQueryHandler(_log_all_callbacks, block=False), group=-1)
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, _log_all_messages, block=False), group=-1)
     app.add_handler(CommandHandler("funnel2", funnel2_cmd))
     try:
         backup_data_dir()
