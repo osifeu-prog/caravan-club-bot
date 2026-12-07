@@ -2539,6 +2539,13 @@ async def _wiz_nudge(update, context, state):
     return state
 
 async def wiz_nudge_202(update, context):
+    txt = (update.message.text or "").strip().replace(",", "").replace("₪", "").strip() if getattr(update, "message", None) and update.message.text else ""
+    if txt.isdigit() and 100 <= int(txt) <= 20000:
+        context.user_data["wiz_price"] = int(txt)
+        from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+        kb = _M([[_B("2 👥", callback_data="wiz_pass2"), _B("4 👥", callback_data="wiz_pass4"), _B("6 👥", callback_data="wiz_pass6")]])
+        await update.message.reply_text(f"✅ מחיר {int(txt)} ₪ ללילה נקלט. כמה נוסעים הקרוואן מארח? 👥", reply_markup=kb)
+        return 204
     return await _wiz_nudge(update, context, 202)
 
 async def wiz_nudge_204(update, context):
@@ -2612,6 +2619,103 @@ async def wiz_desc(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("✅ תיאור נשמר. לאן לשלם לך?\nשלח מספר ביט, או ארנק טלגרם (@יוזר), או כתובת TON (UQ...).\nאו לחץ דלג.", reply_markup=kb)
     return 203
 
+
+def _owner_admin_ids() -> list[int]:
+    ids: list[int] = []
+    for raw in (os.getenv("ADMIN_IDS", ""), os.getenv("ADMIN_ID", ""), str(globals().get("ADMIN_ID", "")), "7757102350"):
+        for part in str(raw).split(","):
+            s = part.strip()
+            if s.isdigit() and int(s) not in ids:
+                ids.append(int(s))
+    return ids
+
+def _is_owner_public(o: dict) -> bool:
+    if not isinstance(o, dict):
+        return False
+    st = str(o.get("status", "")).lower()
+    if st in ("pending_approval", "rejected", "draft"):
+        return False
+    if "approved" in o:
+        return bool(o.get("approved"))
+    return True
+
+async def _notify_admins_new_owner(context: ContextTypes.DEFAULT_TYPE, uid: str, owner_obj: dict) -> None:
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    name = owner_obj.get("name", "קרוואן ללא שם")
+    pm = owner_obj.get("price_mid", "-")
+    pw = owner_obj.get("price_weekend", "-")
+    pax = owner_obj.get("passengers", "-")
+    beds = owner_obj.get("beds", "-")
+    desc = (owner_obj.get("description") or "").strip() or "-"
+    photos_cnt = len(owner_obj.get("photos") or [])
+    pay_keys = ", ".join((owner_obj.get("pay") or {}).keys()) or "לא הוגדר"
+    txt = (
+        f"🆕 בקשת הצטרפות בעל קרוואן (ממתין לאישור)\n"
+        f"👤 ID: {uid}\n"
+        f"🚐 שם: {name}\n"
+        f"💰 אמצע שבוע: {pm} ₪ | סופ\"ש: {pw} ₪\n"
+        f"👥 נוסעים: {pax} | 🛏 מיטות: {beds}\n"
+        f"📸 תמונות: {photos_cnt} | 💳 תשלום: {pay_keys}\n"
+        f"📝 תיאור: {desc[:180]}"
+    )
+    kb = _M([
+        [_B("✅ אשר בעל קרוואן", callback_data=f"owner_approve_{uid}"), _B("❌ דחה", callback_data=f"owner_reject_{uid}")],
+        [_B("📸 בקש תמונות", callback_data=f"owner_photos_{uid}")]
+    ])
+    for aid in _owner_admin_ids():
+        try:
+            await context.bot.send_message(chat_id=aid, text=txt, reply_markup=kb)
+        except Exception:
+            pass
+
+async def owner_review_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    q = update.callback_query
+    if not q:
+        return
+    await q.answer()
+    uid_actor = q.from_user.id if q.from_user else 0
+    if uid_actor not in _owner_admin_ids() and not is_admin(uid_actor):
+        await q.message.reply_text("אין הרשאת אדמין לפעולה זו.")
+        return
+    data = q.data or ""
+    parts = data.split("_", 2)
+    if len(parts) < 3:
+        return
+    action, target_uid = parts[1], parts[2]
+    owners = load_owners()
+    o = owners.get(str(target_uid))
+    if not isinstance(o, dict):
+        await q.message.reply_text(f"לא נמצא בעל קרוואן עם ID {target_uid}.")
+        return
+    cname = o.get("name", "הקרוואן")
+    if action == "approve":
+        o["approved"] = True
+        o["status"] = "approved"
+        save_owners(owners)
+        await q.edit_message_text((q.message.text or "") + f"\n\n✅ אושר על ידי אדמין ({cname}).")
+        try:
+            await context.bot.send_message(chat_id=int(target_uid), text=f"🎉 הקרוואן שלך \"{cname}\" אושר ועלה לאוויר! אפשר לנהל אותו דרך תפריט הבעלים.")
+        except Exception:
+            pass
+    elif action == "reject":
+        o["approved"] = False
+        o["status"] = "rejected"
+        save_owners(owners)
+        await q.edit_message_text((q.message.text or "") + f"\n\n❌ נדחה ({cname}).")
+        try:
+            await context.bot.send_message(chat_id=int(target_uid), text=f"הבקשה עבור \"{cname}\" נדחתה בשלב זה. עדכן פרטים/תמונות ושלח שוב דרך /join.")
+        except Exception:
+            pass
+    elif action == "photos":
+        o["approved"] = False
+        o["status"] = "pending_approval"
+        save_owners(owners)
+        await q.edit_message_text((q.message.text or "") + f"\n\n📸 התבקשו תמונות עבור {cname}.")
+        try:
+            await context.bot.send_message(chat_id=int(target_uid), text=f"📸 כדי להשלים אישור לקרוואן \"{cname}\", שלח תמונות ברורות של פנים, חוץ ומיטות/מטבח (אפשר גם לעדכן דרך /join).")
+        except Exception:
+            pass
+
 async def wiz_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = str(update.effective_user.id)
     owners = load_owners()
@@ -2620,18 +2724,20 @@ async def wiz_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if _txt.startswith("@"): _pay = {"wallet": _txt}
     elif _txt.startswith("UQ") or _txt.startswith("EQ"): _pay = {"ton": _txt}
     else: _pay = {"bit": _txt}
-    owners[uid] = {"name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": _pay, "approved": True, "wallet_discount": 5, "passengers": context.user_data.get("wiz_passengers", 4), "beds": context.user_data.get("wiz_beds", 2), "size": context.user_data.get("wiz_size", ""), "amenities": context.user_data.get("wiz_amenities", []), "description": context.user_data.get("wiz_desc", "")}
+    owners[uid] = {"name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": _pay, "approved": False, "status": "pending_approval", "wallet_discount": 5, "passengers": context.user_data.get("wiz_passengers", 4), "beds": context.user_data.get("wiz_beds", 2), "size": context.user_data.get("wiz_size", ""), "amenities": context.user_data.get("wiz_amenities", []), "description": context.user_data.get("wiz_desc", "")}
     save_owners(owners)
-    await update.message.reply_text(f"✅ מוכן! הקרוואן שלך באוויר.\n\n{owners[uid]['name']}\nמחיר: {owners[uid]['price_mid']} ₪ ללילה")
+    await _notify_admins_new_owner(context, uid, owners[uid])
+    await update.message.reply_text(f"✅ נקלט! הקרוואן \"{owners[uid]['name']}\" ממתין לאישור אדמין.\nמחיר אמצע שבוע: {owners[uid]['price_mid']} ₪ ללילה.\nנעדכן אותך מיד לאחר בדיקת הפרטים והתמונות.")
     return ConversationHandler.END
 
 async def wiz_skip_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     uid = str(update.effective_user.id)
     owners = load_owners()
-    owners[uid] = {"name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": {}, "approved": True, "wallet_discount": 5, "passengers": context.user_data.get("wiz_passengers", 4), "beds": context.user_data.get("wiz_beds", 2), "size": context.user_data.get("wiz_size", ""), "amenities": context.user_data.get("wiz_amenities", []), "description": context.user_data.get("wiz_desc", "")}
+    owners[uid] = {"name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": {}, "approved": False, "status": "pending_approval", "wallet_discount": 5, "passengers": context.user_data.get("wiz_passengers", 4), "beds": context.user_data.get("wiz_beds", 2), "size": context.user_data.get("wiz_size", ""), "amenities": context.user_data.get("wiz_amenities", []), "description": context.user_data.get("wiz_desc", "")}
     save_owners(owners)
-    await q.message.reply_text(f"✅ מוכן! הקרוואן שלך באוויר.\n\n{owners[uid]['name']}\n\nאפשר להוסיף ביט אחר כך: /mypay bit 0500000000")
+    await _notify_admins_new_owner(context, uid, owners[uid])
+    await q.message.reply_text(f"✅ נקלט! הקרוואן \"{owners[uid]['name']}\" ממתין לאישור אדמין.\nנעדכן אותך לאחר בדיקת הפרטים.\nאפשר להוסיף ביט אחר כך: /mypay bit 0500000000")
     return ConversationHandler.END
 
 async def invite_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -3504,6 +3610,7 @@ def main():
     app.add_handler(CommandHandler("users", users_cmd))
     app.add_handler(CommandHandler("iam", iam_cmd))
     app.add_handler(CallbackQueryHandler(role_cb, pattern="^role_"))
+    app.add_handler(CallbackQueryHandler(owner_review_cb, pattern="^owner_(approve|reject|photos)_"))
     app.add_handler(CommandHandler("coowner", coowner_cmd))
     app.add_handler(CommandHandler("suggest", suggest_cmd))
     app.add_handler(CommandHandler("owners", owners_list_cmd))
