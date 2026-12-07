@@ -10,3 +10,8 @@ patch_*.py
 del_*.py
 *_backup*.json
 *_backup*.py
+
+bookings.json
+owners.json
+settings.json
+blocked.json
