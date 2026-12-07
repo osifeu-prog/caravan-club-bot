@@ -46,7 +46,6 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, filters, ContextTypes, ConversationHandler
 # --- תפריט קבוע ---
 from telegram import ReplyKeyboardMarkup as _RKB
-MAIN_KB = _RKB([["🚐 קרוואנים", "🔍 חיפוש"], ["❤️ מועדפים", "⭐ ביקורות"], ["🏠 הקרוואן שלי", "👤 הפרופיל שלי"], ["🛠 אדמין"], ["👥 קהילה", "🏕 קבוצת בעלים"]], resize_keyboard=True, is_persistent=True)
 GROUP_TRAVELERS = "https://t.me/+0Y_cjM0ZqygwYTI0"
 GROUP_OWNERS = "https://t.me/+nLH_e0XTXo0zMTg0"
 GROUP_TRAVELERS_NAME = "קרוואן בישראל - מטיילים ושואלים"
