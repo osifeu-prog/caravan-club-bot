@@ -731,10 +731,10 @@ MENU_BUTTONS = [
     ("⭐ ביקורות", "reviews"),
     ("👤 הפרופיל שלי", "profile"),
     ("📅 ההזמנות שלי", "my_bookings"),
-    ("🏠 הקרוואן שלי", "my_caravan"),
     ("👥 קהילה", "community"),
-    ("🛠 אדמין", "admin"),
     ("🆘 נתקעתי", "stuck"),
+    ("🏠 הקרוואן שלי", "my_caravan"),
+    ("🛠 אדמין", "admin"),
 ]
 MENU_LABELS = [label for label, _key in MENU_BUTTONS]
 MENU_OWNER_ONLY = {"my_caravan"}
