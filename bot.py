@@ -436,7 +436,7 @@ async def interactive_cb(update, context):
         return PICKUP if "PICKUP" in dir() else None
     # תשלום
     if data.startswith("pay_"):
-        m = {"pay_bank": "העברה בנקאית", "pay_bit": "ביט", "pay_stars": "Stars / TON"}.get(data, "העברה בנקאית")
+        m = {"pay_bank": "העברה בנקאית", "pay_bit": "ביט", "pay_stars": "Stars / TON", "pay_card": "כרטיס", "pay_cash": "מזומן באיסוף", "pay_ton": "TON", "pay_usdt": "USDT", "pay_bybit": "Bybit", "pay_binance": "Binance", "pay_metamask": "MetaMask"}.get(data, "העברה בנקאית")
         context.user_data["payment"] = m
         await q.message.reply_text(f"✅ בחרת תשלום: {m}\nשלח כאן תמונה של האסמכתא - וזהו, בלי לכתוב שילמתי.")
         return PAYMENT if "PAYMENT" in dir() else None
@@ -465,6 +465,29 @@ async def deposit_cb(update, context):
         context.user_data.pop("deposit_handled", None)
         return DEPOSIT
 
+
+PAY_LABELS = {"bit": "ביט", "bank": "העברה בנקאית", "card": "כרטיס", "cash": "מזומן באיסוף", "ton": "TON", "usdt": "USDT", "【entity-bybit¦canonical_name=Bybit】": "【entity-Bybit¦canonical_name=Bybit】", "【entity-binance¦canonical_name=Binance】": "【entity-Binance¦canonical_name=Binance】", "metamask": "MetaMask"}
+
+def get_owner_pay(context):
+    pay = {}
+    try:
+        owners = load_owners()
+        cid = str((context.user_data or {}).get("caravan_id") or "")
+        if cid and cid in owners and isinstance(owners[cid].get("pay"), dict):
+            pay = dict(owners[cid]["pay"])
+        if not pay:
+            for o in owners.values():
+                if isinstance(o, dict) and o.get("pay"):
+                    pay = dict(o["pay"]); break
+    except Exception:
+        pass
+    if not pay:
+        try:
+            pay = dict(load_settings().get("pay_info", {}) or {})
+        except Exception:
+            pay = {}
+    return {k: v for k, v in pay.items() if v and str(v).strip()}
+
 async def on_deposit(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # טקסט חופשי לא סוגר הזמנה - רק כפתור או תמונה
     _txt = (update.message.text or "").strip().strip("'\"").strip() if update.message and update.message.text else ""
@@ -478,15 +501,22 @@ async def on_deposit(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["deposit"] = "אביא באיסוף"
     total = context.user_data["calc"]["total"]
     adv = round(total * 0.3)
-    s = load_settings()
-    pay = s.get("pay_info", {})
-    bit = pay.get("bit", "לא הוגדר - פנה לאדמין")
-    bank = pay.get("bank", "לא הוגדר")
-    card = pay.get("card", "")
-    pay_txt = f"\n\n💳 לתשלום מקדמה:\nביט: {bit}\nהעברה: {bank}"
-    if card: pay_txt += f"\nכרטיס: {card}"
+    pay = get_owner_pay(context)
+    if pay:
+        _lines = [f"{PAY_LABELS.get(k, k)}: {v}" for k, v in pay.items()]
+        pay_txt = "\n\n💳 לתשלום מקדמה:\n" + "\n".join(_lines)
+    else:
+        pay_txt = "\n\n💳 לתשלום מקדמה:\nהבעלים עדיין לא הגדיר אמצעי תשלום - פנה לאדמין."
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
-    kb = _M([[_B("💳 ביט", callback_data="pay_bit"), _B("💳 כרטיס", callback_data="pay_card")], [_B("🏦 העברה בנקאית", callback_data="pay_bank"), _B("⭐ Stars", callback_data="pay_stars")], [_B("💵 מזומן באיסוף", callback_data="pay_cash")]])
+    _btns = []
+    for _k in ["bit", "bank", "card", "ton", "usdt", "bybit", "binance", "metamask"]:
+        if _k in pay:
+            _btns.append(_B(PAY_LABELS[_k], callback_data=f"pay_{_k}"))
+    if not _btns:
+        _btns = [_B("📩 פנה לאדמין", callback_data="contact_admin")]
+    _rows = [_btns[i:i+2] for i in range(0, len(_btns), 2)]
+    _rows.append([_B("💵 מזומן באיסוף", callback_data="pay_cash")])
+    kb = _M(_rows)
     await update.message.reply_text(f"{PAYMENT_TEXT}\n\nסה\"כ: {total} ₪\nמקדמה 30% עכשיו: {adv} ₪\nיתרה באיסוף: {total-adv} ₪{pay_txt}\n\nבחר איך לשלם:", reply_markup=kb)
     return PAYMENT
 
@@ -1159,7 +1189,11 @@ async def calendar_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # --- Payment settings ---
 async def setpay_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_admin(update.effective_user.id): return
+    _oid = _my_oid(update.effective_user.id) if "_my_oid" in dir() else None
+    if _oid is not None and not is_admin(update.effective_user.id):
+        pass
+    elif not is_admin(update.effective_user.id):
+        return
     # Usage: /setpay bit 0500000000 | /setpay bank פרטים | /setpay card לינק
     if len(context.args) < 2:
         s = load_settings(); pay = s.get("pay_info", {})
@@ -1167,8 +1201,19 @@ async def setpay_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     key = context.args[0].lower()
     val = " ".join(context.args[1:])
-    s = load_settings(); s.setdefault("pay_info", {})[key] = val; save_settings(s)
-    await update.message.reply_text(f"✅ נשמר: {key} = {val}")
+    _allowed = {"bit", "bank", "card", "ton", "usdt", "bybit", "binance", "metamask"}
+    if key not in _allowed:
+        await update.message.reply_text("סוג לא מוכר. מותר: bit / bank / card / ton / usdt / bybit / binance / metamask\nדוגמה: /setpay bybit UQCr...")
+        return
+    _oid2 = _my_oid(update.effective_user.id) if "_my_oid" in dir() else None
+    if _oid2 is not None:
+        owners = load_owners()
+        owners.setdefault(str(_oid2), {}).setdefault("pay", {})[key] = val
+        save_owners(owners)
+        await update.message.reply_text(f"✅ נשמר לקרוואן שלך: {PAY_LABELS.get(key, key)} = {val}")
+    else:
+        s = load_settings(); s.setdefault("pay_info", {})[key] = val; save_settings(s)
+        await update.message.reply_text(f"✅ נשמר: {key} = {val}")
 
 async def payinfo_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id): return
