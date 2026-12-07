@@ -1819,7 +1819,7 @@ def _all_blocked_dates(oid=None):
         if isinstance(bookings, dict):
             bookings = list(bookings.values())
         for b in bookings:
-            if b.get("status") in ("approved", "pending", "confirmed"):
+            if str(b.get("status", "")).strip().upper() in ("APPROVED", "PENDING", "CONFIRMED", "PENDING_APPROVAL", "AWAITING_PAYMENT", "LOCKED", "ממתין", "מאושר"):
                 if oid and b.get("caravan_id") and b.get("caravan_id") != oid:
                     continue
                 for d in b.get("dates", []):
