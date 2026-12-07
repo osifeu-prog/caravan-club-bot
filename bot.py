@@ -1982,6 +1982,7 @@ def main():
                 DEPOSIT:[MessageHandler(filters.PHOTO | filters.TEXT & ~filters.COMMAND, on_deposit)],
                 PAYMENT:[CallbackQueryHandler(on_payment_btn, pattern="^pay_"), MessageHandler(filters.PHOTO | filters.Document.ALL, on_payment_proof), MessageHandler(filters.TEXT & ~filters.COMMAND, on_payment)]},
         fallbacks=[CommandHandler("cancel", cancel)])
+    app.add_handler(conv)
     rot = ConversationHandler(per_chat=True, per_user=True, per_message=False, entry_points=[CommandHandler("rotate_token", rotate_start)],
         states={ROTATE_CHECK:[MessageHandler(filters.TEXT & ~filters.COMMAND, rotate_check)],
                 ROTATE_NEW:[MessageHandler(filters.TEXT & ~filters.COMMAND, rotate_new)]},
@@ -2070,7 +2071,6 @@ def main():
     app.add_handler(ConversationHandler(entry_points=[CommandHandler("owner", owner_cmd)], states={100: [MessageHandler(filters.TEXT & ~filters.COMMAND, owner_register_name)]}, fallbacks=[CommandHandler("cancel", cancel)]))
     app.add_handler(ConversationHandler(entry_points=[CommandHandler("addphoto", addphoto_cmd)], states={99: [MessageHandler(filters.PHOTO, on_admin_photo)]}, fallbacks=[CommandHandler("cancel", cancel)]))
     app.add_handler(rot)
-    app.add_handler(conv)
     _o = load_owners()
     import os as _os2
     _admin = _os2.getenv("ADMIN_ID", "0")
