@@ -2894,15 +2894,38 @@ async def funnel2_cmd(update, context):
         from collections import Counter
         base = os.path.dirname(DP("events.jsonl"))
         evs = load_events(base)
-        c = Counter(str(e.get("state") or e.get("step") or e.get("data") or "?") for e in evs)
-        lines = ["📊 משפך לפי שלבים (/funnel2)", f"סהכ אירועים: {len(evs)}"]
-        for k, v in c.most_common(15):
+        STEPS = ["START","SEARCH","CARAVAN_PICKED","DATES","PEOPLE","ADDONS","DETAILS","DEPOSIT","PAYMENT","ADMIN_DECISION","CONFIRMED"]
+        steps = Counter()
+        other = Counter()
+        for e in evs:
+            st = str(e.get("state") or e.get("step") or "")
+            kind = str(e.get("kind") or "")
+            if kind == "step" and st in STEPS:
+                steps[st] += 1
+            elif kind == "callback":
+                d = str(e.get("data") or "")
+                key = d.split("_")[0] if d else "?"
+                # קיבוץ: search_dates_pick_... -> search_dates_pick
+                if d.startswith("search_dates_"):
+                    key = "search_dates_*"
+                elif d.startswith("cal_"):
+                    key = "cal_*"
+                other[key] += 1
+        lines = ["📊 משפך לפי שלבים (/funnel2)", f"סהכ אירועים: {len(evs)}", "", "— שלבי הזמנה —"]
+        for k in STEPS:
+            if steps.get(k):
+                lines.append(f"• {k}: {steps[k]}")
+        if not steps:
+            lines.append("אין שלבי הזמנה עדיין.")
+        lines.append("")
+        lines.append("— לחיצות אחרונות (מקובץ) —")
+        for k, v in other.most_common(8):
             lines.append(f"• {k}: {v}")
-        if not evs:
-            lines.append("אין אירועים עדיין.")
-        await update.message.reply_text("\n".join(lines))
+        await update.message.reply_text("
+".join(lines))
     except Exception as e:
         await update.message.reply_text(f"שגיאה ב-/funnel2: {e}")
+
 
 
 async def _log_all_callbacks(update, context):
