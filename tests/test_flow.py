@@ -405,3 +405,33 @@ def test_map_cmd_admin_only_and_shows_counts_and_commands(botmod, tmp_path, monk
     assert "/health" in out
     assert "/funnel" in out
     assert "/map" in out
+def test_no_duplicate_help_cmd_in_bot_py():
+    import re
+    src = open("bot.py", encoding="utf-8").read()
+    defs = re.findall(r"^async def help_cmd\b", src, re.M)
+    assert len(defs) == 1
+
+
+def test_atomic_write_json_and_backup_data_dir(botmod, tmp_path):
+    import json as _json
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+
+    users_file = data_dir / "users.json"
+    bookings_file = data_dir / "bookings.json"
+    botmod.atomic_write_json(str(users_file), {"101": {"name": "דני"}})
+    botmod.atomic_write_json(str(bookings_file), [{"id": 1255, "status": "ממתין"}])
+
+    assert _json.loads(users_file.read_text(encoding="utf-8"))["101"]["name"] == "דני"
+    assert _json.loads(bookings_file.read_text(encoding="utf-8"))[0]["id"] == 1255
+
+    snap_path = botmod.backup_data_dir(data_dir=str(data_dir), keep_last=2)
+    snap_dir = tmp_path / "check_snap"
+    import shutil
+    shutil.copytree(snap_path, snap_dir)
+
+    assert (snap_dir / "users.json").exists()
+    assert (snap_dir / "bookings.json").exists()
+    assert _json.loads((snap_dir / "users.json").read_text(encoding="utf-8"))["101"]["name"] == "דני"
+    assert not list(data_dir.glob(".*.tmp"))

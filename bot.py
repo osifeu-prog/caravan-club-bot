@@ -620,10 +620,6 @@ async def my_bookings_cmd(update, context):
         kb = _M([[_B("✅ אשר אחרונה", callback_data=f"approve_{last.get('id')}"), _B("❌ דחה אחרונה", callback_data=f"reject_{last.get('id')}")]])
     await update.message.reply_text("📅 הזמנות אחרונות:\n" + "\n".join(lines), reply_markup=kb)
 
-async def help_cmd(update, context):
-    await update.message.reply_text("📖 פקודות:\n/start - התחלה\n/my_caravan - הקרוואן שלי (בעלים)\n/my_bookings - ההזמנות שלי\n/cancel_policy - חוקי ביטול\n/cleanup_data - ניקוי טסטים (אדמין)\n/admin - פאנל אדמין\n/diag_menu - בדיקת תפריט\n/whoami - מי אני\n/health - מצב בוט\n/qa - בדיקה מסודרת\n/cancel - ביטול / יציאה ממצב תקוע")
-
-
 def get_main_kb(uid):
     # שוכר: 5 כפתורים בלבד. בעלים: + הקרוואן שלי + הזמנות שלי. אדמין: + אדמין
     from telegram import ReplyKeyboardMarkup as _RKB
@@ -2713,6 +2709,51 @@ async def map_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         await update.message.reply_text("\n".join(lines))
 
 
+def _atomic_write_bytes(target_path: str, payload: bytes) -> None:
+    tp = pathlib.Path(target_path)
+    tp.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = tp.parent / f".{tp.name}.{os.getpid()}.tmp"
+    with open(tmp_path, "wb") as fh:
+        fh.write(payload)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(str(tmp_path), str(tp))
+
+
+def atomic_write_json(target_path: str, obj: object) -> None:
+    encoded = (_f_json.dumps(obj, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    _atomic_write_bytes(target_path, encoded)
+
+
+def backup_data_dir(data_dir: str | None = None, keep_last: int = 10) -> str:
+    base_dir = data_dir or (DP("bookings.json") and os.path.dirname(DP("bookings.json")) if "DP" in globals() else os.getenv("DATA_DIR", "/data"))
+    bdir = pathlib.Path(base_dir)
+    bdir.mkdir(parents=True, exist_ok=True)
+    bak_root = bdir / "backups"
+    bak_root.mkdir(parents=True, exist_ok=True)
+
+    ts = (_dt.datetime.now().strftime("%Y%m%d_%H%M%S") if "_dt" in globals() else "snapshot")
+    snap_dir = bak_root / f"bak_{ts}_{os.getpid()}"
+    snap_dir.mkdir(parents=True, exist_ok=True)
+
+    for child in bdir.iterdir():
+        if child.name == "backups" or child.name.startswith("."):
+            continue
+        if child.is_file():
+            _atomic_write_bytes(str(snap_dir / child.name), child.read_bytes())
+
+    snapshots = sorted([d for d in bak_root.iterdir() if d.is_dir() and d.name.startswith("bak_")], key=lambda x: x.name)
+    if keep_last > 0 and len(snapshots) > keep_last:
+        for old in snapshots[:-keep_last]:
+            for f in old.rglob("*"):
+                if f.is_file():
+                    f.unlink()
+            for d in sorted([x for x in old.rglob("*") if x.is_dir()], reverse=True):
+                d.rmdir()
+            old.rmdir()
+    return str(snap_dir)
+
+
 def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
@@ -2850,6 +2891,11 @@ def main():
     app.add_handler(_ChatMemberHandler(_track_chat_member_update, _ChatMemberHandler.MY_CHAT_MEMBER))
 
     app.add_handler(CommandHandler("map", map_cmd))
+    try:
+        backup_data_dir()
+    except Exception:
+        pass
+
     app.run_webhook(listen="0.0.0.0", port=_port, url_path="webhook", webhook_url=_url, drop_pending_updates=True)
 
 if __name__ == "__main__":
