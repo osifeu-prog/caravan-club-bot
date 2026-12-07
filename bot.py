@@ -289,12 +289,12 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return ConversationHandler.END
 
 async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    _txt = update.message.text.strip()
+    _txt = update.message.text.strip().replace("–", "-").replace("—", "-")
     if len(_txt) < 5 or '-' not in _txt and '–' not in _txt and '.' not in _txt:
         await update.message.reply_text('לא הבנתי תאריך ❌ שלח כמו: 12.06-15.06')
         return DATES
     try:
-        a,b = update.message.text.strip().split("-")
+        a,b = _txt.split("-")
         d1 = date(2026, int(a.split(".")[1]), int(a.split(".")[0]))
         d2 = date(2026, int(b.split(".")[1]), int(b.split(".")[0]))
         days = [(d1 + timedelta(days=i)) for i in range((d2-d1).days)]
