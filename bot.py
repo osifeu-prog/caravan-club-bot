@@ -319,16 +319,47 @@ async def on_addons(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("פרטים להזמנה - 3 שאלות קצרות:\n1/3 מה השם המלא?\nלדוגמה: ישראל ישראלי | 0500000000 | 1234567")
     return DETAILS
 
-async def on_details(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    _txt = update.message.text.strip()
-    if '|' not in _txt or 'לדוגמה' in _txt or len(_txt) < 10:
-        await update.message.reply_text('לא הבנתי פרטים ❌ שלח בשורה אחת: שם מלא | טלפון | מספר רישיון\nלדוגמה: ישראל ישראלי | 0500000000 | 1234567')
+async def on_details(update, context):
+    # שלב 1/3: שם מלא
+    name = (update.message.text or "").strip()
+    if not name or "|" in name:
+        await update.message.reply_text("1/3 מה השם המלא?\nשלח שם מלא בלבד, לדוגמה: ישראל ישראלי")
         return DETAILS
-    context.user_data["details"] = update.message.text.strip()
-    await update.message.reply_text(DEPOSIT_TEXT)
+    context.user_data["details_name"] = name
+    await update.message.reply_text("2/3 מה הטלפון?\nשלח מספר טלפון, לדוגמה: 0500000000")
+    return DETAILS_PHONE
+
+async def on_details_phone(update, context):
+    # שלב 2/3: טלפון
+    phone = (update.message.text or "").strip().replace(" ", "").replace("-", "")
+    if not phone.isdigit() or len(phone) < 9:
+        await update.message.reply_text("2/3 מספר לא תקין. שלח טלפון עם ספרות בלבד, לדוגמה: 0500000000")
+        return DETAILS_PHONE
+    context.user_data["details_phone"] = phone
+    await update.message.reply_text("3/3 מספר רישיון נהיגה?\nשלח מספר, לדוגמה: 1234567")
+    return DETAILS_LICENSE
+
+async def on_details_license(update, context):
+    # שלב 3/3: רישיון - מאחד ל-details הישן כדי לא לשבור הזמנות קיימות
+    lic = (update.message.text or "").strip()
+    if not lic or len(lic) < 5:
+        await update.message.reply_text("3/3 מספר רישיון קצר מדי. שלח שוב, לדוגמה: 1234567")
+        return DETAILS_LICENSE
+    context.user_data["details_license"] = lic
+    context.user_data["details"] = f"{context.user_data.get('details_name','')} | {context.user_data.get('details_phone','')} | {lic}"
+    # ממשיך לפיקדון - אותו טקסט כמו קודם, עם סכום דינמי אם קיים
+    try:
+        from texts import DEPOSIT_TEXT as _DT
+        dep_txt = _DT
+    except Exception:
+        dep_txt = "🛡 פיקדון: צק ערבות.\nשלח כאן תמונה של הצק, או בחר 'אביא באיסוף'."
+    # מציג סכום אם נשמר
+    amt = context.user_data.get("deposit_amount")
+    if amt:
+        dep_txt = dep_txt.replace("צק ערבות", f"צק ערבות על סך {amt} ₪")
+    kb = InlineKeyboardMarkup([[InlineKeyboardButton("📸 שלח תמונה של צק", callback_data="deposit_photo")],[InlineKeyboardButton("אביא באיסוף", callback_data="deposit_pickup")]])
+    await update.message.reply_text(dep_txt, reply_markup=kb)
     return DEPOSIT
-
-
 
 async def interactive_cb(update, context):
     q = update.callback_query
@@ -2105,6 +2136,8 @@ def main():
                 PICKUP:[CallbackQueryHandler(on_pickup_btn, pattern="^(pick_hadera|pick_delivery)$")],
                 ADDONS_S:[CallbackQueryHandler(on_addon_toggle, pattern="^addon_"), CallbackQueryHandler(on_addons_done, pattern="^addons_"), MessageHandler(filters.TEXT & ~filters.COMMAND, on_addons)],
                 DETAILS:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_details)],
+                DETAILS_PHONE:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_details_phone)],
+                DETAILS_LICENSE:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_details_license)],
                 DEPOSIT:[MessageHandler(filters.PHOTO | filters.TEXT & ~filters.COMMAND, on_deposit)],
                 PAYMENT:[CallbackQueryHandler(on_payment_btn, pattern="^pay_"), MessageHandler(filters.PHOTO | filters.Document.ALL, on_payment_proof), MessageHandler(filters.TEXT & ~filters.COMMAND, on_payment)]},
         fallbacks=[CommandHandler("cancel", cancel)])
