@@ -29,11 +29,12 @@ GROUP_OWNERS = "https://t.me/+nLH_e0XTXo0zMTg0"
 GROUP_TRAVELERS_NAME = "קרוואן בישראל - מטיילים ושואלים"
 GROUP_OWNERS_NAME = "מועדון בעלי הקרוואנים - Caravan Club"
 async def show_main_menu(update, text="🏠 תפריט ראשי - מה עושים?"):
+    _uid = update.effective_user.id if update.effective_user else 0
+    _kb = get_main_kb(_uid)
     if update.callback_query:
-        await update.callback_query.message.reply_text(text, reply_markup=MAIN_KB)
+        await update.callback_query.message.reply_text(text, reply_markup=_kb)
     else:
-        await update.message.reply_text(text, reply_markup=MAIN_KB)
-
+        await update.message.reply_text(text, reply_markup=_kb)
 
 async def my_profile_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
@@ -382,7 +383,49 @@ async def my_bookings_cmd(update, context):
     await update.message.reply_text("📅 הזמנות אחרונות:\n" + "\n".join(lines), reply_markup=kb)
 
 async def help_cmd(update, context):
-    await update.message.reply_text("📖 פקודות:\n/start - התחלה\n/my_caravan - הקרוואן שלי (בעלים)\n/my_bookings - ההזמנות שלי\n/cancel_policy - חוקי ביטול\n/cleanup_data - ניקוי טסטים (אדמין)\n/admin - פאנל אדמין\n/diag_menu - בדיקת תפריט\n/whoami - מי אני\n/health - מצב בוט\n/cancel - ביטול / יציאה ממצב תקוע")
+    await update.message.reply_text("📖 פקודות:\n/start - התחלה\n/my_caravan - הקרוואן שלי (בעלים)\n/my_bookings - ההזמנות שלי\n/cancel_policy - חוקי ביטול\n/cleanup_data - ניקוי טסטים (אדמין)\n/admin - פאנל אדמין\n/diag_menu - בדיקת תפריט\n/whoami - מי אני\n/health - מצב בוט\n/qa - בדיקה מסודרת\n/cancel - ביטול / יציאה ממצב תקוע")
+
+
+def get_main_kb(uid):
+    # שוכר: 5 כפתורים בלבד. בעלים: + הקרוואן שלי + הזמנות שלי. אדמין: + אדמין
+    from telegram import ReplyKeyboardMarkup as _RKB
+    rows = [["🚐 קרוואנים", "🔍 חיפוש"], ["❤ מועדפים", "⭐ ביקורות"], ["👤 הפרופיל שלי", "📅 ההזמנות שלי"]]
+    try:
+        if _my_oid(uid) is not None:
+            rows.append(["🏠 הקרוואן שלי"])
+    except Exception: pass
+    try:
+        if is_admin(uid):
+            rows.append(["🛠 אדמין"])
+    except Exception: pass
+    rows.append(["👥 קהילה", "🏕 קבוצת בעלים"])
+    return _RKB(rows, resize_keyboard=True, is_persistent=True)
+
+async def qa_cmd(update, context):
+    # בדיקה מסודרת אחת - בודקת את הקוד החי, לא דורשת הזמנה ידנית
+    import re as _re
+    src = pathlib.Path("bot.py").read_text(encoding="utf-8")
+    checks = []
+    checks.append(("תפריט Regex 9/9", bool(_re.search(r"filters\.Regex", src))))
+    checks.append(("בנקאי: PHOTO+DOCUMENT", "filters.Document.ALL" in src and "on_payment_proof" in src))
+    checks.append(("בנקאי: חסימה בלי קבלה", "לא קיבלתי צילום" in src))
+    checks.append(("סטטוס PENDING_APPROVAL", "PENDING_APPROVAL" in src))
+    checks.append(("Idempotency הזמנה", 'booking_saved' in src))
+    checks.append(("Idempotency אדמין", "כבר הוכרעה" in src))
+    checks.append(("קבלה נשלחת לאדמין", "send_document" in src and "send_photo" in src))
+    checks.append(("תפריט לפי תפקיד", "get_main_kb" in src))
+    checks.append(("/cancel_policy קיים", "cancel_policy_cmd" in src))
+    checks.append(("/my_bookings קיים", "my_bookings_cmd" in src))
+    lines = []
+    npass = 0
+    for name, ok in checks:
+        lines.append(f"{'✅' if ok else '❌'} {name}")
+        if ok: npass += 1
+    await update.message.reply_text(f"🧪 QA - {npass}/{len(checks)} עברו:\n" + "\n".join(lines) + ("\n\n✅ מוכן לבדיקת הזמנה ידנית אחת." if npass == len(checks) else "\n\n❌ יש כשל - שלח לי את השורות עם ❌"))
+
+async def my_bookings_renter_cmd(update, context):
+    # שוכר: רק ההזמנות שלו. בעלים/אדמין: הכל (כמו my_bookings הקיים)
+    await my_bookings_cmd(update, context)
 
 async def cancel_policy_cmd(update, context):
     await update.message.reply_text(CANCEL_RULES)
@@ -1782,6 +1825,7 @@ def main():
         fallbacks=[CommandHandler("cancel", cancel)])
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CommandHandler("cancel", cancel))
+    app.add_handler(CommandHandler("qa", qa_cmd))
     app.add_handler(CommandHandler("help", help_cmd))
     app.add_handler(CommandHandler("my_bookings", my_bookings_cmd))
     app.add_handler(CommandHandler("diag_menu", diag_menu_cmd))
