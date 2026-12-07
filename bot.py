@@ -1672,6 +1672,7 @@ async def admin_cmd(update, context):
         [InlineKeyboardButton("👥 משתמשים", callback_data="admin_users"), InlineKeyboardButton("🚐 קרוואנים", callback_data="admin_owners")],
         [InlineKeyboardButton("📅 הזמנות", callback_data="admin_bookings"), InlineKeyboardButton("⭐ ביקורות", callback_data="admin_reviews")],
         [InlineKeyboardButton("🏥 בריאות מערכת", callback_data="admin_health"), InlineKeyboardButton("👤 הפרופיל שלי", callback_data="admin_myprofile")],
+        [InlineKeyboardButton("🎛️ מרכז פקודות - בדיקה ידנית", callback_data="admincc_home")],
     ])
     txt = f"👑 פרופיל אדמין\n\n👋 {u.first_name or ''} (@{u.username or 'אין'})\n🆔 ID: `{u.id}`\n\n📊 סטטיסטיקה חיה:\n👥 משתמשים: {_n_users} | 🚐 קרוואנים: {_n_caravans}\n📅 הזמנות: {_n_book} (מאושרות: {_n_approved}) | ⭐ ביקורות: {_n_revs}\n\nבחר מה לנהל:"
     await update.message.reply_text(txt, reply_markup=kb, parse_mode="Markdown")
@@ -3063,8 +3064,18 @@ async def _log_all_callbacks(update, context):
 async def _log_all_messages(update, context):
     try:
         m = update.message
+        u = update.effective_user
         if m and m.text and not m.text.startswith("/stuck") and not m.text.startswith("/funnel"):
-            log_event(update.effective_user.id if update.effective_user else 0, "message", (m.text or "")[:60], "MESSAGE")
+            log_event(u.id if u else 0, "message", (m.text or "")[:60], "MESSAGE")
+        if m and u and getattr(m, "text", None) and not m.text.startswith("/"):
+            st = _get_support_thread(u.id)
+            if st and not is_admin(u.id):
+                admin_target = st.get("admin_id") or ADMIN_ID
+                uname = f"@{u.username}" if getattr(u, "username", None) else ""
+                await context.bot.send_message(
+                    chat_id=admin_target,
+                    text=f"↩️ המשך שיחה מ-{u.first_name or ''} {uname} (ID: {u.id}):\n{m.text}\n\nמענה מהיר:\n/reply {u.id} "
+                )
     except Exception:
         pass
 
@@ -3172,6 +3183,171 @@ async def notify_recent_joiners(
         "text": msg,
     }
 
+
+# --- Admin Command Center: single source for all admin-testable commands ---
+# To add a future command: append ONE tuple here. Format:
+# (category, "command_name", "Button label", "usage / what it does", "handler_fn_name" or None, safe_to_run)
+# safe_to_run=True = no args, read-only, button runs it. False = button shows exact usage.
+ADMIN_COMMANDS = [
+    ("diag", "health", "🏥 בריאות מערכת", "בדיקת בריאות חיה - ללא ארגומנטים", "health_cmd", True),
+    ("diag", "diagkb", "⌨️ בדיקת מקלדת", "מה המקלדת שלך רואה עכשיו", "diagkb_cmd", True),
+    ("diag", "diag_menu", "🧭 בדיקת תפריט", "אבחון תפריט ראשי", "diag_menu_cmd", True),
+    ("diag", "whoami", "🪪 מי אני", "ה-ID והתפקיד שלך", "whoami_cmd", True),
+    ("diag", "map", "🗺 מפת מערכת", "מפת כל הזרימות", "map_cmd", True),
+    ("diag", "funnel", "📊 משפך", "דוח משפך", "funnel_cmd", True),
+    ("diag", "funnel2", "📊 משפך 2", "דוח משפך מפורט", "funnel2_cmd", True),
+    ("diag", "events", "🖱 אירועים", "יומן אירועים אחרונים", "events_cmd", True),
+    ("bookings", "bookings", "📅 כל ההזמנות", "רשימת הזמנות (אדמין)", "bookings_cmd", True),
+    ("bookings", "my_bookings", "📅 ההזמנות שלי", "ההזמנות שלך כמשתמש", "my_bookings_cmd", True),
+    ("bookings", "delbooking", "🗑 מחיקת הזמנה", "/delbooking <ID> - מחיקה אחרי אישור", "delbooking_cmd", False),
+    ("bookings", "cancel_policy", "📜 מדיניות ביטול", "טקסט מדיניות הביטול", "cancel_policy_cmd", True),
+    ("users", "users", "👥 משתמשים", "20 המשתמשים האחרונים", "users_cmd", True),
+    ("users", "owners", "👥 בעלים", "רשימת בעלי קרוואנים", "owners_list_cmd", True),
+    ("users", "iam", "🎭 בחירת תפקיד", "מסך בחירת תפקיד (לקוח/בעלים/שותף)", "iam_cmd", True),
+    ("users", "reply", "💬 מענה למשתמש", "/reply <ID> <הודעה> - לדוגמה: /reply 8789977826 היי, איך אפשר לעזור?", "reply_cmd", False),
+    ("users", "block", "🚫 חסימה", "/block <ID> - חסימת משתמש", "block_cmd", False),
+    ("users", "unblock", "✅ ביטול חסימה", "/unblock <ID> - ביטול חסימת משתמש", "unblock_cmd", False),
+    ("caravans", "caravans", "🚐 קרוואנים", "רשימת כל הקרוואנים", "caravans_cmd", True),
+    ("caravans", "my_caravan", "🚐 הקרוואן שלי", "פאנל בעל הקרוואן", "my_caravan_cmd", True),
+    ("caravans", "setname", "✏️ שם קרוואן", "/setname <שם חדש>", "setname_cmd", False),
+    ("caravans", "photos", "🖼 תמונות", "תמונות הקרוואן שלך", "photos_cmd", True),
+    ("caravans", "myprice", "💰 מחיר רגיל", "/myprice <מחיר> - לדוגמה: /myprice 800", "myprice_cmd", False),
+    ("caravans", "myprice_weekend", "💰 מחיר סופש", "/myprice_weekend <מחיר>", "myprice_weekend_cmd", False),
+    ("caravans", "mycalendar", "📅 היומן שלי", "יומן בעל הקרוואן", "mycalendar_cmd", True),
+    ("caravans", "myblock", "🚫 חסימת תאריכים", "/myblock <תאריכים>", "myblock_cmd", False),
+    ("pay", "setdeposit", "💰 פיקדון", "/setdeposit <סכום> - קביעת פיקדון", "setdeposit_cmd", False),
+    ("pay", "payinfo", "💳 פרטי תשלום", "פרטי תשלום (בעלים)", "payinfo_cmd", True),
+    ("pay", "setpay", "💳 הגדרת תשלום", "/setpay <סוג> <פרטים>", "setpay_cmd", False),
+    ("pay", "mypay", "💳 התשלום שלי", "פרטי התשלום שלך", "mypay_cmd", True),
+    ("pay", "setwalletoffer", "👛 הנחת ארנק", "/setwalletoffer <אחוז> - לדוגמה: /setwalletoffer 5", "setwalletoffer_cmd", False),
+    ("pay", "walletguide", "👛 מדריך ארנק", "מדריך ארנק טלגרם", "walletguide_cmd", True),
+    ("pay", "points", "⭐ נקודות", "נקודות / נאמנות", "points_cmd", True),
+    ("stuck", "stuck", "🆘 תקועים (אדמין)", "תור התקועים + מענה", "stuck_cmd", True),
+    ("stuck", "help", "ℹ עזרה", "מדריך למצטרף חדש", "help_cmd", True),
+    ("stuck", "faq", "❓ שאלות נפוצות", "שאלות ותשובות", "faq_cmd", True),
+    ("stuck", "qa", "❓ שאלות ותשובות", "שאלות ותשובות מורחב", "qa_cmd", True),
+    ("system", "admin", "👑 פאנל אדמין", "חזרה לפאנל האדמין הראשי", "admin_cmd", True),
+    ("system", "cleanup_data", "🧹 ניקוי נתונים", "ניקוי הזמנות טסט + ניקוי בעלים", "cleanup_cmd", True),
+    ("system", "invite", "✉️ הזמנה", "יצירת קישור הזמנה", "invite_cmd", True),
+    ("system", "calendar", "📅 לוח שנה", "לוח שנה מאוחד", "calendar_cmd", True),
+    ("system", "search", "🔍 חיפוש", "חיפוש וסינון קרוואנים", "search_cmd", True),
+    ("system", "favorites", "❤ מועדפים", "המועדפים שלך", "favorites_cmd", True),
+    ("system", "reviews", "⭐ ביקורות", "רשימת ביקורות", "reviews_cmd", True),
+    ("system", "community", "👥 קהילה", "קבוצת קהילה", "community_cmd", True),
+    ("system", "owners_group", "🏕 קבוצת בעלים", "קבוצת בעלי קרוואנים", "owners_group_cmd", True),
+    ("system", "profile", "👤 פרופיל", "הפרופיל שלך", "my_profile_cmd", True),
+]
+ADMIN_CATS = [("diag", "🩺 אבחון"), ("bookings", "📅 הזמנות"), ("users", "👥 משתמשים"), ("caravans", "🏕️ קרוואנים"), ("pay", "💰 תשלומים"), ("stuck", "🆘 תקועים / עזרה"), ("system", "⚙️ מערכת")]
+
+def _admincc_fake_update(update, q):
+    class _FakeMsg:
+        async def reply_text(self, txt, reply_markup=None, parse_mode=None, **kwargs):
+            await q.message.reply_text(txt, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
+    class _FakeUpd:
+        effective_user = update.effective_user
+        effective_message = q.message
+        message = _FakeMsg()
+    return _FakeUpd()
+
+async def admincc_cb(update, context):
+    if not is_admin(update.effective_user.id):
+        await update.callback_query.answer("רק אדמין.", show_alert=True)
+        return
+    q = update.callback_query
+    await q.answer()
+    data = q.data or ""
+    if data == "admincc_home":
+        rows = [[InlineKeyboardButton(label, callback_data=f"admincc_cat_{key}")] for key, label in ADMIN_CATS]
+        rows.append([InlineKeyboardButton("📋 כל הפקודות בטקסט אחד", callback_data="admincc_all")])
+        rows.append([InlineKeyboardButton("⬅️ חזרה לפאנל אדמין", callback_data="admin_panel_btn")])
+        await q.message.reply_text("🎛️ מרכז פקודות - בחר קטגוריה לבדיקה ידנית, לאט לאט:\n\nכפתור ירוק = מריץ את הפקודה עכשיו.\nפקודה עם ארגומנט = מראה לך את דוגמת השימוש המדויקת.", reply_markup=InlineKeyboardMarkup(rows))
+        return
+    if data.startswith("admincc_cat_"):
+        cat = data.replace("admincc_cat_", "")
+        label = dict(ADMIN_CATS).get(cat, cat)
+        items = [c for c in ADMIN_COMMANDS if c[0] == cat]
+        lines = [f"🎛️ {label} - {len(items)} פקודות:\n"]
+        rows = []
+        for _, cmd, btn, usage, _fn, safe in items:
+            lines.append(f"/{cmd} - {usage}")
+            if safe:
+                rows.append([InlineKeyboardButton(f"▶ {btn}", callback_data=f"admincc_run_{cmd}")])
+            else:
+                rows.append([InlineKeyboardButton(f"📝 {btn} - צריך ארגומנט", callback_data=f"admincc_usage_{cmd}")])
+        rows.append([InlineKeyboardButton("⬅️ כל הקטגוריות", callback_data="admincc_home")])
+        await q.message.reply_text("\n".join(lines), reply_markup=InlineKeyboardMarkup(rows))
+        return
+    if data.startswith("admincc_usage_"):
+        cmd = data.replace("admincc_usage_", "")
+        row = next((c for c in ADMIN_COMMANDS if c[1] == cmd), None)
+        if not row:
+            await q.message.reply_text("פקודה לא נמצאה.")
+            return
+        await q.message.reply_text(f"📝 /{cmd}\n\nשימוש מדויק:\n{row[3]}\n\nהקלד את הפקודה עם הארגומנט בצ'אט.")
+        return
+    if data.startswith("admincc_run_"):
+        cmd = data.replace("admincc_run_", "")
+        row = next((c for c in ADMIN_COMMANDS if c[1] == cmd), None)
+        if not row or not row[5]:
+            await q.message.reply_text(f"הפקודה /{cmd} צריכה ארגומנט - ראה שימוש מדויק בקטגוריה שלה.")
+            return
+        fn = globals().get(row[4])
+        if not fn:
+            await q.message.reply_text(f"הפונקציה {row[4]} לא נמצאה בקוד.")
+            return
+        try:
+            context.args = []
+            await fn(_admincc_fake_update(update, q), context)
+            await q.message.reply_text(f"✅ /{cmd} רץ - בדוק את התשובה מעל.")
+        except Exception as e:
+            await q.message.reply_text(f"❌ /{cmd} נכשל: {e}")
+        return
+    if data == "admincc_all":
+        lines = ["🎛️ כל הפקודות במערכת:\n"]
+        for key, label in ADMIN_CATS:
+            lines.append(f"\n{label}:")
+            for _, cmd, btn, usage, _fn, safe in [c for c in ADMIN_COMMANDS if c[0] == key]:
+                mark = "▶" if safe else "📝"
+                lines.append(f"{mark} /{cmd} - {usage}")
+        lines.append("\n▶ = לחיצה מריצה. 📝 = צריך ארגומנט - הקלד ידנית.")
+        await q.message.reply_text("\n".join(lines))
+        return
+
+
+# Support threads persisted in support_threads.json - survives Railway restart
+def _support_threads_path():
+    try:
+        return DP("support_threads.json")
+    except Exception:
+        import os as _os
+        return _os.path.join(_os.getenv("DATA_DIR", "/data"), "support_threads.json")
+
+def _load_support_threads():
+    try:
+        import json as _j, os as _o
+        p = _support_threads_path()
+        if _o.path.exists(p):
+            d = _j.load(open(p, encoding="utf-8"))
+            return d if isinstance(d, dict) else {}
+    except Exception:
+        pass
+    return {}
+
+def _save_support_threads(d):
+    try:
+        import json as _j
+        _j.dump(d, open(_support_threads_path(), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+def _mark_support_thread(user_id: int, admin_id: int, msg: str):
+    d = _load_support_threads()
+    d[str(int(user_id))] = {"admin_id": int(admin_id), "last_msg": str(msg or "")[:500]}
+    _save_support_threads(d)
+
+def _get_support_thread(user_id: int):
+    return _load_support_threads().get(str(int(user_id)))
+
 async def reply_cmd(update, context):
     uid = update.effective_user.id if getattr(update, "effective_user", None) else 0
     if not is_admin(uid):
@@ -3188,7 +3364,8 @@ async def reply_cmd(update, context):
         return
     text = " ".join(args[1:])
     try:
-        await context.bot.send_message(chat_id=target, text=f"💬 הודעה מהצוות של Caravan Club:\n\n{text}")
+        await context.bot.send_message(chat_id=target, text=f"💬 הודעה מהצוות של Caravan Club:\n\n{text}\n\n↩️ פשוט כתוב כאן תגובה והיא תועבר לצוות.")
+        _mark_support_thread(target, uid, text)
         await update.message.reply_text(f"✅ נשלח ל-{target}")
     except Exception as e:
         await update.message.reply_text(f"❌ לא נשלח ל-{target}: {e}")
@@ -3296,6 +3473,7 @@ def main():
     app.add_handler(CallbackQueryHandler(admin_users_cb, pattern="^admin_users$"))
     app.add_handler(CallbackQueryHandler(admin_owners_cb, pattern="^admin_owners$"))
     app.add_handler(CallbackQueryHandler(admin_stub_cb, pattern="^admin_(bookings|reviews|health|myprofile)$"))
+    app.add_handler(CallbackQueryHandler(admincc_cb, pattern="^admincc_"))
     app.add_handler(CallbackQueryHandler(join_hint_cb, pattern="^join_hint$"))
     app.add_handler(CommandHandler("setwalletoffer", setwalletoffer_cmd))
     app.add_handler(CommandHandler("mywalletoffer", mywalletoffer_cmd))
