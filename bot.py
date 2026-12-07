@@ -2754,6 +2754,44 @@ def backup_data_dir(data_dir: str | None = None, keep_last: int = 10) -> str:
     return str(snap_dir)
 
 
+
+async def stuck_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("פקודה זו זמינה לאדמין בלבד.")
+        return
+    try:
+        from stuck_tracker import classify_events, load_events
+        base = os.path.dirname(DP("events.jsonl"))
+        res = classify_events(load_events(base))
+        stuck = {k: v for k, v in res.items() if v["status"] == "STUCK"}
+        lines = ["🧩 תקועים עכשיו (/stuck)", f"משתמשים עם אירועים: {len(res)} | תקועים: {len(stuck)}"]
+        for k, v in stuck.items():
+            lines.append(f"• {k} תקוע ב-{v['step']} - {v['attempts']} ניסיונות, {v['idle_hours']} שעות מאז פעילות")
+        if not stuck:
+            lines.append("אין תקועים כרגע. מי שיצא וחזר והתקדם - PAUSED / RESUMED, לא תקוע.")
+        await update.message.reply_text("\n".join(lines))
+    except Exception as e:
+        await update.message.reply_text(f"שגיאה ב-/stuck: {e}")
+
+async def funnel2_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("פקודה זו זמינה לאדמין בלבד.")
+        return
+    try:
+        from stuck_tracker import load_events
+        from collections import Counter
+        base = os.path.dirname(DP("events.jsonl"))
+        evs = load_events(base)
+        c = Counter(str(e.get("state") or e.get("step") or e.get("data") or "?") for e in evs)
+        lines = ["📊 משפך לפי שלבים (/funnel2)", f"סהכ אירועים: {len(evs)}"]
+        for k, v in c.most_common(15):
+            lines.append(f"• {k}: {v}")
+        if not evs:
+            lines.append("אין אירועים עדיין.")
+        await update.message.reply_text("\n".join(lines))
+    except Exception as e:
+        await update.message.reply_text(f"שגיאה ב-/funnel2: {e}")
+
 def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
@@ -2891,6 +2929,8 @@ def main():
     app.add_handler(_ChatMemberHandler(_track_chat_member_update, _ChatMemberHandler.MY_CHAT_MEMBER))
 
     app.add_handler(CommandHandler("map", map_cmd))
+    app.add_handler(CommandHandler("stuck", stuck_cmd))
+    app.add_handler(CommandHandler("funnel2", funnel2_cmd))
     try:
         backup_data_dir()
     except Exception:
