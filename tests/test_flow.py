@@ -585,3 +585,21 @@ def test_build_calendar_keyboard_marks_blocked_dates(botmod):
     assert "⛔" in blocked_btn.text
     free_btn = next(b for b in all_btns if _d.today().strftime("%d.%m") in b.text)
     assert free_btn.callback_data == f"book_date_{_d.today().isoformat()}"
+
+
+def test_main_menu_buttons_match_menu_regex(botmod):
+    import ast, pathlib, re
+    src = pathlib.Path(botmod.__file__).read_text(encoding="utf-8-sig")
+    tree = ast.parse(src)
+    fn_map = {n.name: n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)}
+    fn_map.update({n.name: n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)})
+    assert "get_main_kb" in fn_map, "get_main_kb not found - menu buttons live there, not in show_main_menu"
+    assert "main_menu_text_handler" in fn_map
+    m = re.search(r"(?m)^[ \t]*_MENU_RE\s*=\s*r?([\"\'])(.+?)\1", src)
+    assert m, "_MENU_RE not found"
+    rx = re.compile(m.group(2))
+    kb_fn = fn_map["get_main_kb"]
+    candidate_btns = [n.value.strip() for n in ast.walk(kb_fn) if isinstance(n, ast.Constant) and isinstance(n.value, str) and any(ch.isalpha() for ch in n.value)]
+    assert candidate_btns, "No main menu button labels found in get_main_kb"
+    for btn_txt in candidate_btns:
+        assert rx.search(btn_txt), f"Main menu label not matched by _MENU_RE: {btn_txt!r}"
