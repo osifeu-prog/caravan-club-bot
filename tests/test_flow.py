@@ -573,3 +573,15 @@ def test_summarize_funnel2_separates_steps_and_raw_events(botmod):
     assert "לחיצות והודעות גולמיות" in sent[0]
     assert "PAYMENT: 1" in sent[0]
     assert "search_dates_start: 1" in sent[0]
+
+def test_build_calendar_keyboard_marks_blocked_dates(botmod):
+    from datetime import date as _d, timedelta as _td
+    blocked_d = _d.today() + _td(days=1)
+    kb = botmod.build_calendar_keyboard(start_date=_d.today(), days_count=6, blocked_dates={blocked_d.isoformat()}, callback_prefix="book_date_", columns=4)
+    all_btns = [btn for row in kb.inline_keyboard for btn in row]
+    assert len(all_btns) == 6
+    blocked_btn = next(b for b in all_btns if blocked_d.strftime("%d.%m") in b.text)
+    assert blocked_btn.callback_data == "noop"
+    assert "⛔" in blocked_btn.text
+    free_btn = next(b for b in all_btns if _d.today().strftime("%d.%m") in b.text)
+    assert free_btn.callback_data == f"book_date_{_d.today().isoformat()}"
