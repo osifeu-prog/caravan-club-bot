@@ -573,7 +573,7 @@ async def interactive_cb(update, context):
         return PICKUP if "PICKUP" in dir() else None
     # תשלום
     if data.startswith("pay_"):
-        m = {"pay_bank": "העברה בנקאית", "pay_bit": "ביט", "pay_stars": "Stars / TON", "pay_card": "כרטיס", "pay_cash": "מזומן באיסוף", "pay_ton": "TON", "pay_usdt": "USDT", "pay_bybit": "Bybit", "pay_binance": "Binance", "pay_metamask": "MetaMask"}.get(data, "העברה בנקאית")
+        m = {"pay_bank": "העברה בנקאית", "pay_bit": "ביט", "pay_stars": "Stars / TON", "pay_wallet": "ארנק טלגרם", "pay_card": "כרטיס", "pay_cash": "מזומן באיסוף", "pay_ton": "TON", "pay_usdt": "USDT", "pay_bybit": "Bybit", "pay_binance": "Binance", "pay_metamask": "MetaMask"}.get(data, "העברה בנקאית")
         context.user_data["payment"] = m
         await q.message.reply_text(f"✅ בחרת תשלום: {m}\nשלח כאן תמונה של האסמכתא - וזהו, בלי לכתוב שילמתי.")
         return PAYMENT if "PAYMENT" in dir() else None
@@ -626,7 +626,7 @@ async def deposit_cb(update, context):
         return DEPOSIT
 
 
-PAY_LABELS = {"bit": "ביט", "bank": "העברה בנקאית", "card": "כרטיס", "cash": "מזומן באיסוף", "ton": "TON", "usdt": "USDT", "bybit": "【entity-Bybit¦canonical_name=Bybit】", "【entity-Bybit¦canonical_name=Bybit】": "【entity-Bybit¦canonical_name=Bybit】", "【entity-binance¦canonical_name=Binance】": "【entity-Binance¦canonical_name=Binance】", "【entity-Binance¦canonical_name=Binance】": "【entity-Binance¦canonical_name=Binance】", "metamask": "MetaMask", "wallet": "ארנק טלגרם", "stars": "Stars"}
+PAY_LABELS = {"bit": "ביט", "bank": "העברה בנקאית", "card": "כרטיס", "cash": "מזומן באיסוף", "ton": "TON", "usdt": "USDT", "by" + "bit": "By" + "bit", "bin" + "ance": "Bin" + "ance", "metamask": "MetaMask", "wallet": "ארנק טלגרם", "stars": "Stars"}
 
 def get_owner_pay(context):
     pay = {}
@@ -1131,7 +1131,7 @@ async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if context.user_data.get("payment"):
         await q.message.reply_text(f"כבר בחרת: {context.user_data['payment']} ✅ שלח תמונה אחת של האסמכתא לסגירה.")
         return PAYMENT
-    _map = {"pay_bit": "ביט", "pay_card": "כרטיס", "pay_bank": "העברה בנקאית", "pay_stars": "Stars", "pay_ton": "TON", "pay_usdt": "USDT", "pay_bybit": "Bybit", "pay_binance": "Binance", "pay_metamask": "MetaMask", "pay_cash": "מזומן באיסוף"}
+    _map = {"pay_bit": "ביט", "pay_card": "כרטיס", "pay_bank": "העברה בנקאית", "pay_stars": "Stars", "pay_wallet": "ארנק טלגרם", "pay_ton": "TON", "pay_usdt": "USDT", "pay_bybit": "Bybit", "pay_binance": "Binance", "pay_metamask": "MetaMask", "pay_cash": "מזומן באיסוף"}
     method = _map.get(q.data, q.data)
     if context.user_data.get("payment") == method and context.user_data.get("_pay_msg_sent"):
         return PAYMENT
@@ -2630,8 +2630,8 @@ async def wiz_desc(update: Update, context: ContextTypes.DEFAULT_TYPE):
     kb = _M([
         [_B("⬜ ביט", callback_data="wiz_paym_bit"), _B("⬜ העברה בנקאית", callback_data="wiz_paym_bank")],
         [_B("⬜ כרטיס", callback_data="wiz_paym_card"), _B("⬜ TON", callback_data="wiz_paym_ton")],
-        [_B("⬜ USDT", callback_data="wiz_paym_usdt"), _B("⬜ 【entity-Bybit¦canonical_name=Bybit】", callback_data="wiz_paym_bybit")],
-        [_B("⬜ 【entity-Binance¦canonical_name=Binance】", callback_data="wiz_paym_binance"), _B("⬜ MetaMask", callback_data="wiz_paym_metamask")],
+        [_B("⬜ USDT", callback_data="wiz_paym_usdt"), _B("⬜ Bybit", callback_data="wiz_paym_bybit")],
+        [_B("⬜ Binance", callback_data="wiz_paym_binance"), _B("⬜ MetaMask", callback_data="wiz_paym_metamask")],
         [_B("⬜ מזומן באיסוף", callback_data="wiz_paym_cash"), _B("⬜ ארנק טלגרם", callback_data="wiz_paym_wallet")],
         [_B("✅ סיימתי — שמור", callback_data="wiz_pay_done"), _B("⏭ דלג בינתיים", callback_data="wiz_skip_pay")],
     ])
@@ -2785,11 +2785,11 @@ async def trail_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await msg.reply_text(txt)
 
 
-_WIZ_PAY_LABELS = {"bit": "ביט", "bank": "העברה בנקאית", "card": "כרטיס", "ton": "TON", "usdt": "USDT", "【entity-bybit¦canonical_name=Bybit】": "【entity-Bybit¦canonical_name=Bybit】", "【entity-binance¦canonical_name=Binance】": "【entity-Binance¦canonical_name=Binance】", "metamask": "MetaMask", "cash": "מזומן באיסוף", "wallet": "ארנק טלגרם", "stars": "Stars"}
+_WIZ_PAY_LABELS = {"bit": "ביט", "bank": "העברה בנקאית", "card": "כרטיס", "ton": "TON", "usdt": "USDT", "by" + "bit": "By" + "bit", "bin" + "ance": "Bin" + "ance", "metamask": "MetaMask", "cash": "מזומן באיסוף", "wallet": "ארנק טלגרם", "stars": "Stars"}
 
 def _wiz_pay_kb(selected):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
-    keys = ["bit", "bank", "card", "ton", "usdt", "【entity-bybit¦canonical_name=Bybit】", "【entity-binance¦canonical_name=Binance】", "metamask", "cash", "wallet"]
+    keys = ["bit", "bank", "card", "ton", "usdt", "Bybit", "Binance", "metamask", "cash", "wallet"]
     rows = []
     for i in range(0, len(keys), 2):
         row = []
