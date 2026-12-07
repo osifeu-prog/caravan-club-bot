@@ -288,6 +288,17 @@ async def on_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return DATES
     return ConversationHandler.END
 
+def _resolve_range(a, b, today):
+    da, ma = int(a.split(".")[0]), int(a.split(".")[1])
+    db, mb = int(b.split(".")[0]), int(b.split(".")[1])
+    d1 = date(today.year, ma, da)
+    if d1 < today:
+        d1 = date(today.year + 1, ma, da)
+    d2 = date(d1.year, mb, db)
+    if d2 <= d1:
+        d2 = date(d1.year + 1, mb, db)
+    return d1, d2
+
 async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
     _txt = update.message.text.strip().replace("–", "-").replace("—", "-")
     if len(_txt) < 5 or '-' not in _txt and '–' not in _txt and '.' not in _txt:
@@ -295,8 +306,9 @@ async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return DATES
     try:
         a,b = _txt.split("-")
-        d1 = date(2026, int(a.split(".")[1]), int(a.split(".")[0]))
-        d2 = date(2026, int(b.split(".")[1]), int(b.split(".")[0]))
+        d1, d2 = _resolve_range(a.strip(), b.strip(), date.today())
+        if (d2 - d1).days > 30:
+            await update.message.reply_text("מקסימום 30 לילות. נסה טווח קצר יותר: 12.06-15.06"); return DATES
         days = [(d1 + timedelta(days=i)) for i in range((d2-d1).days)]
         if len(days) < 2: await update.message.reply_text("מינימום 2 לילות. נסה שוב: 12.06-15.06"); return DATES
         import json as _j, os as _o
@@ -305,6 +317,7 @@ async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
         _dates_str = [str(x) for x in days]
         if any(d in blocked for d in _dates_str):
             await update.message.reply_text("❌ מצטער, חלק מהתאריכים האלה כבר תפוסים. נסה תאריכים אחרים: 12.06-15.06"); return DATES
+        await update.message.reply_text(f"📅 {d1.strftime('%d.%m.%Y')} - {d2.strftime('%d.%m.%Y')}")
         r = calc_total(days)
         context.user_data.update({"dates": [str(x) for x in days], "calc": r})
         await update.message.reply_text(f"✅ פנוי לבדיקה!\n{len(days)} לילות\nבסיס: {r['base']} ₪\nהנחה {r['discount_pct']}%: -{r['discount_amount']} ₪\nסה\"כ: {r['total']} ₪\n\nכמה נוסעים? שלח מספר: 2 / 4 / 6")
