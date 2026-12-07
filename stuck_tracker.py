@@ -63,3 +63,56 @@ def load_events(data_dir):
         except Exception:
             pass
     return evs
+
+
+BOOKING_FUNNEL_STEPS = [
+    "START",
+    "SEARCH",
+    "CARAVAN_PICKED",
+    "DATES",
+    "PEOPLE",
+    "ADDONS",
+    "DETAILS",
+    "DEPOSIT",
+    "PAYMENT",
+    "ADMIN_DECISION",
+    "CONFIRMED",
+]
+
+
+def summarize_funnel2(events):
+    from collections import Counter as _Counter
+
+    step_counts = _Counter()
+    raw_counts = _Counter()
+    total = 0
+
+    for ev in events or []:
+        if not isinstance(ev, dict):
+            continue
+        total += 1
+        kind = str(ev.get("kind") or "").strip().lower()
+        state = str(ev.get("state") or "").strip()
+        data = str(ev.get("data") or "").strip()
+
+        upper_state = state.upper()
+        if upper_state in BOOKING_FUNNEL_STEPS and kind != "callback":
+            step_counts[upper_state] += 1
+        elif upper_state in BOOKING_FUNNEL_STEPS and kind == "step":
+            step_counts[upper_state] += 1
+        else:
+            label = data or state or kind or "UNKNOWN"
+            if kind == "message" or upper_state == "MESSAGE":
+                label = f"MSG:{data or state or 'text'}"
+            raw_counts[label] += 1
+
+    ordered_steps = {step: step_counts[step] for step in BOOKING_FUNNEL_STEPS if step_counts.get(step)}
+    for k, v in step_counts.items():
+        if k not in ordered_steps and v:
+            ordered_steps[k] = v
+
+    return {
+        "total": total,
+        "steps": ordered_steps,
+        "raw": dict(raw_counts),
+    }

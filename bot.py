@@ -2929,42 +2929,29 @@ async def stuck_cmd(update, context):
         await update.message.reply_text(f"שגיאה ב-/stuck: {e}")
 
 async def funnel2_cmd(update, context):
-    if not is_admin(update.effective_user.id):
-        await update.message.reply_text("פקודה זו זמינה לאדמין בלבד.")
-        return
     try:
-        from stuck_tracker import load_events
-        from collections import Counter
-        base = os.path.dirname(DP("events.jsonl"))
-        evs = load_events(base)
-        STEPS = ["START","SEARCH","CARAVAN_PICKED","DATES","PEOPLE","ADDONS","DETAILS","DEPOSIT","PAYMENT","ADMIN_DECISION","CONFIRMED"]
-        steps = Counter()
-        other = Counter()
-        for e in evs:
-            st = str(e.get("state") or e.get("step") or "")
-            kind = str(e.get("kind") or "")
-            if kind == "step" and st in STEPS:
-                steps[st] += 1
-            elif kind == "callback":
-                d = str(e.get("data") or "")
-                key = d.split("_")[0] if d else "?"
-                # קיבוץ: search_dates_pick_... -> search_dates_pick
-                if d.startswith("search_dates_"):
-                    key = "search_dates_*"
-                elif d.startswith("cal_"):
-                    key = "cal_*"
-                other[key] += 1
-        lines = ["📊 משפך לפי שלבים (/funnel2)", f"סהכ אירועים: {len(evs)}", "", "— שלבי הזמנה —"]
-        for k in STEPS:
-            if steps.get(k):
-                lines.append(f"• {k}: {steps[k]}")
-        if not steps:
-            lines.append("אין שלבי הזמנה עדיין.")
-        lines.append("")
-        lines.append("— לחיצות אחרונות (מקובץ) —")
-        for k, v in other.most_common(8):
-            lines.append(f"• {k}: {v}")
-        await update.message.reply_text("\n".join(lines))
+        from stuck_tracker import load_events as _le, summarize_funnel2 as _sf2
+        from collections import Counter as _C
+        evs = _le()
+        if evs:
+            s2 = _sf2(evs)
+            lines = [f"📊 משפך לפי שלבים (/funnel2)\nסהכ אירועים: {s2['total']}", "— שלבי הזמנה מרכזיים —"]
+            if s2['steps']:
+                for k, v in s2['steps'].items():
+                    lines.append(f"• {k}: {v}")
+            else:
+                lines.append("אין שלבי הזמנה עדיין.")
+            lines.append("")
+            lines.append("— לחיצות והודעות גולמיות —")
+            raw_c = _C(s2['raw'])
+            if raw_c:
+                for k, v in raw_c.most_common(8):
+                    lines.append(f"• {k}: {v}")
+            else:
+                lines.append("אין לחיצות/הודעות גולמיות.")
+            await update.message.reply_text("\n".join(lines))
+            return
+        await update.message.reply_text("📊 משפך לפי שלבים (/funnel2)\nאין אירועים עדיין.")
     except Exception as e:
         await update.message.reply_text(f"שגיאה ב-/funnel2: {e}")
 

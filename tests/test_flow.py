@@ -529,3 +529,45 @@ def test_help_cmd_includes_newcomer_guide(botmod):
     assert "עזרה" in sent[0]
     assert "איך אפשר לעזור ולתרום" in sent[0]
     assert "/join" in sent[0]
+def test_summarize_funnel2_separates_steps_and_raw_events(botmod):
+    import asyncio
+    from types import SimpleNamespace
+    import stuck_tracker
+
+    sample_events = [
+        {"uid": 1, "kind": "step", "data": "START", "state": "START"},
+        {"uid": 1, "kind": "step", "data": "DATES", "state": "DATES"},
+        {"uid": 1, "kind": "step", "data": "PAYMENT", "state": "PAYMENT"},
+        {"uid": 1, "kind": "callback", "data": "search_dates_start", "state": "search_dates_start"},
+        {"uid": 1, "kind": "message", "data": "היי", "state": "MESSAGE"},
+    ]
+
+    summary = stuck_tracker.summarize_funnel2(sample_events)
+    assert summary["total"] == 5
+    assert summary["steps"] == {"START": 1, "DATES": 1, "PAYMENT": 1}
+    assert summary["raw"]["search_dates_start"] == 1
+    assert summary["raw"]["MSG:היי"] == 1
+
+    sent = []
+
+    class DummyMsg:
+        async def reply_text(self, text, reply_markup=None):
+            sent.append(text)
+
+    upd = SimpleNamespace(
+        effective_user=SimpleNamespace(id=999),
+        message=DummyMsg(),
+    )
+
+    orig_loader = stuck_tracker.load_events
+    stuck_tracker.load_events = lambda *args, **kwargs: sample_events
+    try:
+        asyncio.run(botmod.funnel2_cmd(upd, None))
+    finally:
+        stuck_tracker.load_events = orig_loader
+
+    assert len(sent) == 1
+    assert "שלבי הזמנה מרכזיים" in sent[0]
+    assert "לחיצות והודעות גולמיות" in sent[0]
+    assert "PAYMENT: 1" in sent[0]
+    assert "search_dates_start: 1" in sent[0]
