@@ -2438,6 +2438,8 @@ def _is_menu_button_text(text: str | None) -> bool:
         "👥 קהילה",
         "🏕️ קבוצת בעלים",
     )
+    if any(k in t for k in ("חיפוש", "קרוואנים", "מועדפים", "ביקורות", "הקרוואן שלי", "הפרופיל שלי", "אדמין", "קהילה", "קבוצת בעלים", "תאריכים")):
+        return True
     return any(t.startswith(pfx) for pfx in prefixes)
 
 
@@ -2445,7 +2447,7 @@ def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
     app = Application.builder().token(token).post_init(post_init).build()
-    _MENU_RE = r"^\s*(🚐|🔍|❤|⭐|🏠|👤|🛠|👥|🏕)\ufe0f?\s+(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן שלי|הפרופיל שלי|אדמין|קהילה|קבוצת בעלים)\s*$"
+    _MENU_RE = r"(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן שלי|הפרופיל שלי|אדמין|קהילה|קבוצת בעלים|תאריכים)"
     _MENU = filters.Regex(_MENU_RE)
     async def _menu_exit(update, context):
         await main_menu_text_handler(update, context)
