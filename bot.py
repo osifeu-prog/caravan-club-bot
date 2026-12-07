@@ -388,9 +388,18 @@ async def cancel_policy_cmd(update, context):
     await update.message.reply_text(CANCEL_RULES)
 
 async def on_payment_proof(update, context):
-    # לקוח שלח צילום הוכחת העברה בנקאית בזמן PAYMENT
+    # לקוח שלח הוכחה: PHOTO או DOCUMENT (PDF/תמונה ללא דחיסה) - שומרים מיד ב-state
     context.user_data["payment_proof"] = True
-    context.user_data["payment_proof_photo"] = update.message.photo[-1].file_id if update.message.photo else None
+    if update.message.photo:
+        context.user_data["payment_proof_photo"] = update.message.photo[-1].file_id
+        context.user_data["payment_proof_type"] = "photo"
+    elif update.message.document:
+        context.user_data["payment_proof_photo"] = update.message.document.file_id
+        context.user_data["payment_proof_type"] = "document"
+        context.user_data["payment_proof_name"] = update.message.document.file_name or "receipt"
+    else:
+        context.user_data["payment_proof_photo"] = None
+        context.user_data["payment_proof_type"] = "unknown"
     await update.message.reply_text("✅ הוכחת העברה התקבלה.\nעכשיו שלח כאן את המילה: שילמתי\nהבעלים יבדוק ויאשר ידנית.")
     return PAYMENT
 
@@ -425,6 +434,9 @@ async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return ConversationHandler.END
 
 async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if context.user_data.get("booking_saved"):
+        await update.message.reply_text("ההזמנה כבר נקלטה ✅ לא שולחים פעמיים.")
+        return ConversationHandler.END
     _txt = update.message.text.strip()
     # בנקאי: חובה הוכחה לפני שמירה
     if context.user_data.get("payment") == "העברה בנקאית" and not context.user_data.get("payment_proof"):
@@ -439,9 +451,18 @@ async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if os.path.exists(DP("bookings.json")):
         bookings = json.load(open(DP("bookings.json"), encoding="utf-8"))
     bid = (max([b.get('id', 0) for b in bookings if isinstance(b, dict)], default=1245) + 1)
-    bookings.append({"id": bid, "customer_id": update.effective_user.id if hasattr(update, "effective_user") and update.effective_user else None, **context.user_data, "calc": context.user_data["calc"]})
+    bookings.append({"id": bid, "customer_id": update.effective_user.id if hasattr(update, "effective_user") and update.effective_user else None, **context.user_data, "calc": context.user_data["calc"], "status": "PENDING_APPROVAL" if context.user_data.get("payment") == "העברה בנקאית" else "ממתין", "receipt_file_id": context.user_data.get("payment_proof_photo"), "receipt_type": context.user_data.get("payment_proof_type")})
     json.dump(bookings, open(DP("bookings.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    context.user_data["booking_saved"] = True
     await update.message.reply_text(f"🎉 ההזמנה נקלטה! מספר: #{bid}\nאדמין יאשר בקרוב ותקבל הנחיות תשלום.")
+    # שלח קבלה לאדמין - photo או document לפי הסוג
+    if ADMIN_ID and context.user_data.get("payment_proof_photo"):
+        try:
+            if context.user_data.get("payment_proof_type") == "document":
+                await context.bot.send_document(ADMIN_ID, context.user_data["payment_proof_photo"], caption=f"🧾 קבלה להזמנה #{bid}")
+            else:
+                await context.bot.send_photo(ADMIN_ID, context.user_data["payment_proof_photo"], caption=f"🧾 קבלה להזמנה #{bid}")
+        except Exception: pass
     if ADMIN_ID:
         try:
             from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
@@ -475,7 +496,13 @@ async def on_admin_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not found:
         await q.message.reply_text(f"הזמנה #{bid} לא נמצאה.")
         return
+    if found.get("status") in ("approved", "rejected", "CONFIRMED", "REJECTED"):
+        await q.message.reply_text(f"הזמנה #{bid} כבר הוכרעה: {found.get('status')}. מתעלם מלחיצה כפולה.")
+        return
     found["status"] = "approved" if is_approve else "rejected"
+    try:
+        await q.edit_message_reply_markup(reply_markup=None)
+    except Exception: pass
     json.dump(bookings, open(DP("bookings.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
     if is_approve:
         await q.message.reply_text(f"✅ הזמנה #{bid} אושרה!\nהלקוח יקבל הודעה.")
@@ -1747,7 +1774,7 @@ def main():
                 ADDONS_S:[CallbackQueryHandler(on_addon_toggle, pattern="^addon_"), CallbackQueryHandler(on_addons_done, pattern="^addons_"), MessageHandler(filters.TEXT & ~filters.COMMAND, on_addons)],
                 DETAILS:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_details)],
                 DEPOSIT:[MessageHandler(filters.PHOTO | filters.TEXT & ~filters.COMMAND, on_deposit)],
-                PAYMENT:[CallbackQueryHandler(on_payment_btn, pattern="^pay_"), MessageHandler(filters.PHOTO, on_payment_proof), MessageHandler(filters.TEXT & ~filters.COMMAND, on_payment)]},
+                PAYMENT:[CallbackQueryHandler(on_payment_btn, pattern="^pay_"), MessageHandler(filters.PHOTO | filters.Document.ALL, on_payment_proof), MessageHandler(filters.TEXT & ~filters.COMMAND, on_payment)]},
         fallbacks=[CommandHandler("cancel", cancel)])
     rot = ConversationHandler(per_chat=True, per_user=True, per_message=False, entry_points=[CommandHandler("rotate_token", rotate_start)],
         states={ROTATE_CHECK:[MessageHandler(filters.TEXT & ~filters.COMMAND, rotate_check)],
