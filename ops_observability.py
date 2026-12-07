@@ -33,11 +33,17 @@ logger = get_logger()
 
 
 def _resolve_data_dir(bot_module: Any | None = None) -> Path:
-    if bot_module is not None and getattr(bot_module, "DATA_DIR", None):
-        return Path(str(getattr(bot_module, "DATA_DIR")))
+    # Single source of truth, same as bot.py: DATA_DIR env > /data if Volume mounted > .
+    # Also check __main__ - when bot.py runs as main, sys.modules['bot'] is None.
+    import sys as _sys
+    for _mod in (bot_module, _sys.modules.get("bot"), _sys.modules.get("__main__")):
+        if _mod is not None and getattr(_mod, "DATA_DIR", None):
+            return Path(str(getattr(_mod, "DATA_DIR")))
     env_dir = os.getenv("DATA_DIR")
     if env_dir:
         return Path(env_dir)
+    if os.path.exists("/data"):
+        return Path("/data")
     return Path(".")
 
 
