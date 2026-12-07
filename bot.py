@@ -1,5 +1,6 @@
 ﻿import os, json, requests
 from datetime import datetime, timedelta
+import pathlib
 DATA_DIR = os.getenv("DATA_DIR", "/data" if os.path.exists("/data") else ".")
 # MIGRATION: first run with /data empty - copy seed files from repo to /data once
 try:
@@ -349,8 +350,7 @@ CANCEL_RULES = "📋 חוקי ביטול:\n• עד 14 יום לפני האיס�
 async def diag_menu_cmd(update, context):
     import re
     # בודק את ה-Regex של התפריט מתוך הקוד החי
-    import pathlib as _pl
-    src = _pl.Path("bot.py").read_text(encoding="utf-8") if False else ""
+    src = pathlib.Path("bot.py").read_text(encoding="utf-8") if False else ""
     tests = ["🚐 קרוואנים","🔍 חיפוש","❤ מועדפים","⭐ ביקורות","🏠 הקרוואן שלי","👤 הפרופיל שלי","🛠 אדמין","👥 קהילה","🏕 קבוצת בעלים"]
     pat = r"^(🚐 קרוואנים|🔍 חיפוש|❤ מועדפים|⭐ ביקורות|🏠 הקרוואן שלי|👤 הפרופיל שלי|🛠 אדמין|👥 קהילה|🏕 קבוצת בעלים)$"
     ok = sum(1 for s in tests if re.match(pat, s))
