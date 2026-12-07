@@ -256,7 +256,7 @@ async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def on_people(update: Update, context: ContextTypes.DEFAULT_TYPE):
     _txt = update.message.text.strip()
     if not _txt.isdigit() or not (1 <= int(_txt) <= 12):
-        await update.message.reply_text('כמה נוסעים? ❌ שלח רק מספר, לדוגמה: 4')
+        await update.message.reply_text('כמה נוסעים? ❌ שלח רק מספר, לדוגמה: 4', reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("2 נוסעים", callback_data="people_2"), InlineKeyboardButton("4 נוסעים", callback_data="people_4"), InlineKeyboardButton("6 נוסעים", callback_data="people_6")]]))
         return PEOPLE
     context.user_data["people"] = update.message.text.strip()
     kb = [[InlineKeyboardButton("📍 איסוף מחדרה", callback_data="pick_hadera")],
@@ -324,6 +324,34 @@ async def on_details(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(DEPOSIT_TEXT)
     return DEPOSIT
 
+
+
+async def interactive_cb(update, context):
+    q = update.callback_query
+    await q.answer()
+    data = q.data or ""
+    # נוסעים
+    if data.startswith("people_"):
+        context.user_data["people"] = data.split("_")[1]
+        await q.message.reply_text(f"✅ בחרת: {context.user_data['people']} נוסעים")
+        # ממשיך לשלב איסוף - קורא לפונקציית האיסוף אם קיימת
+        try:
+            await q.message.reply_text("איך רוצה לקבל את הקרוואן?", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("חדרה", callback_data="pickup_hadera")],[InlineKeyboardButton("הובלה", callback_data="pickup_delivery")]]))
+        except Exception: pass
+        return PICKUP if "PICKUP" in dir() else None
+    # תשלום
+    if data.startswith("pay_"):
+        m = {"pay_bank": "העברה בנקאית", "pay_bit": "ביט", "pay_stars": "Stars / TON"}.get(data, "העברה בנקאית")
+        context.user_data["payment"] = m
+        await q.message.reply_text(f"✅ בחרת תשלום: {m}\nשלח כאן תמונה של האסמכתא - וזהו, בלי לכתוב שילמתי.")
+        return PAYMENT if "PAYMENT" in dir() else None
+    # איסוף
+    if data.startswith("pickup_"):
+        v = {"pickup_hadera": "חדרה", "pickup_delivery": "הובלה"}.get(data, "חדרה")
+        context.user_data["pickup"] = v
+        await q.message.reply_text(f"✅ בחרת איסוף: {v}")
+        return ADDONS if "ADDONS" in dir() else None
+    return None
 
 async def deposit_cb(update, context):
     q = update.callback_query
@@ -2056,6 +2084,7 @@ def main():
                 PAYMENT:[CallbackQueryHandler(on_payment_btn, pattern="^pay_"), MessageHandler(filters.PHOTO | filters.Document.ALL, on_payment_proof), MessageHandler(filters.TEXT & ~filters.COMMAND, on_payment)]},
         fallbacks=[CommandHandler("cancel", cancel)])
     app.add_handler(conv)
+    app.add_handler(CallbackQueryHandler(interactive_cb, pattern='^(people_|pay_|pickup_)'))
     app.add_handler(CallbackQueryHandler(deposit_cb, pattern="^deposit_"))
     rot = ConversationHandler(per_chat=True, per_user=True, per_message=False, entry_points=[CommandHandler("rotate_token", rotate_start)],
         states={ROTATE_CHECK:[MessageHandler(filters.TEXT & ~filters.COMMAND, rotate_check)],
