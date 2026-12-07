@@ -430,58 +430,144 @@ async def my_bookings_renter_cmd(update, context):
 
 
 
+
+EXEC_PENDING_KEY = "exec_pending_action"
+
+def _exec_load(name):
+    # קורא קובץ JSON אמיתי דרך DP(), לא load_* שלא קיים
+    try:
+        import json as _j, os as _o
+        fp = DP(name)
+        if not _o.path.exists(fp):
+            return []
+        d = _j.load(open(fp, encoding="utf-8"))
+        return d if isinstance(d, list) else [d] if isinstance(d, dict) else []
+    except Exception:
+        return []
+
+def _exec_save(name, data):
+    try:
+        import json as _j
+        _j.dump(data, open(DP(name), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        return True
+    except Exception:
+        return False
+
+def _build_exec_kb():
+    from telegram import InlineKeyboardMarkup as _IKM, InlineKeyboardButton as _IKB
+    return _IKM([
+        [_IKB("📊 סטטוס", callback_data="exec_status"), _IKB("🧪 QA", callback_data="exec_qa")],
+        [_IKB("🩺 בריאות", callback_data="exec_health"), _IKB("📋 הזמנות", callback_data="exec_bookings")],
+        [_IKB("👥 משתמשים", callback_data="exec_users")],
+        [_IKB("🧹 ניקוי טסטים", callback_data="exec_s2_clean_ask"), _IKB("🔓 שחרור נעילה", callback_data="exec_s2_unlock_pick")],
+    ])
+
+def _confirm_kb(cb):
+    from telegram import InlineKeyboardMarkup as _IKM, InlineKeyboardButton as _IKB
+    return _IKM([[_IKB("✅ אישור סופי", callback_data=cb), _IKB("❌ בטל", callback_data="exec_s2_cancel")]])
+
 async def exec_cmd(update, context):
-    # EXEC שלב 1 - קריאה בלבד, אדמין בלבד. לעולם לא משנה נתונים.
     uid = update.effective_user.id if update.effective_user else 0
     if not is_admin(uid):
         await update.message.reply_text("רק בעל המערכת.")
         return
-    from telegram import InlineKeyboardMarkup as _IKM, InlineKeyboardButton as _IKB
-    kb = _IKM([
-        [_IKB("📊 סטטוס מערכת", callback_data="exec_status"), _IKB("🧪 הרץ QA", callback_data="exec_qa")],
-        [_IKB("🩺 בריאות DB", callback_data="exec_health"), _IKB("📋 הזמנות אחרונות", callback_data="exec_bookings")],
-        [_IKB("👥 משתמשים אחרונים", callback_data="exec_users")],
-    ])
-    await update.message.reply_text("🛠 EXEC - בקרה (קריאה בלבד):", reply_markup=kb)
+    await update.message.reply_text("🛠 EXEC - שלב 1 + 2 מאובטח:", reply_markup=_build_exec_kb())
 
 async def exec_cb(update, context):
     q = update.callback_query
+    if not q: return
     await q.answer()
     uid = update.effective_user.id if update.effective_user else 0
     if not is_admin(uid):
         await q.message.reply_text("רק בעל המערכת.")
         return
-    data = q.data
-    try:
-        users = load_users() if "load_users" in dir() else []
-        bookings = load_bookings() if "load_bookings" in dir() else []
-        caravans = load_caravans() if "load_caravans" in dir() else []
-    except Exception:
-        users, bookings, caravans = [], [], []
+    data = q.data or ""
+    users = _exec_load("users.json")
+    bookings = _exec_load("bookings.json")
+    owners = _exec_load("owners.json")
+    caravans = owners if isinstance(owners, list) else []
+    # --- שלב 1 ---
     if data == "exec_status":
         pend = sum(1 for b in bookings if str(b.get("status")) in ("PENDING_APPROVAL", "ממתין", "PENDING"))
         appr = sum(1 for b in bookings if str(b.get("status")) in ("approved", "CONFIRMED", "מאושר"))
         await q.message.reply_text(f"📊 סטטוס:\n👥 משתמשים: {len(users)}\n🚐 קרוואנים: {len(caravans)}\n📋 הזמנות: {len(bookings)} (⏳ ממתין: {pend} | ✅ מאושר: {appr})")
-    elif data == "exec_qa":
-        await qa_cmd(q, context)
-    elif data == "exec_health":
+        return
+    if data == "exec_qa":
+        await qa_cmd(update, context)
+        return
+    if data == "exec_health":
         await q.message.reply_text(f"🩺 בריאות: DB נטען ✅\nמשתמשים: {len(users)} | הזמנות: {len(bookings)} | קרוואנים: {len(caravans)}")
-    elif data == "exec_bookings":
+        return
+    if data == "exec_bookings":
         if not bookings:
             await q.message.reply_text("📋 אין הזמנות.")
         else:
-            lines = []
-            for b in bookings[-5:]:
-                lines.append(f"#{b.get('id')} - {b.get('status')} - {b.get('payment', '')}")
+            lines = [f"#{b.get('id')} - {b.get('status')} - {b.get('payment', '')}" for b in bookings[-5:]]
             await q.message.reply_text("📋 5 אחרונות:\n" + "\n".join(lines))
-    elif data == "exec_users":
+        return
+    if data == "exec_users":
         if not users:
             await q.message.reply_text("👥 אין משתמשים.")
         else:
-            lines = []
-            for u in users[-5:]:
-                lines.append(f"{u.get('name', u.get('id'))} - {u.get('id')}")
+            lines = [f"{u.get('name', u.get('id'))} - {u.get('id')}" for u in users[-5:]]
             await q.message.reply_text("👥 5 אחרונים:\n" + "\n".join(lines))
+        return
+    # --- שלב 2: ביטול ---
+    if data == "exec_s2_cancel":
+        context.user_data.pop(EXEC_PENDING_KEY, None)
+        await q.message.reply_text("❎ בוטל. לא בוצע שינוי.")
+        return
+    # --- שלב 2א: ניקוי טסטים ---
+    if data == "exec_s2_clean_ask":
+        test_b = [b for b in bookings if b.get("is_test") or str(b.get("status")).upper() == "TEST"]
+        context.user_data[EXEC_PENDING_KEY] = {"action": "cleanup_tests", "count": len(test_b)}
+        await q.message.reply_text(f"⚠ אישור כפול - ניקוי טסטים\nהזמנות טסט שיימחקו: {len(test_b)}\nהאם לבצע?", reply_markup=_confirm_kb("exec_s2_clean_commit"))
+        return
+    if data == "exec_s2_clean_commit":
+        pend_act = context.user_data.get(EXEC_PENDING_KEY) or {}
+        if pend_act.get("action") != "cleanup_tests":
+            await q.message.reply_text("⚠ אין בקשת ניקוי פעילה. התחל שוב מ-/exec.")
+            return
+        context.user_data.pop(EXEC_PENDING_KEY, None)
+        kept = [b for b in bookings if not (b.get("is_test") or str(b.get("status")).upper() == "TEST")]
+        removed = len(bookings) - len(kept)
+        _exec_save("bookings.json", kept)
+        await q.message.reply_text(f"🧹 ניקוי הושלם. הוסרו: {removed}. נשארו: {len(kept)}.")
+        return
+    # --- שלב 2ב: שחרור נעילה ---
+    if data == "exec_s2_unlock_pick":
+        cands = [b for b in bookings if str(b.get("status")) in ("AWAITING_PAYMENT", "PENDING_APPROVAL", "LOCKED", "ממתין")][-8:]
+        if not cands:
+            await q.message.reply_text("🔓 אין הזמנות עם נעילה לשחרור.")
+            return
+        from telegram import InlineKeyboardMarkup as _IKM, InlineKeyboardButton as _IKB
+        rows = [[_IKB(f"🔓 #{b.get('id')} ({b.get('status')})", callback_data=f"exec_s2_unlock_ask:{b.get('id')}")] for b in cands]
+        rows.append([_IKB("❌ בטל", callback_data="exec_s2_cancel")])
+        await q.message.reply_text("בחר הזמנה לשחרור נעילה:", reply_markup=_IKM(rows))
+        return
+    if data.startswith("exec_s2_unlock_ask:"):
+        bid = data.split(":", 1)[1]
+        tgt = next((b for b in bookings if str(b.get("id")) == str(bid)), None)
+        if not tgt:
+            await q.message.reply_text(f"⚠ הזמנה #{bid} לא נמצאה.")
+            return
+        context.user_data[EXEC_PENDING_KEY] = {"action": "unlock_booking", "booking_id": str(bid)}
+        await q.message.reply_text(f"⚠ אישור כפול - שחרור נעילה\nהזמנה: #{bid}\nסטטוס: {tgt.get('status')}\nתאריכים: {tgt.get('dates', tgt.get('date_range', ''))}\nהאם לשחרר?", reply_markup=_confirm_kb(f"exec_s2_unlock_commit:{bid}"))
+        return
+    if data.startswith("exec_s2_unlock_commit:"):
+        bid = data.split(":", 1)[1]
+        pend_act = context.user_data.get(EXEC_PENDING_KEY) or {}
+        if pend_act.get("action") != "unlock_booking" or pend_act.get("booking_id") != str(bid):
+            await q.message.reply_text("⚠ האישור לא תואם. התחל שוב מ-/exec.")
+            return
+        context.user_data.pop(EXEC_PENDING_KEY, None)
+        for b in bookings:
+            if str(b.get("id")) == str(bid):
+                b["status"] = "RELEASED"
+                b["lock_released"] = True
+        _exec_save("bookings.json", bookings)
+        await q.message.reply_text(f"🔓 נעילה #{bid} שוחררה. סטטוס: RELEASED.")
+        return
 
 async def cancel_policy_cmd(update, context):
     await update.message.reply_text(CANCEL_RULES)
