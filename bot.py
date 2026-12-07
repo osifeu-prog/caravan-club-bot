@@ -447,6 +447,28 @@ async def interactive_cb(update, context):
         return ADDONS if "ADDONS" in dir() else None
     return None
 
+async def show_payment_step(update, context):
+    _msg = update.message if update.message else (update.callback_query.message if update.callback_query else None)
+    total = context.user_data["calc"]["total"]
+    adv = round(total * 0.3)
+    pay = get_owner_pay(context)
+    if pay:
+        _lines = [f"{PAY_LABELS.get(k, k)}: {v}" for k, v in pay.items()]
+        pay_txt = "\n\n💳 לתשלום מקדמה:\n" + "\n".join(_lines)
+    else:
+        pay_txt = "\n\n💳 לתשלום מקדמה:\nהבעלים עדיין לא הגדיר אמצעי תשלום - פנה לאדמין."
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    _btns = []
+    for _k in ["bit", "bank", "card", "ton", "usdt", "bybit", "binance", "metamask"]:
+        if _k in pay:
+            _btns.append(_B(PAY_LABELS[_k], callback_data=f"pay_{_k}"))
+    if not _btns:
+        _btns = [_B("📩 פנה לאדמין", callback_data="contact_admin")]
+    _rows = [_btns[i:i+2] for i in range(0, len(_btns), 2)]
+    _rows.append([_B("💵 מזומן באיסוף", callback_data="pay_cash")])
+    await _msg.reply_text(f"{PAYMENT_TEXT}\n\nסה\"כ: {total} ₪\nמקדמה 30% עכשיו: {adv} ₪\nיתרה באיסוף: {total-adv} ₪{pay_txt}\n\nבחר איך לשלם:", reply_markup=_M(_rows))
+    return PAYMENT
+
 async def deposit_cb(update, context):
     q = update.callback_query
     await q.answer()
