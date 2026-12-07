@@ -2343,13 +2343,13 @@ def main():
                 DETAILS:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_details)],
                 DETAILS_PHONE:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_details_phone)],
                 DETAILS_LICENSE:[MessageHandler(filters.TEXT & ~filters.COMMAND, on_details_license)],
-                DEPOSIT:[MessageHandler(filters.PHOTO | filters.TEXT & ~filters.COMMAND, on_deposit)],
+                DEPOSIT:[CallbackQueryHandler(deposit_cb, pattern="^deposit_"), MessageHandler(filters.PHOTO | filters.TEXT & ~filters.COMMAND, on_deposit)],
                 PAYMENT:[CallbackQueryHandler(on_payment_btn, pattern="^pay_"), MessageHandler(filters.PHOTO | filters.Document.ALL, on_payment_proof), MessageHandler(filters.TEXT & ~filters.COMMAND, on_payment)]},
         fallbacks=[CommandHandler("cancel", cancel)])
     app.add_handler(conv)
     app.add_handler(CallbackQueryHandler(contact_admin_cb, pattern='^contact_admin$'))
     app.add_handler(CallbackQueryHandler(interactive_cb, pattern='^(people_|pickup_)'))
-    app.add_handler(CallbackQueryHandler(deposit_cb, pattern="^deposit_"))
+
     rot = ConversationHandler(per_chat=True, per_user=True, per_message=False, entry_points=[CommandHandler("rotate_token", rotate_start)],
         states={ROTATE_CHECK:[MessageHandler(filters.TEXT & ~filters.COMMAND, rotate_check)],
                 ROTATE_NEW:[MessageHandler(filters.TEXT & ~filters.COMMAND, rotate_new)]},
