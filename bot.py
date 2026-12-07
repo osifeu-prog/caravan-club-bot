@@ -78,8 +78,8 @@ async def my_profile_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         _mine = []
     # מועדפים
     try:
-        _f = context.user_data.get("favorites", [])
-        _fav_n = len(_f)
+        _favs_map = _load_favs()
+        _fav_n = len(_favs_map.get(uid, []))
     except Exception:
         _fav_n = 0
     # ביקורות שלי
