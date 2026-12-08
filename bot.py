@@ -393,7 +393,12 @@ async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if any(d in blocked for d in _dates_str):
             await update.message.reply_text("❌ מצטער, חלק מהתאריכים האלה כבר תפוסים. נסה תאריכים אחרים: 12.06-15.06"); return DATES
         await update.message.reply_text(f"📅 {d1.strftime('%d.%m.%Y')} - {d2.strftime('%d.%m.%Y')}")
-        r = calc_total(days)
+        _own = load_owners().get(str(_oid), {}) if _oid else {}
+        try:
+            _pm = int(_own.get('price_mid') or 800); _pw = int(_own.get('price_weekend') or 1200)
+        except (TypeError, ValueError):
+            _pm, _pw = 800, 1200
+        r = calc_total(days, price_mid=_pm, price_weekend=_pw)
         context.user_data.update({"dates": [str(x) for x in days], "calc": r})
         await update.message.reply_text(f"✅ פנוי לבדיקה!\n{len(days)} לילות\nבסיס: {r['base']} ₪\nהנחה {r['discount_pct']}%: -{r['discount_amount']} ₪\nסה\"כ: {r['total']} ₪\n\nכמה נוסעים? שלח מספר: 2 / 4 / 6")
         return PEOPLE

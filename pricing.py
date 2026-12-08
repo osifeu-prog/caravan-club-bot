@@ -8,16 +8,15 @@
 # Booking states: START -> DATES -> PEOPLE -> PICKUP -> ADDONS -> DETAILS -> DEPOSIT -> PAYMENT -> CONFIRMED
 from datetime import date
 
-def nightly_price(d: date, is_holiday=False):
+def nightly_price(d: date, is_holiday=False, price_mid=800, price_weekend=1200):
     if is_holiday:
-        return 1200
-    # Python: Mon=0 ... Thu=3, Fri=4, Sat=5, Sun=6
+        return price_weekend
     if d.weekday() in (3, 4, 5):
-        return 1200
-    return 800
+        return price_weekend
+    return price_mid
 
-def calc_total(dates):
-    base = sum(nightly_price(d) for d in dates)
+def calc_total(dates, price_mid=800, price_weekend=1200):
+    base = sum(nightly_price(d, price_mid=price_mid, price_weekend=price_weekend) for d in dates)
     n = len(dates)
     disc = 0.15 if n >= 7 else 0.10 if n >= 5 else 0.05 if n >= 3 else 0
     total = round(base * (1 - disc))
