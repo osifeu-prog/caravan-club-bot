@@ -133,6 +133,8 @@ async def owners_group_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("🏕 קבוצת הבעלים פתוחה רק לבעלי קרוואנים.\n\nיש לך קרוואן? לחץ /join להצטרפות כבעלים, ואז תקבל גישה.\n\nבינתיים - הצטרף לקהילת המטיילים 👥")
 
 async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not update.message or not update.message.text:
+        return
     # בזמן ביקורת - אל תפריע, review_text_msg מטפל
     if context.user_data.get("review_oid") or context.user_data.get("review_awaiting_photos"):
         return
@@ -871,6 +873,14 @@ async def qa_cmd(update, context):
 
 async def my_bookings_renter_cmd(update, context):
     return await my_bookings_cmd(update, context)
+
+def _build_exec_kb():
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    return _M([
+        [_B("📊 סטטוס", callback_data="exec_status"), _B("🧪 QA", callback_data="exec_qa")],
+        [_B("🩺 בריאות", callback_data="exec_health"), _B("📋 הזמנות", callback_data="exec_bookings")],
+        [_B("👥 משתמשים", callback_data="exec_users")],
+    ])
 
 async def exec_cmd(update, context):
     uid = update.effective_user.id if update.effective_user else 0
@@ -4204,3 +4214,6 @@ if __name__ == "__main__":
 # PATCH10_APPLIED
 
 # PATCH11_APPLIED
+
+# PATCH12_APPLIED
+
