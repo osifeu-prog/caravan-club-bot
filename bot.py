@@ -2967,6 +2967,72 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
     return await _ops_error_handler(update, context)
 
 
+TEST_UIDS = {"224223270", "8789977826"}
+async def user_snapshot_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("אין גישה.")
+        return
+    if not context.args:
+        await update.message.reply_text("שימוש: /user_snapshot <uid>")
+        return
+    uid = str(context.args[0]).strip()
+    owners = load_owners()
+    own = owners.get(uid)
+    try:
+        _b = json.load(open(DP("bookings.json"), encoding="utf-8"))
+        _bl = list(_b.values()) if isinstance(_b, dict) else _b
+    except Exception:
+        _bl = []
+    user_bk = [b for b in _bl if isinstance(b, dict) and str(b.get("customer_id")) == uid or isinstance(b, dict) and str(b.get("owner_id")) == uid]
+    threads = _load_support_threads()
+    th = threads.get(uid) if isinstance(threads, dict) else None
+    lines = [
+        f"סנאפשוט משתמש {uid}:",
+        f"בעלים: {own.get('name') if isinstance(own, dict) else 'אין'} | approved={own.get('approved') if isinstance(own, dict) else '-'}",
+        f"הזמנות קשורות: {len(user_bk)}",
+        f"תמיכה: {'קיים' if th else 'אין'}",
+    ]
+    await update.message.reply_text("\n".join(lines))
+async def user_reset_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("אין גישה.")
+        return
+    if len(context.args) < 2 or str(context.args[1]).lower() != "confirm":
+        await update.message.reply_text("שימוש בטוח: /user_reset <uid> confirm")
+        return
+    uid = str(context.args[0]).strip()
+    if uid not in TEST_UIDS:
+        await update.message.reply_text("חסום: מותר לאפס רק את שני חשבונות הטסט 224223270 / 8789977826.")
+        return
+    try:
+        backup_data_dir()
+    except Exception:
+        pass
+    removed = []
+    owners = load_owners()
+    if uid in owners:
+        owners.pop(uid, None); save_owners(owners); removed.append("owners")
+    try:
+        _b = json.load(open(DP("bookings.json"), encoding="utf-8"))
+        if isinstance(_b, dict):
+            _keys = [k for k, v in _b.items() if isinstance(v, dict) and (str(v.get("customer_id")) == uid or str(v.get("owner_id")) == uid)]
+            for k in _keys: _b.pop(k, None)
+            if _keys: removed.append(f"bookings:{len(_keys)}")
+        elif isinstance(_b, list):
+            _before = len(_b)
+            _b = [x for x in _b if not (isinstance(x, dict) and (str(x.get("customer_id")) == uid or str(x.get("owner_id")) == uid))]
+            if len(_b) != _before: removed.append(f"bookings:{_before - len(_b)}")
+        atomic_write_json(DP("bookings.json"), _b, backup=False)
+    except Exception:
+        pass
+    threads = _load_support_threads()
+    if isinstance(threads, dict) and uid in threads:
+        threads.pop(uid, None); _save_support_threads(threads); removed.append("support_threads")
+    try:
+        log_event(update.effective_user.id, "admin_user_reset", {"target": uid, "removed": removed})
+    except Exception:
+        pass
+    await update.message.reply_text(f"איפוס הושלם עבור {uid}. נמחק מ: {', '.join(removed) if removed else 'אין רשומות פעילות'}. גיבוי נשמר ב-backups/.")
 async def delbooking_cmd(update, context):
     return await _ops_delbooking_cmd(update, context)
 
@@ -3776,6 +3842,8 @@ def main():
     app.add_handler(CallbackQueryHandler(search_filter_cb, pattern="^search_"))
     app.add_handler(CallbackQueryHandler(on_admin_decision, pattern="^(approve_|reject_)"))
     app.add_handler(CommandHandler("health", health_cmd))
+    app.add_handler(CommandHandler("user_snapshot", user_snapshot_cmd))
+    app.add_handler(CommandHandler("user_reset", user_reset_cmd))
     app.add_handler(CommandHandler("delbooking", delbooking_cmd))
     app.add_handler(CallbackQueryHandler(delbooking_callback, pattern="^delb_(ok|no):"))
     app.add_handler(CommandHandler("admin", admin_cmd))
