@@ -3692,6 +3692,12 @@ async def reply_cmd(update, context):
     except Exception as e:
         await update.message.reply_text(f"❌ לא נשלח ל-{target}: {e}")
 
+async def _noop_cb(update, context):
+    try:
+        await update.callback_query.answer()
+    except Exception:
+        pass
+
 def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
@@ -3741,11 +3747,9 @@ def main():
     app.add_handler(CommandHandler("cancel_policy", cancel_policy_cmd))
     app.add_handler(CommandHandler("search", search_cmd))
     app.add_handler(CommandHandler("favorites", favorites_cmd))
-    async def _noop_cb(update, context):
-    try: await update.callback_query.answer()
-    except Exception: pass
+    
 app.add_handler(CallbackQueryHandler(_noop_cb, pattern="^noop$"))
-app.add_handler(MessageHandler(_MENU, main_menu_text_handler))  # menu buttons only
+    app.add_handler(MessageHandler(_MENU, main_menu_text_handler))  # menu buttons only
     app.add_handler(CallbackQueryHandler(stuck_help_cb, pattern="^stuck_"))
     app.add_handler(CallbackQueryHandler(fav_toggle_cb, pattern="^fav_"))
     app.add_handler(CallbackQueryHandler(calendar_cb, pattern="^cal_"))
