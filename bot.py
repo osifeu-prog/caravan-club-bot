@@ -602,7 +602,7 @@ async def interactive_cb(update, context):
         return PICKUP if "PICKUP" in dir() else None
     # תשלום
     if data.startswith("pay_"):
-        m = {"pay_bank": "העברה בנקאית", "pay_bit": "ביט", "pay_stars": "Stars / TON", "pay_wallet": "ארנק טלגרם", "pay_card": "כרטיס", "pay_cash": "מזומן באיסוף", "pay_ton": "TON", "pay_usdt": "USDT", "pay_bybit": "Bybit", "pay_binance": "Binance", "pay_metamask": "MetaMask"}.get(data, "העברה בנקאית")
+        m = {"pay_bank": "העברה בנקאית", "pay_bit": "ביט", "pay_wallet": "ארנק טלגרם", "pay_card": "כרטיס", "pay_cash": "מזומן באיסוף", "pay_ton": "TON", "pay_usdt": "USDT", "pay_bybit": "Bybit", "pay_binance": "Binance", "pay_metamask": "MetaMask"}.get(data, "העברה בנקאית")
         context.user_data["payment"] = m
         await q.message.reply_text(f"✅ בחרת תשלום: {m}\nשלח כאן תמונה של האסמכתא - וזהו, בלי לכתוב שילמתי.")
         return PAYMENT if "PAYMENT" in dir() else None
@@ -626,7 +626,7 @@ async def show_payment_step(update, context):
         pay_txt = "\n\n💳 לתשלום מקדמה:\nהבעלים עדיין לא הגדיר אמצעי תשלום - פנה לאדמין."
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     _btns = []
-    for _k in ["bit", "bank", "card", "ton", "usdt", "bybit", "binance", "metamask", "wallet", "stars"]:
+    for _k in ["bit", "bank", "card", "ton", "usdt", "bybit", "binance", "metamask", "wallet"]:
         if _k in pay:
             _btns.append(_B(PAY_LABELS[_k], callback_data=f"pay_{_k}"))
     if not _btns:
@@ -655,7 +655,7 @@ async def deposit_cb(update, context):
         return DEPOSIT
 
 
-PAY_LABELS = {"bit": "ביט", "bank": "העברה בנקאית", "card": "כרטיס", "cash": "מזומן באיסוף", "ton": "TON", "usdt": "USDT", "by" + "bit": "By" + "bit", "bin" + "ance": "Bin" + "ance", "metamask": "MetaMask", "wallet": "ארנק טלגרם", "stars": "Stars"}
+PAY_LABELS = {"bit": "ביט", "bank": "העברה בנקאית", "card": "כרטיס", "cash": "מזומן באיסוף", "ton": "TON", "usdt": "USDT", "by" + "bit": "By" + "bit", "bin" + "ance": "Bin" + "ance", "metamask": "MetaMask", "wallet": "ארנק טלגרם"}
 
 def get_owner_pay(context):
     pay = {}
@@ -702,7 +702,7 @@ async def on_deposit(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pay_txt = "\n\n💳 לתשלום מקדמה:\nהבעלים עדיין לא הגדיר אמצעי תשלום - פנה לאדמין."
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     _btns = []
-    for _k in ["bit", "bank", "card", "ton", "usdt", "bybit", "binance", "metamask", "wallet", "stars"]:
+    for _k in ["bit", "bank", "card", "ton", "usdt", "bybit", "binance", "metamask", "wallet"]:
         if _k in pay:
             _btns.append(_B(PAY_LABELS[_k], callback_data=f"pay_{_k}"))
     if not _btns:
@@ -827,7 +827,7 @@ async def faq_cmd(update, context):
 
 🚐 איך מזמינים? בוחרים קרוואן → תאריכים → נוסעים → פרטים → פיקדון → תשלום → תמונה.
 🛡 מה הפיקדון? צק ערבות על סך שקובע בעל הקרוואן (לדוגמה 5000 ₪). אפשר להביא באיסוף.
-💳 איך משלמים? מקדמה 30% עכשיו (העברה / ביט / Stars), יתרה באיסוף.
+💳 איך משלמים? מקדמה 30% עכשיו (העברה / ביט), יתרה באיסוף.
 📸 מה לשלוח? תמונה של האסמכתא בלבד - היא סוגרת את ההזמנה, בלי לכתוב "שילמתי".
 ❌ ביטול? עד 14 יום: החזר מלא. 7-13 יום: 50%. פחות מ-7 יום: ללא החזר.
 📩 צריך עזרה? לחץ "פנה לאדמין" - ההודעה מגיעה ישירות לאדמין."""
@@ -1164,7 +1164,7 @@ async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if context.user_data.get("payment"):
         await q.answer("כבר בחרת - שלח תמונה אחת של האסמכתא", show_alert=False)
         return PAYMENT
-    _map = {"pay_bit": "ביט", "pay_card": "כרטיס", "pay_bank": "העברה בנקאית", "pay_stars": "Stars", "pay_wallet": "ארנק טלגרם", "pay_ton": "TON", "pay_usdt": "USDT", "pay_bybit": "Bybit", "pay_binance": "Binance", "pay_metamask": "MetaMask", "pay_cash": "מזומן באיסוף"}
+    _map = {"pay_bit": "ביט", "pay_card": "כרטיס", "pay_bank": "העברה בנקאית", "pay_wallet": "ארנק טלגרם", "pay_ton": "TON", "pay_usdt": "USDT", "pay_bybit": "Bybit", "pay_binance": "Binance", "pay_metamask": "MetaMask", "pay_cash": "מזומן באיסוף"}
     method = _map.get(q.data, q.data)
     if context.user_data.get("payment") == method and context.user_data.get("_pay_msg_sent"):
         return PAYMENT
@@ -2956,7 +2956,7 @@ async def trail_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await msg.reply_text(txt)
 
 
-_WIZ_PAY_LABELS = {"bit": "ביט", "bank": "העברה בנקאית", "card": "כרטיס", "ton": "TON", "usdt": "USDT", "by" + "bit": "By" + "bit", "bin" + "ance": "Bin" + "ance", "metamask": "MetaMask", "cash": "מזומן באיסוף", "wallet": "ארנק טלגרם", "stars": "Stars"}
+_WIZ_PAY_LABELS = {"bit": "ביט", "bank": "העברה בנקאית", "card": "כרטיס", "ton": "TON", "usdt": "USDT", "by" + "bit": "By" + "bit", "bin" + "ance": "Bin" + "ance", "metamask": "MetaMask", "cash": "מזומן באיסוף", "wallet": "ארנק טלגרם"}
 
 def _wiz_pay_kb(selected):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
