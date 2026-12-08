@@ -3748,7 +3748,7 @@ def main():
     app.add_handler(CommandHandler("search", search_cmd))
     app.add_handler(CommandHandler("favorites", favorites_cmd))
     
-app.add_handler(CallbackQueryHandler(_noop_cb, pattern="^noop$"))
+    app.add_handler(CallbackQueryHandler(_noop_cb, pattern="^noop$"))
     app.add_handler(MessageHandler(_MENU, main_menu_text_handler))  # menu buttons only
     app.add_handler(CallbackQueryHandler(stuck_help_cb, pattern="^stuck_"))
     app.add_handler(CallbackQueryHandler(fav_toggle_cb, pattern="^fav_"))
