@@ -1711,7 +1711,11 @@ async def mypay_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if len(context.args) < 2:
         o = get_owner(update.effective_user.id); pay = o.get("pay", {})
         await update.message.reply_text(f"התשלום שלך:\nביט: {pay.get('bit','-')}\nהעברה: {pay.get('bank','-')}\nארנק טלגרם: {pay.get('wallet','-')}\nTON: {pay.get('ton','-')}\n\nהגדרה:\n/mypay bit 0500000000\n/mypay bank פרטים\n/mypay wallet @היוזר-שלך\n/mypay ton UQ...\n\nהנחת ארנק שלך: {o.get('wallet_discount', 5)}% - שינוי: /mywalletoffer 5"); return
-    owners = load_owners(); owners[str(update.effective_user.id)].setdefault("pay", {})[context.args[0]] = " ".join(context.args[1:]); save_owners(owners)
+    _k = str(context.args[0]).strip().lower(); _v = " ".join(context.args[1:]).strip()
+    _ok, _err = _validate_value(_k, _v)
+    if not _ok:
+        await update.message.reply_text(_err); return
+    owners = load_owners(); owners[str(update.effective_user.id)].setdefault("pay", {})[_k] = _v; save_owners(owners)
     await update.message.reply_text(f"✅ נשמר תשלום שלך: {context.args[0]}")
 
 async def owners_list_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -2592,7 +2596,8 @@ async def _wiz_nudge(update, context, state):
     return state
 
 def _wiz_is_skip(txt):
-    return str(txt or "").strip().lower() in ("דלג", "skip", "דלג בינתיים", "⏭ דלג", "⏭ דלג בינתיים", "-")
+    t = str(txt or "").strip().lower()
+    return t in ("דלג", "skip", "דלג בינתיים", "⏭ דלג", "⏭ דלג בינתיים", "-") or t.startswith("דלג") or t.startswith("skip")
 
 async def wiz_nudge_202(update, context):
     txt = (update.message.text or "").strip().replace(",", "").replace("₪", "").strip() if getattr(update, "message", None) and update.message.text else ""
@@ -2967,6 +2972,11 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
     return await _ops_error_handler(update, context)
 
 
+def _booking_matches_uid(b, uid):
+    if not isinstance(b, dict):
+        return False
+    u = str(uid)
+    return str(b.get("customer_id")) == u or str(b.get("user_id")) == u or str(b.get("caravan_id")) == u or str(b.get("owner_id")) == u
 TEST_UIDS = {"224223270", "8789977826"}
 async def user_snapshot_cmd(update, context):
     if not is_admin(update.effective_user.id):
@@ -2983,7 +2993,7 @@ async def user_snapshot_cmd(update, context):
         _bl = list(_b.values()) if isinstance(_b, dict) else _b
     except Exception:
         _bl = []
-    user_bk = [b for b in _bl if isinstance(b, dict) and str(b.get("customer_id")) == uid or isinstance(b, dict) and str(b.get("owner_id")) == uid]
+    user_bk = [b for b in _bl if _booking_matches_uid(b, uid)]
     threads = _load_support_threads()
     th = threads.get(uid) if isinstance(threads, dict) else None
     lines = [
@@ -3015,12 +3025,12 @@ async def user_reset_cmd(update, context):
     try:
         _b = json.load(open(DP("bookings.json"), encoding="utf-8"))
         if isinstance(_b, dict):
-            _keys = [k for k, v in _b.items() if isinstance(v, dict) and (str(v.get("customer_id")) == uid or str(v.get("owner_id")) == uid)]
+            _keys = [k for k, v in _b.items() if _booking_matches_uid(v, uid)]
             for k in _keys: _b.pop(k, None)
             if _keys: removed.append(f"bookings:{len(_keys)}")
         elif isinstance(_b, list):
             _before = len(_b)
-            _b = [x for x in _b if not (isinstance(x, dict) and (str(x.get("customer_id")) == uid or str(x.get("owner_id")) == uid))]
+            _b = [x for x in _b if not _booking_matches_uid(x, uid)]
             if len(_b) != _before: removed.append(f"bookings:{_before - len(_b)}")
         atomic_write_json(DP("bookings.json"), _b, backup=False)
     except Exception:
