@@ -2977,19 +2977,24 @@ async def wiz_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         await update.message.reply_text("לא זיהיתי פרט תשלום. לחץ על אמצעי למעלה, או שלח: מספר ביט (לדוגמה 052-1234567), @שם_משתמש לארנק, או כתובת TON (UQ...). או שלח דלג.")
         return 203
-    _o = _wiz_save_owner(uid, context, list(context.user_data.get("wiz_pay_methods") or []), pay_override={})
+    _merged = list(dict.fromkeys(list(context.user_data.get("wiz_pay_methods") or []) + list(_pay.keys())))
+    _o = _wiz_save_owner(uid, context, _merged, pay_override=_pay)
     await _notify_admins_new_owner(context, uid, _o)
-    await update.message.reply_text(f"✅ נקלט! הקרוואן \"{owners[uid]['name']}\" ממתין לאישור אדמין.\nמחיר אמצע שבוע: {owners[uid]['price_mid']} ₪ ללילה.\nנעדכן אותך מיד לאחר בדיקת הפרטים והתמונות.")
+    await update.message.reply_text(f"✅ נקלט! הקרוואן \"{_o['name']}\" ממתין לאישור אדמין.\nמחיר אמצע שבוע: {_o['price_mid']} ₪ ללילה.\nנעדכן אותך מיד לאחר בדיקת הפרטים והתמונות.")
     return ConversationHandler.END
 
 async def wiz_skip_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    q = update.callback_query; await q.answer()
+    q = getattr(update, "callback_query", None)
+    if q:
+        await q.answer()
     uid = str(update.effective_user.id)
-    owners = load_owners()
-    owners[uid] = {"name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": {}, "approved": False, "status": "pending_approval", "wallet_discount": 5, "passengers": context.user_data.get("wiz_passengers", 4), "beds": context.user_data.get("wiz_beds", 2), "size": context.user_data.get("wiz_size", ""), "amenities": context.user_data.get("wiz_amenities", []), "description": context.user_data.get("wiz_desc", "")}
-    save_owners(owners)
-    await _notify_admins_new_owner(context, uid, owners[uid])
-    await q.message.reply_text(f"✅ נקלט! הקרוואן \"{_o['name']}\" ממתין לאישור אדמין.\nנעדכן אותך לאחר בדיקת הפרטים.\nאפשר להוסיף ביט אחר כך: /mypay bit 0500000000")
+    _o = _wiz_save_owner(uid, context, list(context.user_data.get("wiz_pay_methods") or []), pay_override={})
+    await _notify_admins_new_owner(context, uid, _o)
+    _msg = f"✅ נקלט! הקרוואן \"{_o['name']}\" ממתין לאישור אדמין.\nנעדכן אותך לאחר בדיקת הפרטים.\nאפשר להוסיף ביט אחר כך: /mypay bit 0500000000"
+    if q and q.message:
+        await q.message.reply_text(_msg)
+    elif update.message:
+        await update.message.reply_text(_msg)
     return ConversationHandler.END
 
 async def invite_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
