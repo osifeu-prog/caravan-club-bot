@@ -1026,7 +1026,7 @@ async def setdeposit_cmd(update, context):
             save_owners(owners) if "save_owners" in dir() else None
             # שמירה ישירה אם אין save_owners
             import json as _j
-            _j.dump(owners, open(DP("owners.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+            atomic_write_json(DP("owners.json"), owners)
         await update.message.reply_text(f"✅ סכום פיקדון עודכן: צק ערבות על סך {amt} ₪")
     except Exception as e:
         await update.message.reply_text(f"❌ שגיאה בשמירה: {e}")
@@ -1323,7 +1323,7 @@ def load_users():
         return d if isinstance(d, dict) else {}
     except: return {}
 def save_users(u):
-    json.dump(u, open(DP("users.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    atomic_write_json(DP("users.json"), u)
 def set_user_phone(uid, phone):
     u = load_users()
     if str(uid) in u: u[str(uid)]["phone"] = phone; save_users(u)
@@ -1334,7 +1334,7 @@ def load_points():
     try: return json.load(open(DP("points.json"), encoding="utf-8"))
     except: return {}
 def save_points(p_):
-    json.dump(p_, open(DP("points.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    atomic_write_json(DP("points.json"), p_)
 def add_points(uid, pts, reason=""):
     p_ = load_points(); uid = str(uid)
     cur = p_.get(uid, {"points": 0, "tier": "new", "history": []})
@@ -1424,7 +1424,7 @@ async def block_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
         for d in days:
             if d not in blocked: blocked.append(d)
-        _j.dump(blocked, open(DP("blocked.json"),"w",encoding="utf-8"))
+        atomic_write_json(DP("blocked.json"), blocked)
         await update.message.reply_text(f"✅ נחסם: {context.args[0]} ({len(days)} לילות)")
     except Exception:
         await update.message.reply_text("פורמט לא תקין. דוגמה: /block 12.06-15.06")
@@ -1442,7 +1442,7 @@ async def unblock_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         d2 = _d(2026, int(b.split(".")[1]), int(b.split(".")[0]))
         days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
         blocked = [d for d in blocked if d not in days]
-        _j.dump(blocked, open(DP("blocked.json"),"w",encoding="utf-8"))
+        atomic_write_json(DP("blocked.json"), blocked)
         await update.message.reply_text(f"✅ שוחרר: {context.args[0]}")
     except Exception:
         await update.message.reply_text("פורמט לא תקין. דוגמה: /unblock 12.06-15.06")
@@ -1508,7 +1508,7 @@ async def owner_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def owner_register_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = str(update.effective_user.id)
     owners = load_owners()
-    owners[uid] = {"name": update.message.text.strip(), "price_mid": 800, "price_weekend": 1200, "photos": [], "blocked": [], "pay": {}, "approved": True}
+    owners[uid] = {"name": update.message.text.strip(), "price_mid": 800, "price_weekend": 1200, "photos": [], "blocked": [], "pay": {}, "approved": False, "status": "pending_approval"}
     save_owners(owners)
     await update.message.reply_text(f"✅ נרשמת כבעלים!\nהקרוואן שלך: {owners[uid]['name']}\n\nעכשיו הגדר:\n/myprice 800\n/mypay - הגדר ביט\n/addphoto - העלה תמונה (תתווסף לשלך)")
     return ConversationHandler.END
@@ -1582,7 +1582,7 @@ async def suggest_cmd(update, context):
     try: s = _j.load(open(DP("suggestions.json"), encoding="utf-8"))
     except: s = []
     s.append({"user": update.effective_user.id, "name": update.effective_user.first_name, "text": txt})
-    _j.dump(s, open(DP("suggestions.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    atomic_write_json(DP("suggestions.json"), s)
     await update.message.reply_text("✅ תודה! ההצעה נשמרה ותיבדק. זה בדיוק איך המערכת משתפרת.")
 async def coowner_cmd(update, context):
     o = get_owner(update.effective_user.id)
@@ -1864,7 +1864,7 @@ def _load_favs():
         return {}
 
 def _save_favs(d):
-    json.dump(d, open(DP("favorites.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    atomic_write_json(DP("favorites.json"), d)
 
 async def fav_toggle_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
@@ -1910,7 +1910,7 @@ def _load_reviews():
         return {}
 
 def _save_reviews(d):
-    json.dump(d, open(DP("reviews.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    atomic_write_json(DP("reviews.json"), d)
 
 def _avg_rating(oid):
     revs = _load_reviews().get(oid, [])
@@ -2928,8 +2928,9 @@ async def wiz_pay_toggle(update: Update, context: ContextTypes.DEFAULT_TYPE):
 def _wiz_save_owner(uid, context, pay_methods):
     owners = load_owners()
     pay = {m: "לעדכן ב-/mypay" for m in pay_methods}
-    owners[uid] = {"pay_methods": list(context.user_data.get("wiz_pay_methods") or []), "name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": pay, "pay_methods": list(pay_methods), "approved": False, "status": "pending_approval", "wallet_discount": 5, "passengers": context.user_data.get("wiz_passengers", 4), "beds": context.user_data.get("wiz_beds", 2), "size": context.user_data.get("wiz_size", ""), "amenities": context.user_data.get("wiz_amenities", []), "description": context.user_data.get("wiz_desc", "")}
-    save_owners(owners)
+    o2 = _wiz_save_owner(uid, context, list(_pay.keys()))
+    o2["pay"] = _pay
+    owners = load_owners(); owners[uid] = o2; save_owners(owners)
     return owners[uid]
 
 async def wiz_pay_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -2955,8 +2956,9 @@ async def wiz_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         await update.message.reply_text("לא זיהיתי פרט תשלום. לחץ על אמצעי למעלה, או שלח: מספר ביט (לדוגמה 052-1234567), @שם_משתמש לארנק, או כתובת TON (UQ...). או שלח דלג.")
         return 203
-    owners[uid] = {"name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": _pay, "pay_methods": list(_pay.keys()), "approved": False, "status": "pending_approval", "wallet_discount": 5, "passengers": context.user_data.get("wiz_passengers", 4), "beds": context.user_data.get("wiz_beds", 2), "size": context.user_data.get("wiz_size", ""), "amenities": context.user_data.get("wiz_amenities", []), "description": context.user_data.get("wiz_desc", "")}
-    save_owners(owners)
+    o2 = _wiz_save_owner(uid, context, [])
+    o2["pay"] = {}
+    owners = load_owners(); owners[uid] = o2; save_owners(owners)
     await _notify_admins_new_owner(context, uid, owners[uid])
     await update.message.reply_text(f"✅ נקלט! הקרוואן \"{owners[uid]['name']}\" ממתין לאישור אדמין.\nמחיר אמצע שבוע: {owners[uid]['price_mid']} ₪ ללילה.\nנעדכן אותך מיד לאחר בדיקת הפרטים והתמונות.")
     return ConversationHandler.END
