@@ -691,6 +691,7 @@ async def on_deposit(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # טקסט חופשי לא סוגר הזמנה - רק כפתור או תמונה
     _txt = (update.message.text or "").strip().strip("'\"").strip() if update.message and update.message.text else ""
     if update.message and update.message.text and _txt not in ("אביא באיסוף",):
+        context.user_data.pop("deposit_handled", None)  # PATCH10: reset before re-prompt
         await update.message.reply_text("בחר כפתור 👇\n📸 שלח תמונה של צ'ק, או אביא באיסוף.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("📸 שלח תמונה של צ'ק", callback_data="deposit_photo")],[InlineKeyboardButton("אביא באיסוף", callback_data="deposit_pickup")]]))
         return DEPOSIT
     # Accept photo OR text "אביא באיסוף"
@@ -3983,7 +3984,7 @@ async def _noop_cb(update, context):
 
 def _booking_summary_text(ud):
     try:
-        return format_admin_card(0, ud, "BOOKING SUMMARY")
+        return format_admin_card(0, ud, "BOOKING SUMMARY (טיוטה)").replace("#0", "(טיוטה)")
     except Exception:
         return str(ud.get("caravan_name", ""))
 async def _show_booking_confirm(update, context, via_query=False):
@@ -4252,3 +4253,5 @@ if __name__ == "__main__":
 # PATCH8B_APPLIED
 
 # PATCH9_APPLIED
+
+# PATCH10_APPLIED
