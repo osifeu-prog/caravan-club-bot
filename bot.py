@@ -2586,9 +2586,15 @@ async def owner_wizard_start(update: Update, context: ContextTypes.DEFAULT_TYPE)
         log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'START', 'START')
     except Exception:
         pass
-    if context.user_data.get("wiz_name") or context.user_data.get("wiz_price") is not None:
-        await update.message.reply_text("⏳ אתה כבר באמצע הרשמה. המשך מהשלב האחרון - אל תשלח /join שוב.\nלביטול מלא: /cancel")
+    if context.user_data.get("wiz_started"):
+        await update.message.reply_text("⏳ אתה כבר באמצע הרשמה - יש לך כבר הודעת 'ברוך הבא' אחת. המשך מההודעה האחרונה למטה, אל תלחץ שוב על כפתורים מהודעות ישנות למעלה.\nלביטול מלא: /cancel")
         return ConversationHandler.END
+    for _k in list(context.user_data.keys()):
+        if str(_k).startswith("wiz_"):
+            context.user_data.pop(_k, None)
+    context.user_data["wiz_started"] = True
+    context.user_data["wiz_amenities"] = []
+    context.user_data["wiz_pay_methods"] = []
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     _ex = load_owners().get(str(update.effective_user.id)) if update.effective_user else None
     if isinstance(_ex, dict):
@@ -2922,7 +2928,7 @@ async def wiz_pay_toggle(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         await q.edit_message_reply_markup(reply_markup=_wiz_pay_kb(sel))
     except Exception:
-        pass
+        await q.message.reply_text("⚠️ לחצת על מקלדת ישנה. השתמש רק במקלדת האחרונה למטה:", reply_markup=_wiz_pay_kb(sel))
     return 203
 
 def _wiz_save_owner(uid, context, pay_methods, pay_override=None):
@@ -2958,6 +2964,7 @@ async def wiz_pay_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     uid = str(update.effective_user.id)
     methods = list(context.user_data.get("wiz_pay_methods") or [])
+    context.user_data.pop("wiz_started", None)
     o = _wiz_save_owner(uid, context, methods)
     await _notify_admins_new_owner(context, uid, o)
     names = ", ".join(_WIZ_PAY_LABELS.get(k, k) for k in methods) or "לא נבחר — יוגדר ב-/mypay"
@@ -2978,6 +2985,7 @@ async def wiz_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("לא זיהיתי פרט תשלום. לחץ על אמצעי למעלה, או שלח: מספר ביט (לדוגמה 052-1234567), @שם_משתמש לארנק, או כתובת TON (UQ...). או שלח דלג.")
         return 203
     _merged = list(dict.fromkeys(list(context.user_data.get("wiz_pay_methods") or []) + list(_pay.keys())))
+    context.user_data.pop("wiz_started", None)
     _o = _wiz_save_owner(uid, context, _merged, pay_override=_pay)
     await _notify_admins_new_owner(context, uid, _o)
     await update.message.reply_text(f"✅ נקלט! הקרוואן \"{_o['name']}\" ממתין לאישור אדמין.\nמחיר אמצע שבוע: {_o['price_mid']} ₪ ללילה.\nנעדכן אותך מיד לאחר בדיקת הפרטים והתמונות.")
@@ -2988,6 +2996,7 @@ async def wiz_skip_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if q:
         await q.answer()
     uid = str(update.effective_user.id)
+    context.user_data.pop("wiz_started", None)
     _o = _wiz_save_owner(uid, context, list(context.user_data.get("wiz_pay_methods") or []), pay_override={})
     await _notify_admins_new_owner(context, uid, _o)
     _msg = f"✅ נקלט! הקרוואן \"{_o['name']}\" ממתין לאישור אדמין.\nנעדכן אותך לאחר בדיקת הפרטים.\nאפשר להוסיף ביט אחר כך: /mypay bit 0500000000"
