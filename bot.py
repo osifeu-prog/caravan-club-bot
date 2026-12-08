@@ -2925,12 +2925,33 @@ async def wiz_pay_toggle(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pass
     return 203
 
-def _wiz_save_owner(uid, context, pay_methods):
+def _wiz_save_owner(uid, context, pay_methods, pay_override=None):
     owners = load_owners()
-    pay = {m: "לעדכן ב-/mypay" for m in pay_methods}
-    o2 = _wiz_save_owner(uid, context, list(_pay.keys()))
-    o2["pay"] = _pay
-    owners = load_owners(); owners[uid] = o2; save_owners(owners)
+    methods = list(pay_methods or context.user_data.get("wiz_pay_methods") or [])
+    if isinstance(pay_override, dict):
+        pay = dict(pay_override)
+        for _m in methods:
+            pay.setdefault(_m, "לעדכן ב-/mypay")
+    else:
+        pay = {_m: "לעדכן ב-/mypay" for _m in methods}
+    owners[uid] = {
+        "pay_methods": methods,
+        "name": context.user_data.get("wiz_name", "הקרוואן שלי"),
+        "price_mid": context.user_data.get("wiz_price", 800),
+        "price_weekend": 1200,
+        "photos": [],
+        "blocked": [],
+        "pay": pay,
+        "approved": False,
+        "status": "pending_approval",
+        "wallet_discount": 5,
+        "passengers": context.user_data.get("wiz_passengers", 4),
+        "beds": context.user_data.get("wiz_beds", 2),
+        "size": context.user_data.get("wiz_size", ""),
+        "amenities": context.user_data.get("wiz_amenities", []),
+        "description": context.user_data.get("wiz_desc", ""),
+    }
+    save_owners(owners)
     return owners[uid]
 
 async def wiz_pay_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -2956,10 +2977,8 @@ async def wiz_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         await update.message.reply_text("לא זיהיתי פרט תשלום. לחץ על אמצעי למעלה, או שלח: מספר ביט (לדוגמה 052-1234567), @שם_משתמש לארנק, או כתובת TON (UQ...). או שלח דלג.")
         return 203
-    o2 = _wiz_save_owner(uid, context, [])
-    o2["pay"] = {}
-    owners = load_owners(); owners[uid] = o2; save_owners(owners)
-    await _notify_admins_new_owner(context, uid, owners[uid])
+    _o = _wiz_save_owner(uid, context, list(context.user_data.get("wiz_pay_methods") or []), pay_override={})
+    await _notify_admins_new_owner(context, uid, _o)
     await update.message.reply_text(f"✅ נקלט! הקרוואן \"{owners[uid]['name']}\" ממתין לאישור אדמין.\nמחיר אמצע שבוע: {owners[uid]['price_mid']} ₪ ללילה.\nנעדכן אותך מיד לאחר בדיקת הפרטים והתמונות.")
     return ConversationHandler.END
 
@@ -2970,7 +2989,7 @@ async def wiz_skip_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
     owners[uid] = {"name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": {}, "approved": False, "status": "pending_approval", "wallet_discount": 5, "passengers": context.user_data.get("wiz_passengers", 4), "beds": context.user_data.get("wiz_beds", 2), "size": context.user_data.get("wiz_size", ""), "amenities": context.user_data.get("wiz_amenities", []), "description": context.user_data.get("wiz_desc", "")}
     save_owners(owners)
     await _notify_admins_new_owner(context, uid, owners[uid])
-    await q.message.reply_text(f"✅ נקלט! הקרוואן \"{owners[uid]['name']}\" ממתין לאישור אדמין.\nנעדכן אותך לאחר בדיקת הפרטים.\nאפשר להוסיף ביט אחר כך: /mypay bit 0500000000")
+    await q.message.reply_text(f"✅ נקלט! הקרוואן \"{_o['name']}\" ממתין לאישור אדמין.\nנעדכן אותך לאחר בדיקת הפרטים.\nאפשר להוסיף ביט אחר כך: /mypay bit 0500000000")
     return ConversationHandler.END
 
 async def invite_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -3759,7 +3778,7 @@ def _load_support_threads():
 def _save_support_threads(d):
     try:
         import json as _j
-        _j.dump(d, open(_support_threads_path(), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+        atomic_write_json(_support_threads_path(), d)
     except Exception:
         pass
 
