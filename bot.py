@@ -738,7 +738,7 @@ async def my_bookings_cmd(update, context):
     if not is_admin(update.effective_user.id):
         oid = _my_oid(update.effective_user.id)
         if not oid:
-            await update.message.reply_text("אין לך קרוואן רשום.")
+            await my_bookings_renter_cmd(update, context)
             return
     import json as _j
     if not os.path.exists(DP("bookings.json")):
@@ -3990,6 +3990,12 @@ async def _show_booking_confirm(update, context, via_query=False):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     if context.user_data.get("booking_saved"):
         return
+    if not context.user_data.get("customer_id"):
+        context.user_data["customer_id"] = (
+            update.effective_user.id
+            if hasattr(update, "effective_user") and update.effective_user
+            else 0
+        )
     context.user_data["pending_confirm"] = True
     _kb = _M([[_B("✅ אשר", callback_data="confirm_booking_yes"), _B("❌ בטל", callback_data="confirm_booking_no")]])
     _txt = _booking_summary_text(context.user_data)
@@ -4059,6 +4065,8 @@ async def _save_booking_and_notify_owner(update, context, status="PENDING_APPROV
 async def on_booking_confirm(update, context):
     q = update.callback_query
     await q.answer()
+    if context.user_data.get("booking_saved"):
+        return  # silent - duplicate callback
     _yes = q.data == "confirm_booking_yes"
     if not _yes:
         context.user_data.pop("pending_confirm", None)
@@ -4242,3 +4250,5 @@ if __name__ == "__main__":
 # BTN_HEBREW_APPLIED
 
 # PATCH8B_APPLIED
+
+# PATCH9_APPLIED
