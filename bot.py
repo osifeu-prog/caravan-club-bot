@@ -1299,6 +1299,11 @@ async def rotate_new(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return ConversationHandler.END
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    import time as _time
+    _now = _time.time()
+    if _now - float(context.user_data.get("_cancel_guard", 0) or 0) < 3:
+        return
+    context.user_data["_cancel_guard"] = _now
     context.user_data.clear()
     await update.message.reply_text("בוטל. ✅ אפשר להתחיל מחדש עם /start"); return ConversationHandler.END
 
@@ -3930,7 +3935,6 @@ def main():
     app.add_handler(CommandHandler("walletguide", walletguide_cmd))
     app.add_handler(CommandHandler("caravans", caravans_cmd))
     app.add_handler(CommandHandler("whoami", whoami_cmd))
-    app.add_handler(CommandHandler("join", owner_wizard_start))
     app.add_handler(CommandHandler("invite", invite_cmd))
     app.add_handler(ConversationHandler(entry_points=[CommandHandler("join", owner_wizard_start), CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], states={200: [CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], 201: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_name)], 202: [CallbackQueryHandler(wiz_price_btn, pattern="^wiz_p"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_202)], 203: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_pay), CallbackQueryHandler(wiz_pay_toggle, pattern="^wiz_paym_"), CallbackQueryHandler(wiz_pay_done, pattern="^wiz_pay_done$"), CallbackQueryHandler(wiz_skip_pay, pattern="^wiz_skip_pay$")], 204: [CallbackQueryHandler(wiz_pass_btn, pattern="^wiz_pass"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_204)], 205: [CallbackQueryHandler(wiz_bed_btn, pattern="^wiz_bed"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_205)], 206: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_size)], 207: [CallbackQueryHandler(wiz_am_btn, pattern="^wiz_am"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_207)], 208: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_desc)]}, fallbacks=[CommandHandler("cancel", cancel)], per_chat=True, per_user=True, per_message=False), group=-1)
     app.add_handler(CallbackQueryHandler(choose_caravan_cb, pattern="^choose_"))
