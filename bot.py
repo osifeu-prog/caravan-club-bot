@@ -1501,22 +1501,7 @@ async def payinfo_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def owner_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("הרישום עבר ל-/join — 60 שניות ואתה באוויר.\nשלח /join כדי להתחיל.")
     return ConversationHandler.END
-    uid = str(update.effective_user.id)
-    owners = load_owners()
-    if uid in owners:
-        o = owners[uid]
-        await update.message.reply_text(f"אתה כבר בעלים ✅\nהקרוואן שלך: {o.get('name','-')}\n\nפקודות שלך:\n/mycaravan [שם] - שינוי שם\n/myprice [800] - מחיר אמצע שבוע\n/myprice_weekend [1200] - מחיר סופש\n/myphotos - צפייה\n/mycalendar - תאריכים חסומים שלך\n/mypay - פרטי תשלום שלך")
-        return
-    await update.message.reply_text("ברוך הבא כבעל קרוואן! 🚐\nשלח את שם הקרוואן שלך, לדוגמה:\nהקראוון של דני")
-    return 100
 
-async def owner_register_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    uid = str(update.effective_user.id)
-    owners = load_owners()
-    owners[uid] = {"name": update.message.text.strip(), "price_mid": 800, "price_weekend": 1200, "photos": [], "blocked": [], "pay": {}, "approved": False, "status": "pending_approval"}
-    save_owners(owners)
-    await update.message.reply_text(f"✅ נרשמת כבעלים!\nהקרוואן שלך: {owners[uid]['name']}\n\nעכשיו הגדר:\n/myprice 800\n/mypay - הגדר ביט\n/addphoto - העלה תמונה (תתווסף לשלך)")
-    return ConversationHandler.END
 
 async def mycaravan_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
