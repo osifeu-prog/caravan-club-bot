@@ -874,6 +874,55 @@ async def qa_cmd(update, context):
 async def my_bookings_renter_cmd(update, context):
     return await my_bookings_cmd(update, context)
 
+def _exec_save(name, data):
+    # Restore business persistence contract.
+    try:
+        atomic_write_json(DP(name), data)
+        return True
+    except Exception as _e:
+        print(f"EXEC_SAVE_FAILED: {type(_e).__name__}: {_e}")
+        return False
+
+def _exec_load(name, expected_type, item_type=None):
+    import json as _j, os as _o
+    fp = DP(name)
+    if not _o.path.exists(fp):
+        raise FileNotFoundError(f"EXEC_LOAD_MISSING: {name}")
+    with open(fp, encoding="utf-8") as _f:
+        data = _j.load(_f)
+    if not isinstance(data, expected_type):
+        raise TypeError(f"EXEC_LOAD_TYPE_MISMATCH: {name}")
+    if isinstance(data, dict):
+        if not all(isinstance(key, str) for key in data):
+            raise TypeError(f"EXEC_LOAD_KEY_MISMATCH: {name}")
+        values = data.values()
+    elif isinstance(data, list):
+        values = data
+    else:
+        values = ()
+    if item_type is not None:
+        for item in values:
+            if not isinstance(item, item_type):
+                raise TypeError(f"EXEC_LOAD_ITEM_MISMATCH: {name}")
+    return data
+
+def _exec_load_users():
+    # Match the existing load_users() compatibility behavior:
+    # missing file -> {} (like load_users), dict -> validate, legacy list -> normalize by id.
+    # Corrupt JSON / wrong structure still raises and is NOT hidden.
+    try:
+        users = _exec_load("users.json", (dict, list))
+    except FileNotFoundError:
+        return {}
+    if isinstance(users, list):
+        # Match load_users(): keep valid dict items with id, ignore non-dict / missing-id items.
+        normalized = {}
+        for item in users:
+            if isinstance(item, dict) and item.get("id") is not None:
+                normalized[str(item["id"])] = item
+        return normalized
+    return users
+
 def _build_exec_kb():
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     return _M([
@@ -887,114 +936,82 @@ async def exec_cmd(update, context):
     if not is_admin(uid):
         await update.message.reply_text("רק בעל המערכת.")
         return
-    await update.message.reply_text("🛠 EXEC - שלב 1 + 2 מאובטח:", reply_markup=_build_exec_kb())
+    await update.message.reply_text("🛠 EXEC - שלב 1 (קריאה בלבד):", reply_markup=_build_exec_kb())
 
 async def exec_cb(update, context):
     q = update.callback_query
-    if not q: return
+    if not q:
+        return
     await q.answer()
     uid = update.effective_user.id if update.effective_user else 0
     if not is_admin(uid):
-        await q.message.reply_text("רק בעל המערכת.")
+        if q.message:
+            await q.message.reply_text("רק בעל המערכת.")
         return
     data = q.data or ""
-    users = _exec_load("users.json")
-    bookings = _exec_load("bookings.json")
-    owners = _exec_load("owners.json")
-    caravans = owners if isinstance(owners, list) else []
-    # --- שלב 1 ---
-    if data == "exec_status":
-        pend = sum(1 for b in bookings if str(b.get("status")) in ("PENDING_APPROVAL", "ממתין", "PENDING"))
-        appr = sum(1 for b in bookings if str(b.get("status")) in ("approved", "CONFIRMED", "מאושר"))
-        await q.message.reply_text(f"📊 סטטוס:\n👥 משתמשים: {len(users)}\n🚐 קרוואנים: {len(caravans)}\n📋 הזמנות: {len(bookings)} (⏳ ממתין: {pend} | ✅ מאושר: {appr})")
+    if not q.message:
         return
     if data == "exec_qa":
         await qa_cmd(update, context)
         return
+    if data.startswith("exec_s2_"):
+        await q.message.reply_text("🔒 חסום בשלב א' - קריאה ותצוגה בלבד.")
+        return
+    if data == "exec_status":
+        try:
+            users = _exec_load_users()
+            bookings = _exec_load("bookings.json", list, dict)
+            owners = _exec_load("owners.json", dict, dict)
+        except Exception as _e:
+            print(f"EXEC_LOAD_FAILED exec_status: {type(_e).__name__}: {_e}")
+            await q.message.reply_text("⚠️ שגיאת טעינה. נסה שוב מאוחר יותר.")
+            return
+        pending = sum(1 for booking in bookings if str(booking.get("status", "")).lower() in ("pending_approval", "ממתין", "pending"))
+        approved = sum(1 for booking in bookings if str(booking.get("status", "")).lower() in ("approved", "confirmed", "מאושר"))
+        await q.message.reply_text(f"📊 סטטוס:\n👥 משתמשים: {len(users)} (רשומות)\n🏠 רשומות בעלים: {len(owners)}\n📋 הזמנות: {len(bookings)} (⏳ ממתין: {pending} | ✅ מאושר: {approved})")
+        return
     if data == "exec_health":
-        await q.message.reply_text(f"🩺 בריאות: DB נטען ✅\nמשתמשים: {len(users)} | הזמנות: {len(bookings)} | קרוואנים: {len(caravans)}")
+        try:
+            users = _exec_load_users()
+            bookings = _exec_load("bookings.json", list, dict)
+            owners = _exec_load("owners.json", dict, dict)
+        except Exception as _e:
+            print(f"EXEC_LOAD_FAILED exec_health: {type(_e).__name__}: {_e}")
+            await q.message.reply_text("⚠️ שגיאת טעינה. נסה שוב מאוחר יותר.")
+            return
+        await q.message.reply_text(f"🩺 בדיקת טעינה: קבצים נטענו ונבדקו מבחינת מבנה ✅\nמשתמשים: {len(users)} | הזמנות: {len(bookings)} | רשומות בעלים: {len(owners)}")
         return
     if data == "exec_bookings":
+        try:
+            bookings = _exec_load("bookings.json", list, dict)
+        except Exception as _e:
+            print(f"EXEC_LOAD_FAILED exec_bookings: {type(_e).__name__}: {_e}")
+            await q.message.reply_text("⚠️ שגיאת טעינה. נסה שוב מאוחר יותר.")
+            return
         if not bookings:
             await q.message.reply_text("📋 אין הזמנות.")
         else:
-            lines = [f"#{b.get('id')} - {b.get('status')} - {b.get('payment', '')}" for b in bookings[-5:]]
+            lines = [f"#{booking.get('id')} - {booking.get('status')} - {booking.get('payment', '')}" for booking in bookings[-5:]]
             await q.message.reply_text("📋 5 אחרונות:\n" + "\n".join(lines))
         return
     if data == "exec_users":
+        try:
+            users = _exec_load_users()
+        except Exception as _e:
+            print(f"EXEC_LOAD_FAILED exec_users: {type(_e).__name__}: {_e}")
+            await q.message.reply_text("⚠️ שגיאת טעינה. נסה שוב מאוחר יותר.")
+            return
         if not users:
             await q.message.reply_text("👥 אין משתמשים.")
         else:
             lines = []
-            for u in users[-5:]:
-                if isinstance(u, dict):
-                    nm = u.get('name') or u.get('first_name') or u.get('username') or u.get('full_name') or 'ללא שם'
-                    uid = u.get('id') or u.get('user_id') or u.get('telegram_id') or u.get('chat_id') or '?'
-                    lines.append(f"{nm} - {uid}")
-                else:
-                    lines.append(str(u))
+            for user in list(users.values())[-5:]:
+                name = user.get("name") or user.get("first_name") or user.get("username") or user.get("full_name") or "ללא שם"
+                user_id = user.get("id") or user.get("user_id") or user.get("telegram_id") or user.get("chat_id") or "?"
+                lines.append(f"{name} - {user_id}")
             await q.message.reply_text("👥 5 אחרונים:\n" + "\n".join(lines))
         return
-    # --- שלב 2: ביטול ---
-    if data == "exec_s2_cancel":
-        context.user_data.pop(EXEC_PENDING_KEY, None)
-        await q.message.reply_text("❎ בוטל. לא בוצע שינוי.")
-        return
-    # --- שלב 2א: ניקוי טסטים ---
-    if data == "exec_s2_clean_ask":
-        test_b = [b for b in bookings if b.get("is_test") or str(b.get("status")).upper() == "TEST"]
-        context.user_data[EXEC_PENDING_KEY] = {"action": "cleanup_tests", "count": len(test_b)}
-        await q.message.reply_text(f"⚠ אישור כפול - ניקוי טסטים\nהזמנות טסט שיימחקו: {len(test_b)}\nהאם לבצע?", reply_markup=_confirm_kb("exec_s2_clean_commit"))
-        return
-    if data == "exec_s2_clean_commit":
-        pend_act = context.user_data.get(EXEC_PENDING_KEY) or {}
-        if pend_act.get("action") != "cleanup_tests":
-            await q.message.reply_text("⚠ אין בקשת ניקוי פעילה. התחל שוב מ-/exec.")
-            return
-        context.user_data.pop(EXEC_PENDING_KEY, None)
-        kept = [b for b in bookings if not (b.get("is_test") or str(b.get("status")).upper() == "TEST")]
-        removed = len(bookings) - len(kept)
-        _exec_save("bookings.json", kept)
-        await q.message.reply_text(f"🧹 ניקוי הושלם. הוסרו: {removed}. נשארו: {len(kept)}.")
-        return
-    # --- שלב 2ב: שחרור נעילה ---
-    if data == "exec_s2_unlock_pick":
-        cands = [b for b in bookings if str(b.get("status")) in ("AWAITING_PAYMENT", "PENDING_APPROVAL", "LOCKED", "ממתין")][-8:]
-        if not cands:
-            await q.message.reply_text("🔓 אין הזמנות עם נעילה לשחרור.")
-            return
-        from telegram import InlineKeyboardMarkup as _IKM, InlineKeyboardButton as _IKB
-        rows = [[_IKB(f"🔓 #{b.get('id')} ({b.get('status')})", callback_data=f"exec_s2_unlock_ask:{b.get('id')}")] for b in cands]
-        rows.append([_IKB("❌ בטל", callback_data="exec_s2_cancel")])
-        await q.message.reply_text("בחר הזמנה לשחרור נעילה:", reply_markup=_IKM(rows))
-        return
-    if data.startswith("exec_s2_unlock_ask:"):
-        bid = data.split(":", 1)[1]
-        tgt = next((b for b in bookings if str(b.get("id")) == str(bid)), None)
-        if not tgt:
-            await q.message.reply_text(f"⚠ הזמנה #{bid} לא נמצאה.")
-            return
-        context.user_data[EXEC_PENDING_KEY] = {"action": "unlock_booking", "booking_id": str(bid)}
-        await q.message.reply_text(f"⚠ אישור כפול - שחרור נעילה\nהזמנה: #{bid}\nסטטוס: {tgt.get('status')}\nתאריכים: {tgt.get('dates', tgt.get('date_range', ''))}\nהאם לשחרר?", reply_markup=_confirm_kb(f"exec_s2_unlock_commit:{bid}"))
-        return
-    if data.startswith("exec_s2_unlock_commit:"):
-        bid = data.split(":", 1)[1]
-        pend_act = context.user_data.get(EXEC_PENDING_KEY) or {}
-        if pend_act.get("action") != "unlock_booking" or pend_act.get("booking_id") != str(bid):
-            await q.message.reply_text("⚠ האישור לא תואם. התחל שוב מ-/exec.")
-            return
-        context.user_data.pop(EXEC_PENDING_KEY, None)
-        for b in bookings:
-            if str(b.get("id")) == str(bid):
-                b["status"] = "RELEASED"
-                try:
-                    import loyalty as _loy; _loy.reverse_booking(DATA_DIR, b)
-                except Exception as _le:
-                    print(f"LOYALTY_REVERSE_FAILED: {type(_le).__name__}: {_le}")
-                b["lock_released"] = True
-        _exec_save("bookings.json", bookings)
-        await q.message.reply_text(f"🔓 נעילה #{bid} שוחררה. סטטוס: RELEASED.")
-        return
+    await q.message.reply_text("⚠️ פעולה לא מוכרת. פתח מחדש את /exec.")
 
 
 async def setdeposit_cmd(update, context):
