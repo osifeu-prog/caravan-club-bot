@@ -299,6 +299,25 @@ def clear_draft(user_id):
     except Exception:
         pass
 
+def _link_ref_from_start(uid, arg):
+    """Link a brand-new user to the referrer in /start ref_<id>. Returns True if linked."""
+    try:
+        arg = str(arg or "")
+        if not (arg.startswith("ref_") and arg[4:].isdigit()):
+            return False
+        bpath = DP("bookings.json")
+        bks = json.load(open(bpath, encoding="utf-8")) if os.path.exists(bpath) else []
+        if isinstance(bks, dict):
+            bks = list(bks.values())
+        if any(isinstance(b, dict) and str(b.get("customer_id")) == str(uid) for b in bks):
+            return False
+        import loyalty as _loy
+        return _loy.link_referral(DATA_DIR, uid, int(arg[4:]))
+    except Exception as _e:
+        print(f"REF_LINK_FAILED: {type(_e).__name__}: {_e}")
+        return False
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'START', 'START')
@@ -306,6 +325,11 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pass
     context.user_data.clear()
     await _cleanup_bad_data()
+    try:
+        if update.effective_user and context.args:
+            _link_ref_from_start(update.effective_user.id, context.args[0])
+    except Exception:
+        pass
     try:
         register_user(update.effective_user)
     except Exception:
@@ -1003,6 +1027,10 @@ async def exec_cb(update, context):
         for b in bookings:
             if str(b.get("id")) == str(bid):
                 b["status"] = "RELEASED"
+                try:
+                    import loyalty as _loy; _loy.reverse_booking(DATA_DIR, b)
+                except Exception as _le:
+                    print(f"LOYALTY_REVERSE_FAILED: {type(_le).__name__}: {_le}")
                 b["lock_released"] = True
         _exec_save("bookings.json", bookings)
         await q.message.reply_text(f"🔓 נעילה #{bid} שוחררה. סטטוס: RELEASED.")
@@ -1248,6 +1276,13 @@ async def on_admin_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         await q.message.reply_text(f"❌ הזמנה #{bid} נדחתה.")
     # נסה להודיע ללקוח אם יש לו user_id שמור
+    if is_approve:
+        try:
+            import loyalty as _loy
+            _loy.award_booking(DATA_DIR, found)
+            _loy.award_referral_if_due(DATA_DIR, found.get("customer_id"))
+        except Exception as _le:
+            print(f"LOYALTY_AWARD_FAILED bid={bid}: {type(_le).__name__}: {_le}")
     _cid = found.get("customer_id") or found.get("user_id")
     if _cid:
         try:
@@ -1458,9 +1493,31 @@ async def unblock_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("פורמט לא תקין. דוגמה: /unblock 12.06-15.06")
 
 async def points_cmd(update, context):
-    p_ = load_points(); cur = p_.get(str(update.effective_user.id), {"points": 0, "tier": "new"})
+    import loyalty as _loy
+    uid = update.effective_user.id
+    msg = update.effective_message
+    try:
+        bal = max(0, _loy.balance(DATA_DIR, uid))
+        hist = _loy.history(DATA_DIR, uid, 5)
+    except _loy.LedgerCorrupt as _e:
+        print(f"LOYALTY_LEDGER_CORRUPT: {_e}")
+        await msg.reply_text("מועדון הנקודות בתחזוקה כרגע, נסה שוב מאוחר יותר.")
+        return
     tiers = {"new": "מטייל חדש 🌱", "regular": "מטייל קבוע 🚐", "vip": "VIP ⭐", "partner": "שותף 👑"}
-    await update.message.reply_text(f"🏆 מועדון לקוחות\n\nנקודות שלך: {cur['points']}\nדרגה: {tiers.get(cur['tier'], cur['tier'])}\n\nכל לילה = 10 נקודות\nתשלום בארנק = כפול\nהבאת חבר שהזמין = 100 נקודות\n\n500 = מטייל קבוע | 1500 = VIP (5% קבוע) | 3000 = שותף (10%)")
+    names = {"booking": "הזמנה", "booking_reversed": "ביטול הזמנה", "referral": "חבר שהצטרף"}
+    try:
+        botname = (await context.bot.get_me()).username
+    except Exception:
+        botname = "CaravanIL_bot"
+    text = (f"🏆 מועדון נקודות\n\nהנקודות שלך: {bal}\nדרגה: {tiers.get(_loy.tier_for(bal), '-')}\n\n"
+            "איך צוברים:\n• כל לילה בהזמנה שאושרה = 10 נקודות\n"
+            "• חבר שהצטרף דרך הקישור שלך והזמנתו הראשונה אושרה = 100 נקודות\n\n"
+            f"🔗 הקישור האישי שלך:\nhttps://t.me/{botname}?start=ref_{uid}")
+    if hist:
+        text += "\n\nפעולות אחרונות:\n" + "\n".join(
+            f"{'+' if e['delta'] > 0 else ''}{e['delta']}  {names.get(e['reason'], e['reason'])}" for e in hist)
+    text += "\n\nהטבות למימוש הנקודות יתווספו בקרוב."
+    await msg.reply_text(text)
 async def calendar_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id): return
     import json as _j, os as _o
