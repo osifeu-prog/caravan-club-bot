@@ -1088,7 +1088,7 @@ async def _auto_finish_booking(update, context):
         except Exception: bookings = []
     bid = (max([b.get("id", 0) for b in bookings if isinstance(b, dict)], default=1245) + 1)
     bookings.append({"id": bid, "customer_id": update.effective_user.id if update.effective_user else None, **context.user_data, "calc": context.user_data["calc"], "status": "PENDING_APPROVAL", "receipt_file_id": context.user_data.get("payment_proof_photo"), "receipt_type": context.user_data.get("payment_proof_type")})
-    _j.dump(bookings, open(DP("bookings.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    atomic_write_json(DP("bookings.json"), bookings, backup=True)
     context.user_data["booking_saved"] = True
     await update.message.reply_text(f"🎉 ההזמנה נקלטה! מספר: #{bid}\nאדמין יאשר בקרוב ותקבל הנחיות תשלום.")
     if ADMIN_ID and context.user_data.get("payment_proof_photo"):
@@ -1152,7 +1152,7 @@ async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
         bookings = json.load(open(DP("bookings.json"), encoding="utf-8"))
     bid = (max([b.get('id', 0) for b in bookings if isinstance(b, dict)], default=1245) + 1)
     bookings.append({"id": bid, "customer_id": update.effective_user.id if hasattr(update, "effective_user") and update.effective_user else None, **context.user_data, "calc": context.user_data["calc"]})
-    json.dump(bookings, open(DP("bookings.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    atomic_write_json(DP("bookings.json"), bookings, backup=True)
     await q.message.reply_text(f"🎉 ההזמנה נקלטה! מספר: #{bid}\n💵 תשלום: מזומן באיסוף + צ'ק ערבות\nאדמין יאשר בקרוב.")
     if ADMIN_ID:
         try:
@@ -1185,7 +1185,7 @@ async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
         bookings = json.load(open(DP("bookings.json"), encoding="utf-8"))
     bid = (max([b.get('id', 0) for b in bookings if isinstance(b, dict)], default=1245) + 1)
     bookings.append({"id": bid, "customer_id": update.effective_user.id if hasattr(update, "effective_user") and update.effective_user else None, **context.user_data, "calc": context.user_data["calc"], "status": "PENDING_APPROVAL" if context.user_data.get("payment") == "העברה בנקאית" else "ממתין", "receipt_file_id": context.user_data.get("payment_proof_photo"), "receipt_type": context.user_data.get("payment_proof_type")})
-    json.dump(bookings, open(DP("bookings.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    atomic_write_json(DP("bookings.json"), bookings, backup=True)
     context.user_data["booking_saved"] = True
     await update.message.reply_text(f"🎉 ההזמנה נקלטה! מספר: #{bid}\nאדמין יאשר בקרוב ותקבל הנחיות תשלום.")
     # שלח קבלה לאדמין - photo או document לפי הסוג
@@ -1237,7 +1237,7 @@ async def on_admin_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         await q.edit_message_reply_markup(reply_markup=None)
     except Exception: pass
-    json.dump(bookings, open(DP("bookings.json"),"w",encoding="utf-8"), ensure_ascii=False, indent=2)
+    atomic_write_json(DP("bookings.json"), bookings, backup=True)
     if is_approve:
         await q.message.reply_text(f"✅ הזמנה #{bid} אושרה!\nהלקוח יקבל הודעה.")
     else:
@@ -2976,7 +2976,7 @@ def _booking_matches_uid(b, uid):
     if not isinstance(b, dict):
         return False
     u = str(uid)
-    return str(b.get("customer_id")) == u or str(b.get("user_id")) == u or str(b.get("caravan_id")) == u or str(b.get("owner_id")) == u
+    return str(b.get("customer_id")) == u or str(b.get("user_id")) == u or str(b.get("caravan_id")) == u or str(b.get("owner_id")) == u or str(b.get("uid")) == u
 TEST_UIDS = {"224223270", "8789977826"}
 async def user_snapshot_cmd(update, context):
     if not is_admin(update.effective_user.id):
@@ -3368,9 +3368,6 @@ def _atomic_write_bytes(target_path: str, payload: bytes) -> None:
     os.replace(str(tmp_path), str(tp))
 
 
-def atomic_write_json(target_path: str, obj: object) -> None:
-    encoded = (_f_json.dumps(obj, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
-    _atomic_write_bytes(target_path, encoded)
 
 
 def backup_data_dir(data_dir: str | None = None, keep_last: int = 10) -> str:
