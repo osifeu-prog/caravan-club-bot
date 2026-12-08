@@ -2586,6 +2586,9 @@ async def owner_wizard_start(update: Update, context: ContextTypes.DEFAULT_TYPE)
         log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'START', 'START')
     except Exception:
         pass
+    if context.user_data.get("wiz_name") or context.user_data.get("wiz_price") is not None:
+        await update.message.reply_text("⏳ אתה כבר באמצע הרשמה. המשך מהשלב האחרון - אל תשלח /join שוב.\nלביטול מלא: /cancel")
+        return ConversationHandler.END
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     _ex = load_owners().get(str(update.effective_user.id)) if update.effective_user else None
     if isinstance(_ex, dict):
@@ -2711,7 +2714,22 @@ async def wiz_am_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     _label = _map.get(q.data, q.data)
     if _label not in context.user_data["wiz_amenities"]:
         context.user_data["wiz_amenities"].append(_label)
-    await q.message.reply_text(f"✅ הוספתי: {_label}. המשך ללחוץ או 'סיימתי אבזור'")
+    _sel = set(context.user_data["wiz_amenities"])
+    from telegram import InlineKeyboardButton as _B2, InlineKeyboardMarkup as _M2
+    _am_map = {"❄ מזגן": "wiz_am_ac", "🍳 מטבח": "wiz_am_kitchen", "🚿 מקלחת": "wiz_am_shower", "🚽 שירותים": "wiz_am_toilet", "🧊 מקרר": "wiz_am_fridge", "☀ סולארי": "wiz_am_solar"}
+    _rows = []
+    _items = list(_am_map.items())
+    for _i in range(0, len(_items), 2):
+        _row = []
+        for _lab, _cb in _items[_i:_i+2]:
+            _mark = "✅ " if _lab in _sel else ""
+            _row.append(_B2(f"{_mark}{_lab}", callback_data=_cb))
+        _rows.append(_row)
+    _rows.append([_B2("✅ סיימתי אבזור", callback_data="wiz_am_done")])
+    try:
+        await q.edit_message_text(f"מה יש בפנים? נבחר: {', '.join(sorted(_sel)) or 'עוד לא נבחר'}\nלחץ להוספה/הסרה, ובסוף 'סיימתי אבזור':", reply_markup=_M2(_rows))
+    except Exception:
+        pass
     return 207
 
 async def wiz_desc(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -2905,7 +2923,6 @@ async def wiz_pay_toggle(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await q.edit_message_reply_markup(reply_markup=_wiz_pay_kb(sel))
     except Exception:
         pass
-    await q.message.reply_text(f"נבחר עד כה: {names}. המשך ללחוץ או 'סיימתי'.")
     return 203
 
 def _wiz_save_owner(uid, context, pay_methods):
