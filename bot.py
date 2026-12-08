@@ -736,26 +736,26 @@ async def diag_menu_cmd(update, context):
     await update.message.reply_text(f"🔍 DIAG MENU\nRegex תפריט: {ok}/9 תופס\nתקוע בשיחה: {stuck if stuck else 'לא - נקי ✅'}\nID שלך: {update.effective_user.id}\nאם Regex=9/9 ותקוע=נקי - התפריט אמור לעבוד. לחץ כפתור אחד וחכה 10 שניות.")
 
 async def my_bookings_cmd(update, context):
-    if not is_admin(update.effective_user.id):
-        oid = _my_oid(update.effective_user.id)
-        if not oid:
-            await my_bookings_renter_cmd(update, context)
-            return
     import json as _j
+    uid = str(update.effective_user.id)
+    admin = is_admin(update.effective_user.id)
+    oid = None if admin else _my_oid(update.effective_user.id)
     if not os.path.exists(DP("bookings.json")):
         await update.message.reply_text("אין הזמנות עדיין.")
         return
     data = _j.load(open(DP("bookings.json"), encoding="utf-8"))
+    if not admin:
+        data = [b for b in data if str(b.get("customer_id")) == uid or (oid and str(b.get("caravan_id")) == str(oid))]
     if not data:
         await update.message.reply_text("אין הזמנות עדיין.")
         return
     lines = []
     for b in data[-10:]:
         lines.append(f"#{b.get('id')} | {b.get('dates','?')} | {b.get('payment','?')} | סטטוס: {b.get('status','ממתין')}")
-    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     kb = None
-    if data:
+    if admin or oid:
         last = data[-1]
+        from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
         kb = _M([[_B("✅ אשר אחרונה", callback_data=f"approve_{last.get('id')}"), _B("❌ דחה אחרונה", callback_data=f"reject_{last.get('id')}")]])
     await update.message.reply_text("📅 הזמנות אחרונות:\n" + "\n".join(lines), reply_markup=kb)
 
@@ -870,64 +870,7 @@ async def qa_cmd(update, context):
     await update.effective_message.reply_text(f"🧪 QA - {npass}/{len(checks)} עברו:\n" + "\n".join(lines) + ("\n\n✅ מוכן לבדיקת הזמנה ידנית אחת." if npass == len(checks) else "\n\n❌ יש כשל - שלח לי את השורות עם ❌"))
 
 async def my_bookings_renter_cmd(update, context):
-    # שוכר: רק ההזמנות שלו. בעלים/אדמין: הכל (כמו my_bookings הקיים)
-    await my_bookings_cmd(update, context)
-
-
-
-
-EXEC_PENDING_KEY = "exec_pending_action"
-
-def _exec_load(name):
-    # קורא קובץ JSON אמיתי דרך DP(), לא load_* שלא קיים
-    try:
-        import json as _j, os as _o
-        fp = DP(name)
-        if not _o.path.exists(fp):
-            return []
-        d = _j.load(open(fp, encoding="utf-8"))
-        if isinstance(d, list):
-            return d
-        if isinstance(d, dict):
-            # dict של id -> רשומה: הופך לרשימה עם id בתוך כל פריט
-            out = []
-            for _k, _v in d.items():
-                if isinstance(_v, dict):
-                    _v = dict(_v)
-                    _v.setdefault('id', _k)
-                    _v.setdefault('user_id', _k)
-                    out.append(_v)
-                else:
-                    out.append({'id': _k, 'name': str(_v)})
-            return out
-        return []
-    except Exception:
-        return []
-
-def _exec_save(name, data):
-    try:
-        import json as _j
-        atomic_write_json(DP(name), data)
-        return True
-    except Exception:
-        return False
-
-def _build_exec_kb():
-    from telegram import InlineKeyboardMarkup as _IKM, InlineKeyboardButton as _IKB
-    return _IKM([
-        [_IKB("📊 סטטוס", callback_data="exec_status"), _IKB("🧪 QA", callback_data="exec_qa")],
-        [_IKB("🩺 בריאות", callback_data="exec_health"), _IKB("📋 הזמנות", callback_data="exec_bookings")],
-        [_IKB("👥 משתמשים", callback_data="exec_users")],
-        [_IKB("🧹 ניקוי טסטים", callback_data="exec_s2_clean_ask"), _IKB("🔓 שחרור נעילה", callback_data="exec_s2_unlock_pick")],
-    ])
-
-def _confirm_kb(cb):
-    try:
-        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'CONFIRMED', 'CONFIRMED')
-    except Exception:
-        pass
-    from telegram import InlineKeyboardMarkup as _IKM, InlineKeyboardButton as _IKB
-    return _IKM([[_IKB("✅ אישור סופי", callback_data=cb), _IKB("❌ בטל", callback_data="exec_s2_cancel")]])
+    return await my_bookings_cmd(update, context)
 
 async def exec_cmd(update, context):
     uid = update.effective_user.id if update.effective_user else 0
@@ -1923,6 +1866,8 @@ async def caravans_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("🚐 בחר קרוואן:", reply_markup=_M(kb))
 
 async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    for _k in ("booking_saved", "deposit_handled", "pending_confirm", "_pay_msg_sent", "payment_proof_photo", "payment_proof_type"):
+        context.user_data.pop(_k, None)
     try:
         log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'CARAVAN_PICKED', 'CARAVAN_PICKED')
     except Exception:
@@ -2590,6 +2535,8 @@ async def gallery_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await q.message.reply_text(f"📸 תמונה {idx+1}/{len(photos)}", reply_markup=kb)
 
 async def book_this_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    for _k in ("booking_saved", "deposit_handled", "pending_confirm", "_pay_msg_sent", "payment_proof_photo", "payment_proof_type"):
+        context.user_data.pop(_k, None)
     q = update.callback_query; await q.answer()
     # Jump into existing booking flow - reuse /start booking by sending start text
     await q.message.reply_text(f"ממשיכים להזמנה של {context.user_data.get('caravan_name','הקרוואן')} - שלח תאריכים לדוגמה: 12.06-15.06")
@@ -3984,7 +3931,7 @@ async def _noop_cb(update, context):
 
 def _booking_summary_text(ud):
     try:
-        return format_admin_card(0, ud, "BOOKING SUMMARY (טיוטה)").replace("#0", "(טיוטה)")
+        return format_admin_card(ud.get("id") or "-", ud, "BOOKING SUMMARY (טיוטה)")
     except Exception:
         return str(ud.get("caravan_name", ""))
 async def _show_booking_confirm(update, context, via_query=False):
@@ -4255,3 +4202,5 @@ if __name__ == "__main__":
 # PATCH9_APPLIED
 
 # PATCH10_APPLIED
+
+# PATCH11_APPLIED
