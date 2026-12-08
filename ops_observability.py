@@ -95,6 +95,63 @@ def log_operation(action: str, *, trace_id: str | None = None, **fields: Any) ->
     return tid
 
 
+
+def _format_error_context(update, context) -> str:
+    import json as _json
+    parts = []
+    ud = getattr(context, "user_data", None) or {}
+    chat_id = getattr(update.effective_chat, "id", None) if update and getattr(update, "effective_chat", None) else None
+    conv_states = []
+    try:
+        from telegram.ext import ConversationHandler as _CH
+        handlers_map = getattr(getattr(context, "application", None), "handlers", {}) or {}
+        for _grp, _hl in handlers_map.items():
+            for _h in (_hl or []):
+                if isinstance(_h, _CH):
+                    for _k, _st in (getattr(_h, "_conversations", {}) or {}).items():
+                        if chat_id is not None and isinstance(_k, tuple) and chat_id in _k:
+                            conv_states.append(f"g{_grp}:{_st}")
+    except Exception:
+        pass
+
+    wiz_stage = "none"
+    if ud.get("wiz_started"):
+        if ud.get("wiz_desc") is not None:
+            wiz_stage = "pay_203"
+        elif ud.get("wiz_amenities") is not None:
+            wiz_stage = "desc_208"
+        elif ud.get("wiz_size") is not None:
+            wiz_stage = "amenities_207"
+        elif ud.get("wiz_beds") is not None:
+            wiz_stage = "size_206"
+        elif ud.get("wiz_passengers") is not None:
+            wiz_stage = "beds_205"
+        elif ud.get("wiz_price") is not None:
+            wiz_stage = "passengers_204"
+        elif ud.get("wiz_name") is not None:
+            wiz_stage = "price_202"
+        else:
+            wiz_stage = "started_200_201"
+
+    interesting = {}
+    for _k, _v in ud.items():
+        _ks = str(_k)
+        if _ks.startswith("_"):
+            continue
+        if _ks.startswith("wiz_") or _ks in {
+            "caravan_id", "caravan_name", "booking_id", "dates", "pickup",
+            "payment", "people", "addons", "edit_field", "edit_cid"
+        }:
+            interesting[_ks] = _v
+
+    _prev = _json.dumps(interesting, ensure_ascii=False, default=str)
+    if len(_prev) > 500:
+        _prev = _prev[:497] + "..."
+
+    parts.append(f"conv={','.join(conv_states) if conv_states else 'none'} | wiz={wiz_stage}")
+    parts.append(f"user_data={_prev}")
+    return "\n".join(parts)
+
 async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
     """לוג מובנה, מעקב trace_id והתראה בטוחה לאדמין בלי להפיל את הבוט."""
     trace_id = uuid.uuid4().hex[:10]
@@ -132,8 +189,13 @@ async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> N
         f"👤 {user_repr} | 📩 {event_repr}\n"
         f"⚠️ {exc_type}: {exc_msg}\n\n"
         f"{short_tb}"
-    )[:3950]
+    )[:3400]
 
+    try:
+        _err_ctx = _format_error_context(update, context)
+    except Exception:
+        _err_ctx = "conv=unknown | wiz=unknown"
+    alert = (alert + f"\n{_err_ctx}")[:4096]
     for admin_id in admins:
         try:
             await bot_obj.send_message(chat_id=admin_id, text=alert)
