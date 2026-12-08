@@ -2591,8 +2591,17 @@ async def _wiz_nudge(update, context, state):
     await update.message.reply_text('לחץ על אחד הכפתורים למעלה')
     return state
 
+def _wiz_is_skip(txt):
+    return str(txt or "").strip().lower() in ("דלג", "skip", "דלג בינתיים", "⏭ דלג", "⏭ דלג בינתיים", "-")
+
 async def wiz_nudge_202(update, context):
     txt = (update.message.text or "").strip().replace(",", "").replace("₪", "").strip() if getattr(update, "message", None) and update.message.text else ""
+    if _wiz_is_skip(update.message.text):
+        context.user_data["wiz_price"] = 800
+        from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+        kb = _M([[_B("2 👥", callback_data="wiz_pass2"), _B("4 👥", callback_data="wiz_pass4"), _B("6 👥", callback_data="wiz_pass6")]])
+        await update.message.reply_text("⏭ דילגת על המחיר — שמתי 800 ₪ בינתיים (אפשר לערוך אחר כך ב-/my_caravan). כמה נוסעים? 👥", reply_markup=kb)
+        return 204
     if txt.isdigit() and 100 <= int(txt) <= 20000:
         context.user_data["wiz_price"] = int(txt)
         from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
@@ -2602,12 +2611,38 @@ async def wiz_nudge_202(update, context):
     return await _wiz_nudge(update, context, 202)
 
 async def wiz_nudge_204(update, context):
+    txt = (update.message.text or "").strip()
+    if _wiz_is_skip(txt):
+        context.user_data["wiz_passengers"] = 4
+        from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+        kb = _M([[_B("1 🛏", callback_data="wiz_bed1"), _B("2 🛏", callback_data="wiz_bed2"), _B("3 🛏", callback_data="wiz_bed3")]])
+        await update.message.reply_text("⏭ דילגת — שמתי 4 נוסעים בינתיים. כמה מיטות? 🛏", reply_markup=kb)
+        return 205
+    if txt.isdigit() and 1 <= int(txt) <= 20:
+        context.user_data["wiz_passengers"] = int(txt)
+        from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+        kb = _M([[_B("1 🛏", callback_data="wiz_bed1"), _B("2 🛏", callback_data="wiz_bed2"), _B("3 🛏", callback_data="wiz_bed3")]])
+        await update.message.reply_text(f"✅ {int(txt)} נוסעים. כמה מיטות? 🛏", reply_markup=kb)
+        return 205
     return await _wiz_nudge(update, context, 204)
 
 async def wiz_nudge_205(update, context):
+    txt = (update.message.text or "").strip()
+    if _wiz_is_skip(txt):
+        context.user_data["wiz_beds"] = 2
+        await update.message.reply_text("⏭ דילגת — שמתי 2 מיטות בינתיים. מה המידות? 📐\nשלח כמו: 6.5x2.2  או  דלג")
+        return 206
+    if txt.isdigit() and 1 <= int(txt) <= 20:
+        context.user_data["wiz_beds"] = int(txt)
+        await update.message.reply_text(f"✅ {int(txt)} מיטות. מה המידות? 📐\nשלח כמו: 6.5x2.2  או  דלג")
+        return 206
     return await _wiz_nudge(update, context, 205)
 
 async def wiz_nudge_207(update, context):
+    txt = (update.message.text or "").strip()
+    if _wiz_is_skip(txt):
+        await update.message.reply_text("⏭ דילגת על האבזור. ספר בכמה משפטים על הקרוואן? 📝\nלדוגמה: מתאים למשפחות, כלב מותר, לא לעישון — או שלח דלג")
+        return 208
     return await _wiz_nudge(update, context, 207)
 
 async def wiz_name_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -2646,7 +2681,7 @@ async def wiz_bed_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return 206
 
 async def wiz_size(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    context.user_data["wiz_size"] = update.message.text.strip()
+    context.user_data["wiz_size"] = "" if _wiz_is_skip(update.message.text) else update.message.text.strip()
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     kb = _M([[_B("❄ מזגן", callback_data="wiz_am_ac"), _B("🍳 מטבח", callback_data="wiz_am_kitchen")], [_B("🚿 מקלחת", callback_data="wiz_am_shower"), _B("🚽 שירותים", callback_data="wiz_am_toilet")], [_B("🧊 מקרר", callback_data="wiz_am_fridge"), _B("☀ סולארי", callback_data="wiz_am_solar")], [_B("✅ סיימתי אבזור", callback_data="wiz_am_done")]])
     context.user_data["wiz_amenities"] = []
@@ -2666,7 +2701,7 @@ async def wiz_am_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return 207
 
 async def wiz_desc(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    context.user_data["wiz_desc"] = update.message.text.strip()
+    context.user_data["wiz_desc"] = "" if _wiz_is_skip(update.message.text) else update.message.text.strip()
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     context.user_data["wiz_pay_methods"] = []
     kb = _M([
@@ -2880,11 +2915,16 @@ async def wiz_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = str(update.effective_user.id)
     owners = load_owners()
     _txt = update.message.text.strip()
+    if _wiz_is_skip(_txt):
+        return await wiz_skip_pay(update, context)
     _pay = {}
-    if _txt.startswith("@"): _pay = {"wallet": _txt}
-    elif _txt.startswith("UQ") or _txt.startswith("EQ"): _pay = {"ton": _txt}
-    else: _pay = {"bit": _txt}
-    owners[uid] = {"name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": _pay, "approved": False, "status": "pending_approval", "wallet_discount": 5, "passengers": context.user_data.get("wiz_passengers", 4), "beds": context.user_data.get("wiz_beds", 2), "size": context.user_data.get("wiz_size", ""), "amenities": context.user_data.get("wiz_amenities", []), "description": context.user_data.get("wiz_desc", "")}
+    if _txt.startswith("@") and len(_txt) >= 6: _pay = {"wallet": _txt}
+    elif (_txt.startswith("UQ") or _txt.startswith("EQ")) and len(_txt) == 48 and " " not in _txt: _pay = {"ton": _txt}
+    elif _txt.replace("-", "").replace(" ", "").isdigit() and 9 <= len(_txt.replace("-", "").replace(" ", "")) <= 12: _pay = {"bit": _txt}
+    else:
+        await update.message.reply_text("לא זיהיתי פרט תשלום. לחץ על אמצעי למעלה, או שלח: מספר ביט (לדוגמה 052-1234567), @שם_משתמש לארנק, או כתובת TON (UQ...). או שלח דלג.")
+        return 203
+    owners[uid] = {"name": context.user_data.get("wiz_name", "הקרוואן שלי"), "price_mid": context.user_data.get("wiz_price", 800), "price_weekend": 1200, "photos": [], "blocked": [], "pay": _pay, "pay_methods": list(_pay.keys()), "approved": False, "status": "pending_approval", "wallet_discount": 5, "passengers": context.user_data.get("wiz_passengers", 4), "beds": context.user_data.get("wiz_beds", 2), "size": context.user_data.get("wiz_size", ""), "amenities": context.user_data.get("wiz_amenities", []), "description": context.user_data.get("wiz_desc", "")}
     save_owners(owners)
     await _notify_admins_new_owner(context, uid, owners[uid])
     await update.message.reply_text(f"✅ נקלט! הקרוואן \"{owners[uid]['name']}\" ממתין לאישור אדמין.\nמחיר אמצע שבוע: {owners[uid]['price_mid']} ₪ ללילה.\nנעדכן אותך מיד לאחר בדיקת הפרטים והתמונות.")
@@ -3701,7 +3741,11 @@ def main():
     app.add_handler(CommandHandler("cancel_policy", cancel_policy_cmd))
     app.add_handler(CommandHandler("search", search_cmd))
     app.add_handler(CommandHandler("favorites", favorites_cmd))
-    app.add_handler(MessageHandler(_MENU, main_menu_text_handler))  # menu buttons only
+    async def _noop_cb(update, context):
+    try: await update.callback_query.answer()
+    except Exception: pass
+app.add_handler(CallbackQueryHandler(_noop_cb, pattern="^noop$"))
+app.add_handler(MessageHandler(_MENU, main_menu_text_handler))  # menu buttons only
     app.add_handler(CallbackQueryHandler(stuck_help_cb, pattern="^stuck_"))
     app.add_handler(CallbackQueryHandler(fav_toggle_cb, pattern="^fav_"))
     app.add_handler(CallbackQueryHandler(calendar_cb, pattern="^cal_"))
