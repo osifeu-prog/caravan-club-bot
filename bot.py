@@ -1963,7 +1963,7 @@ async def owners_list_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id): return
     owners = load_owners()
     if not owners: await update.message.reply_text("אין בעלים עדיין."); return
-    txt = "\n\n".join([f"{v['name']} | ID:{k} | {v['price_mid']}/{v['price_weekend']} ₪ | חסומים:{len(v.get('blocked',[]))}" for k,v in owners.items()])
+    txt = "\n\n".join([f"{v['name']} | ID:{k} | {v['price_mid']}/{v['price_weekend']} ₪ | חסומים:{len(_all_blocked_dates(k))}" for k,v in owners.items()])
     await update.message.reply_text("👥 בעלים:\n\n" + txt)
 
 
@@ -2090,7 +2090,7 @@ async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         _extra_lines += f"\n🎁 מבצע: {_promo}"
     if _long:
         _extra_lines += f"\n📅 השכרה ארוכה: {_long}"
-    txt = f"{o['name']}\n\n💰 אמצע שבוע: {o['price_mid']} ₪\n💰 סופש: {o['price_weekend']} ₪{_extra_lines}\n⭐ בארנק טלגרם: מ-{wprice} ₪ (חסכת {wd}%){_bit_line}{_wallet_line}{_ton_line}\n\n📅 חסומים: {len(o.get('blocked', []))} תאריכים\n📸 תמונות: {len(o.get('photos', []))}"
+    txt = f"{o['name']}\n\n💰 אמצע שבוע: {o['price_mid']} ₪\n💰 סופש: {o['price_weekend']} ₪{_extra_lines}\n⭐ בארנק טלגרם: מ-{wprice} ₪ (חסכת {wd}%){_bit_line}{_wallet_line}{_ton_line}\n\n📅 חסומים: {len(_all_blocked_dates(oid))} תאריכים\n📸 תמונות: {len(o.get('photos', []))}"
     kb = _M([[_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("🗓️ יומן פנויות 14 יום", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0")], [_B("📤 שתף את הקרוואן", callback_data=f"share_{oid}")], [_B("📸 תמונות גולשים", callback_data=f"guest_gallery_{oid}_0"), _B("⭐ ביקורות", callback_data=f"reviews_{oid}")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
     _owner_photo = o.get("owner_photo")
     if _owner_photo:
