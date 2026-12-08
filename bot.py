@@ -1285,6 +1285,11 @@ async def on_admin_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     _actor = update.effective_user.id if update.effective_user else 0
     _is_owner = str(found.get("caravan_id") or found.get("owner_id") or "") == str(_actor)
+    if _is_owner:
+        _orec = load_owners().get(str(_actor))
+        if _orec is None or _orec.get("approved") is False:
+            await q.message.reply_text("אין גישה - חשבון בעלים לא פעיל.")
+            return
     if not is_admin(_actor) and not _is_owner:
         await q.message.reply_text("אין גישה - רק בעל הקרוואן או אדמין.")
         return
@@ -1317,10 +1322,10 @@ async def on_admin_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
         try:
             import loyalty as _loy
             _loy.award_booking(DATA_DIR, found)
-            _loy.award_referral_if_due(DATA_DIR, found.get("customer_id"))
+            _ref_award = _loy.award_referral_if_due(DATA_DIR, found.get("customer_id"))
             try:
                 _referrer = _loy.get_referrer(DATA_DIR, found.get("customer_id"))
-                if _referrer:
+                if _referrer and _ref_award:
                     await context.bot.send_message(chat_id=int(_referrer), text="✅ חבר שהבאת הזמין — קיבלת 100 נקודות!\nבדוק ב-/points.")
             except Exception:
                 pass
@@ -3986,7 +3991,7 @@ async def _show_booking_confirm(update, context, via_query=False):
     if context.user_data.get("booking_saved"):
         return
     context.user_data["pending_confirm"] = True
-    _kb = _M([[_B("YES", callback_data="confirm_booking_yes"), _B("NO", callback_data="confirm_booking_no")]])
+    _kb = _M([[_B("✅ אשר", callback_data="confirm_booking_yes"), _B("❌ בטל", callback_data="confirm_booking_no")]])
     _txt = _booking_summary_text(context.user_data)
     if via_query and getattr(update, "callback_query", None):
         await update.callback_query.message.reply_text(_txt, reply_markup=_kb)
@@ -4002,6 +4007,7 @@ async def _save_booking_and_notify_owner(update, context, status="PENDING_APPROV
         except Exception as _e:
             raise RuntimeError("BOOKINGS_CORRUPT_REFUSE_SAVE: " + str(_e))
     _ud = dict(context.user_data)
+    _ud["customer_id"] = update.effective_user.id if getattr(update, "effective_user", None) else 0  # CUSTOMER_ID_BEFORE_SUMMARY
     _nid = 1 + max([int(b.get("id", 0)) for b in bookings if str(b.get("id")).isdigit()] or [0])
     _oid_raw0 = str(_ud.get("caravan_id", "") or _ud.get("owner_id", ""))
     if not _oid_raw0.isdigit():
@@ -4015,7 +4021,6 @@ async def _save_booking_and_notify_owner(update, context, status="PENDING_APPROV
     _ud["receipt_file_id"] = _ud.get("payment_proof_photo")
     _ud["receipt_type"] = _ud.get("payment_proof_type")
     _ud["status"] = status
-    _ud["customer_id"] = update.effective_user.id if getattr(update, "effective_user", None) else 0
     bookings.append(_ud)
     if not _exec_save("bookings.json", bookings):
         raise RuntimeError("BOOKINGS_SAVE_FAILED")
@@ -4233,3 +4238,7 @@ if __name__ == "__main__":
 # PATCH6B_APPLIED
 
 # PATCH6C_APPLIED
+
+# BTN_HEBREW_APPLIED
+
+# PATCH8B_APPLIED
