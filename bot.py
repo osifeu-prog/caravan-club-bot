@@ -2909,31 +2909,35 @@ _WIZ_PAY_LABELS = {"bit": "ביט", "bank": "העברה בנקאית", "card": "
 
 def _wiz_pay_kb(selected):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
-    keys = ["bit", "bank", "card", "ton", "usdt", "Bybit", "Binance", "metamask", "cash", "wallet"]
+    keys = ["bit", "bank", "card", "ton", "usdt", "bybit", "binance", "metamask", "cash", "wallet"]
     rows = []
     for i in range(0, len(keys), 2):
         row = []
         for k in keys[i:i+2]:
             mark = "✅" if k in selected else "⬜"
-            row.append(_B(f"{mark} {_WIZ_PAY_LABELS[k]}", callback_data=f"wiz_paym_{k}"))
+            row.append(_B(f"{mark} {_WIZ_PAY_LABELS.get(k, k)}", callback_data=f"wiz_paym_{k}"))
         rows.append(row)
     rows.append([_B("✅ סיימתי — שמור", callback_data="wiz_pay_done"), _B("⏭ דלג בינתיים", callback_data="wiz_skip_pay")])
     return _M(rows)
 
 async def wiz_pay_toggle(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
-    key = q.data.replace("wiz_paym_", "")
-    sel = list(context.user_data.get("wiz_pay_methods") or [])
+    key = q.data.replace("wiz_paym_", "").strip().lower()
+    sel = [str(_s).strip().lower() for _s in (context.user_data.get("wiz_pay_methods") or [])]
     if key in sel:
         sel.remove(key)
     else:
         sel.append(key)
     context.user_data["wiz_pay_methods"] = sel
     names = ", ".join(_WIZ_PAY_LABELS.get(k, k) for k in sel) or "עוד לא נבחר"
+    _kb = _wiz_pay_kb(sel)
     try:
-        await q.edit_message_reply_markup(reply_markup=_wiz_pay_kb(sel))
+        await q.edit_message_reply_markup(reply_markup=_kb)
     except Exception:
-        await q.message.reply_text("⚠️ לחצת על מקלדת ישנה. השתמש רק במקלדת האחרונה למטה:", reply_markup=_wiz_pay_kb(sel))
+        try:
+            await q.answer("\u26a0\ufe0f \u05d1\u05e2\u05d9\u05d4 \u05d6\u05de\u05e0\u05d9\u05ea \u05d1\u05de\u05e7\u05dc\u05d3\u05ea - \u05e0\u05e1\u05d4 \u05e9\u05d5\u05d1")
+        except Exception:
+            pass
     return 203
 
 def _wiz_save_owner(uid, context, pay_methods, pay_override=None):
@@ -3033,6 +3037,47 @@ async def post_init(app):
 
 from ops_observability import delbooking_callback as _ops_delbooking_cb, delbooking_cmd as _ops_delbooking_cmd, error_handler as _ops_error_handler, health_cmd as _ops_health_cmd, log_operation as _ops_log_op
 
+
+
+def _format_error_context(update, context) -> str:
+    import json as _json
+    parts = []
+    ud = getattr(context, "user_data", None) or {}
+    chat_id = getattr(update.effective_chat, "id", None) if update and getattr(update, "effective_chat", None) else None
+    user_id = getattr(update.effective_user, "id", None) if update and getattr(update, "effective_user", None) else None
+    conv_states = []
+    try:
+        from telegram.ext import ConversationHandler as _CH
+        handlers_map = getattr(getattr(context, "application", None), "handlers", {}) or {}
+        for _grp, _hl in handlers_map.items():
+            for _h in (_hl or []):
+                if isinstance(_h, _CH):
+                    for _k, _st in (getattr(_h, "_conversations", {}) or {}).items():
+                        if chat_id is not None and isinstance(_k, tuple) and chat_id in _k:
+                            conv_states.append(f"g{_grp}:{_st}")
+    except Exception:
+        pass
+    wiz_stage = "none"
+    if ud.get("wiz_started"):
+        if ud.get("wiz_desc") is not None: wiz_stage = "pay_203"
+        elif ud.get("wiz_amenities") is not None: wiz_stage = "desc_208"
+        elif ud.get("wiz_size") is not None: wiz_stage = "amenities_207"
+        elif ud.get("wiz_beds") is not None: wiz_stage = "size_206"
+        elif ud.get("wiz_passengers") is not None: wiz_stage = "beds_205"
+        elif ud.get("wiz_price") is not None: wiz_stage = "passengers_204"
+        elif ud.get("wiz_name") is not None: wiz_stage = "price_202"
+        else: wiz_stage = "started_200_201"
+    interesting = {}
+    for _k, _v in ud.items():
+        _ks = str(_k)
+        if _ks.startswith("_"): continue
+        if _ks.startswith("wiz_") or _ks in {"caravan_id", "caravan_name", "booking_id", "dates", "pickup", "payment", "people", "addons", "edit_field", "edit_cid"}:
+            interesting[_ks] = _v
+    _prev = _json.dumps(interesting, ensure_ascii=False, default=str)
+    if len(_prev) > 500: _prev = _prev[:497] + "..."
+    parts.append(f"conv={','.join(conv_states) if conv_states else 'none'} | wiz={wiz_stage}")
+    parts.append(f"user_data={_prev}")
+    return "\n".join(parts)
 
 async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE):
     return await _ops_error_handler(update, context)
