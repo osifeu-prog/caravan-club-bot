@@ -2211,7 +2211,8 @@ async def my_caravan_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         _extra2 += f"\n🎁 מבצע: {_promo2}"
     if _long2:
         _extra2 += f"\n📅 השכרה ארוכה: {_long2}"
-    txt = f"🏠 הפרופיל שלי - {o.get('name','')}{_extra2}\n\n📸 תמונות: {len(o.get('photos', []))}\n📞 טלפון: {o.get('phone','- לא הוגדר -')}\n💳 ביט: {pay.get('bit','-')}\n💳 ארנק: {pay.get('wallet','-')}\n💳 TON: {pay.get('ton','-')}\n💰 אמצע שבוע: {o.get('price_mid')} ₪ | סופש: {o.get('price_weekend')} ₪\n👥 נוסעים: {o.get('passengers','-')} | 🛏️ מיטות: {o.get('beds','-')} | 📏 גודל: {o.get('size','-')}\n📝 תיאור: {o.get('desc','- לא הוגדר -')[:120]}"
+    _op = "✅ קיימת" if o.get("owner_photo") else "❌ חסרה - לחץ על 👤 תמונת פרופיל בעלים"
+    txt = f"🏠 הפרופיל שלי - {o.get('name','')}{_extra2}\n\n👤 תמונת פרופיל בעלים: {_op}\n📸 תמונות: {len(o.get('photos', []))}\n📞 טלפון: {o.get('phone','- לא הוגדר -')}\n💳 ביט: {pay.get('bit','-')}\n💳 ארנק: {pay.get('wallet','-')}\n💳 TON: {pay.get('ton','-')}\n💰 אמצע שבוע: {o.get('price_mid')} ₪ | סופש: {o.get('price_weekend')} ₪\n👥 נוסעים: {o.get('passengers','-')} | 🛏️ מיטות: {o.get('beds','-')} | 📏 גודל: {o.get('size','-')}\n📝 תיאור: {o.get('desc','- לא הוגדר -')[:120]}"
     kb = _M([[_B("👤 תמונת פרופיל בעלים", callback_data="edit_owner_photo")], [_B("📸 הוסף תמונות", callback_data="edit_photos")], [_B("📞 טלפון", callback_data="edit_phone"), _B("💳 ביט", callback_data="edit_bit")], [_B("💳 ארנק טלגרם", callback_data="edit_wallet"), _B("💳 TON", callback_data="edit_ton")], [_B("💰 מחיר אמצע שבוע", callback_data="edit_price_mid"), _B("💰 מחיר סופש", callback_data="edit_price_weekend")], [_B("👥 נוסעים", callback_data="edit_passengers"), _B("🛏️ מיטות", callback_data="edit_beds"), _B("📏 גודל", callback_data="edit_size")], [_B("🏦 חשבון בנק", callback_data="edit_bank")], [_B("📝 תיאור", callback_data="edit_desc")], [_B("🎁 מבצע", callback_data="edit_promo"), _B("📅 השכרה ארוכה", callback_data="edit_long_term")], [_B("👁️ תצוגה מקדימה כלקוח", callback_data=f"choose_{oid}")]])
     await update.message.reply_text(txt, reply_markup=kb)
 
@@ -2390,6 +2391,14 @@ async def edit_save_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     owners[oid] = o
     save_owners(owners)
     await update.message.reply_text(f"✅ תמונה נשמרה! עכשיו יש {len(o['photos'])} תמונות.\nשלח עוד תמונה או /done לסיום.")
+    return EDIT_PHOTO
+
+async def edit_photo_text_hint(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    _f = context.user_data.get("edit_field", "photos")
+    if _f == "owner_photo":
+        await update.message.reply_text("👤 שלח תמונת פרופיל כבעלים - תמונה, לא טקסט.\nלביטול: /done")
+    else:
+        await update.message.reply_text("📸 שלח תמונות אחת אחת, או /done לסיום.")
     return EDIT_PHOTO
 
 async def edit_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -3837,7 +3846,7 @@ def main():
     app.add_handler(CommandHandler("reviews", reviews_cmd))
     app.add_handler(CommandHandler("my_caravan", my_caravan_cmd))
     app.add_handler(CallbackQueryHandler(my_caravan_cb, pattern="^owner_panel_btn$"))
-    app.add_handler(ConversationHandler(entry_points=[CallbackQueryHandler(edit_start, pattern="^edit_")], states={EDIT_VALUE: [MessageHandler(filters.TEXT & ~filters.COMMAND, edit_save_text)], EDIT_CONFIRM: [CallbackQueryHandler(confirm_edit_cb, pattern="^confirm_edit$"), CallbackQueryHandler(cancel_edit_cb, pattern="^cancel_edit$")], EDIT_PHOTO: [MessageHandler(filters.PHOTO, edit_save_photo), CommandHandler("done", edit_done)]}, fallbacks=[CommandHandler("cancel", cancel), CommandHandler("done", edit_done)], per_chat=True, per_user=True, per_message=False))
+    app.add_handler(ConversationHandler(entry_points=[CallbackQueryHandler(edit_start, pattern="^edit_")], states={EDIT_VALUE: [MessageHandler(filters.TEXT & ~filters.COMMAND, edit_save_text)], EDIT_CONFIRM: [CallbackQueryHandler(confirm_edit_cb, pattern="^confirm_edit$"), CallbackQueryHandler(cancel_edit_cb, pattern="^cancel_edit$")], EDIT_PHOTO: [MessageHandler(filters.PHOTO, edit_save_photo), MessageHandler(filters.TEXT & ~filters.COMMAND, edit_photo_text_hint), CommandHandler("done", edit_done)]}, fallbacks=[CommandHandler("cancel", cancel), CommandHandler("done", edit_done)], per_chat=True, per_user=True, per_message=False))
     app.add_handler(CallbackQueryHandler(review_stars_cb, pattern="^review_stars_"))
     app.add_handler(CallbackQueryHandler(review_start_cb, pattern="^review_[0-9]+$"))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, review_text_msg))
