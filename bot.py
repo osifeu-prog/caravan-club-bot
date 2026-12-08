@@ -3778,7 +3778,7 @@ def _load_support_threads():
 def _save_support_threads(d):
     try:
         import json as _j
-        atomic_write_json(_support_threads_path(), d)
+        atomic_write_json(_support_threads_path(), d, backup=True)
     except Exception:
         pass
 
