@@ -1129,7 +1129,7 @@ async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     log_event(update.effective_user.id if update.effective_user else 0, 'callback', q.data, 'PAYMENT')
     if context.user_data.get("payment"):
-        await q.message.reply_text(f"כבר בחרת: {context.user_data['payment']} ✅ שלח תמונה אחת של האסמכתא לסגירה.")
+        await q.answer("כבר בחרת - שלח תמונה אחת של האסמכתא", show_alert=False)
         return PAYMENT
     _map = {"pay_bit": "ביט", "pay_card": "כרטיס", "pay_bank": "העברה בנקאית", "pay_stars": "Stars", "pay_wallet": "ארנק טלגרם", "pay_ton": "TON", "pay_usdt": "USDT", "pay_bybit": "Bybit", "pay_binance": "Binance", "pay_metamask": "MetaMask", "pay_cash": "מזומן באיסוף"}
     method = _map.get(q.data, q.data)
@@ -2888,6 +2888,10 @@ async def whereami_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("\n".join(lines), reply_markup=_M(kb_rows) if kb_rows else None)
 
 async def trail_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    _uid = update.effective_user.id if update.effective_user else None
+    if _uid not in (7757102350,):
+        await update.message.reply_text("🧭 איפה אני? /whereami • /start • /continue • /cancel")
+        return
     msg = getattr(update, "effective_message", None)
     if not msg:
         return
@@ -4009,7 +4013,6 @@ def main():
     app.add_handler(CommandHandler("coowner", coowner_cmd))
     app.add_handler(CommandHandler("suggest", suggest_cmd))
     app.add_handler(CommandHandler("owners", owners_list_cmd))
-    app.add_handler(ConversationHandler(entry_points=[CommandHandler("owner", owner_cmd)], states={100: [MessageHandler(filters.TEXT & ~filters.COMMAND, owner_register_name)]}, fallbacks=[CommandHandler("cancel", cancel)]))
     app.add_handler(ConversationHandler(entry_points=[CommandHandler("addphoto", addphoto_cmd)], states={99: [MessageHandler(filters.PHOTO, on_admin_photo)]}, fallbacks=[CommandHandler("cancel", cancel)]))
     app.add_handler(rot)
     _o = load_owners()
