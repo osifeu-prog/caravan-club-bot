@@ -2262,6 +2262,25 @@ def _validate_value(field, val):
         if len(val.strip()) > 500:
             return False, "❌ תיאור ארוך מדי - עד 500 תווים"
         return True, ""
+    if field == "ton":
+        v = str(val).strip()
+        if " " in v or len(v) != 48 or not (v.startswith("UQ") or v.startswith("EQ")):
+            return False, "❌ זו לא כתובת TON. כתובת TON היא 48 תווים שמתחילה ב-UQ או EQ, בלי רווחים. שלח כתובת או /cancel לביטול"
+        return True, ""
+    if field == "wallet":
+        v = str(val).strip()
+        if v.startswith("@"):
+            if len(v) < 6:
+                return False, "❌ שם משתמש לא תקין. שלח @שם_משתמש או כתובת TON (UQ...), או /cancel לביטול"
+            return True, ""
+        if " " in v or len(v) != 48 or not (v.startswith("UQ") or v.startswith("EQ")):
+            return False, "❌ ארנק לא תקין. שלח @שם_משתמש או כתובת TON (UQ...), או /cancel לביטול"
+        return True, ""
+    if field == "bank":
+        v = str(val).strip()
+        if "," not in v or len(v) < 10:
+            return False, "❌ פרטי בנק חייבים להיות בפורמט: בנק, סניף, חשבון, שם בעל החשבון. שלח שוב או /cancel לביטול"
+        return True, ""
     return True, ""
 
 async def edit_save_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
