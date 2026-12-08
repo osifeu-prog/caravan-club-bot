@@ -131,3 +131,12 @@ def award_referral_if_due(data_dir, friend):
     if not referrer:
         return None
     return award(data_dir, referrer, REFERRAL_BONUS, "referral", friend)
+
+def reverse_referral_if_due(data_dir, friend):
+    friend = str(friend)
+    with _lock:
+        entries = _load(data_dir, "points_ledger.json", [])
+        orig = next((e for e in entries if e.get("reason") == "referral" and e.get("ref") == friend), None)
+    if not orig:
+        return None
+    return award(data_dir, orig["uid"], -orig["delta"], "referral_reversed", friend)

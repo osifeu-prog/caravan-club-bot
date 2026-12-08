@@ -1161,8 +1161,8 @@ async def on_payment_proof(update, context):
     else:
         context.user_data["payment_proof_photo"] = None
         context.user_data["payment_proof_type"] = "unknown"
-    await _auto_finish_booking(update, context)
-    return PAYMENT
+    await _show_booking_confirm(update, context)
+    return ConversationHandler.END
 
 async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
@@ -1185,7 +1185,14 @@ async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
             _kb = _M2([[_B2("📖 מדריך שליחה בארנק טלגרם - למשתמשים חדשים", callback_data="wallet_guide_btn")]])
         await q.message.reply_text(f"✅ בחרת תשלום: {method}\nשלח כאן תמונה אחת של האסמכתא לסגירת ההזמנה (בלי לכתוב 'שילמתי').\n\n{CANCEL_RULES}", reply_markup=_kb)
         return PAYMENT
-    # מזומן - שומרים הזמנה מיד
+    # מזומן - אישור לפני שמירה
+    if context.user_data.get("booking_saved"):
+        return ConversationHandler.END
+    if context.user_data.get("pending_confirm"):
+        return ConversationHandler.END
+    await _show_booking_confirm(update, context, via_query=True)
+    return ConversationHandler.END
+    # מזומן - שומרים הזמנה מיד (dead code)
     bookings = []
     if os.path.exists(DP("bookings.json")):
         bookings = json.load(open(DP("bookings.json"), encoding="utf-8"))
@@ -1218,7 +1225,16 @@ async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("🏦 בחרת העברה בנקאית.\nשלח כאן צילום מסך של ההעברה + המילה: שילמתי")
         return PAYMENT
     context.user_data["payment"] = _txt if context.user_data.get("payment") != "העברה בנקאית" else context.user_data.get("payment")
-    # Save booking
+    # אישור לפני שמירה
+    if context.user_data.get("booking_saved"):
+        await update.message.reply_text("ההזמנה כבר נקלטה.")
+        return ConversationHandler.END
+    if context.user_data.get("pending_confirm"):
+        await update.message.reply_text("ממתין לאישור שלך - לחץ YES / NO למעלה.")
+        return ConversationHandler.END
+    await _show_booking_confirm(update, context)
+    return ConversationHandler.END
+    # Save booking (dead code)
     bookings = []
     if os.path.exists(DP("bookings.json")):
         bookings = json.load(open(DP("bookings.json"), encoding="utf-8"))
@@ -1248,9 +1264,7 @@ async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def on_admin_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     log_event(update.effective_user.id if update.effective_user else 0, 'callback', q.data, 'ADMIN_DECISION')
-    if not is_admin(update.effective_user.id):
-        await q.message.reply_text("אין גישה.")
-        return
+    pass  # PATCH3_APPLIED - permission checked after booking load
     data = q.data
     is_approve = data.startswith("approve_")
     try:
@@ -1269,14 +1283,31 @@ async def on_admin_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not found:
         await q.message.reply_text(f"הזמנה #{bid} לא נמצאה.")
         return
-    if found.get("status") in ("approved", "rejected", "CONFIRMED", "REJECTED"):
+    _actor = update.effective_user.id if update.effective_user else 0
+    _is_owner = str(found.get("caravan_id") or found.get("owner_id") or "") == str(_actor)
+    if not is_admin(_actor) and not _is_owner:
+        await q.message.reply_text("אין גישה - רק בעל הקרוואן או אדמין.")
+        return
+    _prev = str(found.get("status") or "").lower()
+    _target = "approved" if is_approve else "rejected"
+    if _prev == _target or (_prev == "confirmed" and is_approve):
         await q.message.reply_text(f"הזמנה #{bid} כבר הוכרעה: {found.get('status')}. מתעלם מלחיצה כפולה.")
         return
+    if _prev == "rejected" and is_approve:
+        await q.message.reply_text("הזמנה שנדחתה לא ניתנת לאישור מחדש. יש ליצור הזמנה חדשה.")
+        return
+    _was_approved = _prev in ("approved", "confirmed")
     found["status"] = "approved" if is_approve else "rejected"
     try:
         await q.edit_message_reply_markup(reply_markup=None)
     except Exception: pass
     atomic_write_json(DP("bookings.json"), bookings, backup=True)
+    if (not is_approve) and _was_approved:
+        try:
+            import loyalty as _loy2
+            _loy2.reverse_booking(DATA_DIR, found)
+        except Exception as _le2:
+            print(f"LOYALTY_REVERSE_FAILED bid={bid}: {type(_le2).__name__}: {_le2}")
     if is_approve:
         await q.message.reply_text(f"✅ הזמנה #{bid} אושרה!\nהלקוח יקבל הודעה.")
     else:
@@ -3945,6 +3976,98 @@ async def _noop_cb(update, context):
     except Exception:
         pass
 
+def _booking_summary_text(ud):
+    try:
+        return format_admin_card(0, ud, "BOOKING SUMMARY")
+    except Exception:
+        return str(ud.get("caravan_name", ""))
+async def _show_booking_confirm(update, context, via_query=False):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    if context.user_data.get("booking_saved"):
+        return
+    context.user_data["pending_confirm"] = True
+    _kb = _M([[_B("YES", callback_data="confirm_booking_yes"), _B("NO", callback_data="confirm_booking_no")]])
+    _txt = _booking_summary_text(context.user_data)
+    if via_query and getattr(update, "callback_query", None):
+        await update.callback_query.message.reply_text(_txt, reply_markup=_kb)
+    elif getattr(update, "message", None):
+        await update.message.reply_text(_txt, reply_markup=_kb)
+async def _save_booking_and_notify_owner(update, context, status="PENDING_APPROVAL"):
+    import json as _j, os as _o
+    if not context.user_data.get("pending_confirm"):
+        raise RuntimeError("NO_PENDING_CONFIRM_REFUSE_SAVE")
+    bookings = []
+    if _o.path.exists(DP("bookings.json")):
+        try: bookings = _j.load(open(DP("bookings.json"), encoding="utf-8"))
+        except Exception as _e:
+            raise RuntimeError("BOOKINGS_CORRUPT_REFUSE_SAVE: " + str(_e))
+    _ud = dict(context.user_data)
+    _nid = 1 + max([int(b.get("id", 0)) for b in bookings if str(b.get("id")).isdigit()] or [0])
+    _oid_raw0 = str(_ud.get("caravan_id", "") or _ud.get("owner_id", ""))
+    if not _oid_raw0.isdigit():
+        raise RuntimeError("OWNER_NOT_FOUND_REFUSE_SAVE")
+    _owner_rec = load_owners().get(_oid_raw0)  # PATCH5_APPLIED
+    if _owner_rec is None:
+        raise RuntimeError("OWNER_NOT_FOUND_REFUSE_SAVE")
+    if _owner_rec.get("approved") is False:
+        raise RuntimeError("OWNER_NOT_APPROVED_REFUSE_SAVE")
+    _ud["id"] = _nid
+    _ud["receipt_file_id"] = _ud.get("payment_proof_photo")
+    _ud["receipt_type"] = _ud.get("payment_proof_type")
+    _ud["status"] = status
+    _ud["customer_id"] = update.effective_user.id if getattr(update, "effective_user", None) else 0
+    bookings.append(_ud)
+    if not _exec_save("bookings.json", bookings):
+        raise RuntimeError("BOOKINGS_SAVE_FAILED")
+    context.user_data["booking_saved"] = True  # PATCH4_APPLIED
+    _oid_raw = str(_ud.get("caravan_id", "") or _ud.get("owner_id", ""))
+    _oid = None
+    try:
+        if str(_oid_raw) in load_owners():
+            _oid = int(_oid_raw)
+    except Exception as _oe:
+        print(f"OWNER_LOOKUP_FAILED nid={_nid} {type(_oe).__name__}: {_oe}")
+    if _oid is None:
+        print(f"NO_NOTIFY_TARGET nid={_nid} raw={_oid_raw!r} - booking saved, owner NOT notified")
+        if ADMIN_ID:
+            try:
+                await context.bot.send_message(chat_id=int(ADMIN_ID), text=f"⚠️ הזמנה #{_nid} נשמרה אך הבעלים (id={_oid_raw!r}) לא נמצא ב-owners.json. בדוק ידנית.")
+            except Exception as _ae:
+                print(f"ADMIN_FALLBACK_NOTIFY_FAILED nid={_nid} {type(_ae).__name__}: {_ae}")
+        return _nid
+    _txt2 = _booking_summary_text(_ud)
+    try:
+        from telegram import InlineKeyboardButton as _B2, InlineKeyboardMarkup as _M2
+        _kb2 = _M2([[_B2("APPROVE", callback_data="approve_" + str(_nid)), _B2("REJECT", callback_data="reject_" + str(_nid))]])
+        await context.bot.send_message(chat_id=_oid, text=_txt2, reply_markup=_kb2)
+    except Exception as _se:
+        print(f"OWNER_NOTIFY_FAILED nid={_nid} oid={_oid} {type(_se).__name__}: {_se}")
+    if ADMIN_ID and _ud.get("payment_proof_photo"):
+        try:
+            if _ud.get("payment_proof_type") == "document":
+                await context.bot.send_document(ADMIN_ID, _ud["payment_proof_photo"], caption=f"🧾 קבלה להזמנה #{_nid}")
+            else:
+                await context.bot.send_photo(ADMIN_ID, _ud["payment_proof_photo"], caption=f"🧾 קבלה להזמנה #{_nid}")
+        except Exception as _pe:
+            print(f"RECEIPT_FORWARD_FAILED nid={_nid} {type(_pe).__name__}: {_pe}")
+    return _nid
+async def on_booking_confirm(update, context):
+    q = update.callback_query
+    await q.answer()
+    _yes = q.data == "confirm_booking_yes"
+    if not _yes:
+        context.user_data.pop("pending_confirm", None)
+        await q.message.reply_text("Cancelled. No booking saved.")
+        return
+    try:
+        _nid = await _save_booking_and_notify_owner(update, context)
+    except RuntimeError as _e:
+        await q.message.reply_text("Booking refused: " + str(_e))
+        return
+    context.user_data.pop("pending_confirm", None)
+    context.user_data["booking_saved"] = True
+    await q.message.reply_text("Booking saved #" + str(_nid) + " - waiting for owner.")
+
 def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
@@ -4021,6 +4144,7 @@ def main():
     app.add_handler(CallbackQueryHandler(search_cmd, pattern="^search_menu$"))
     app.add_handler(CallbackQueryHandler(search_dates_cb, pattern="^search_dates_"))
     app.add_handler(CallbackQueryHandler(search_filter_cb, pattern="^search_"))
+    app.add_handler(CallbackQueryHandler(on_booking_confirm, pattern="^confirm_booking_"))
     app.add_handler(CallbackQueryHandler(on_admin_decision, pattern="^(approve_|reject_)"))
     app.add_handler(CommandHandler("health", health_cmd))
     app.add_handler(CommandHandler("user_snapshot", user_snapshot_cmd))
@@ -4105,3 +4229,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+# PATCH6B_APPLIED
+
+# PATCH6C_APPLIED
