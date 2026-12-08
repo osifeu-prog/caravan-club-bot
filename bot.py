@@ -4039,6 +4039,89 @@ async def on_booking_confirm(update, context):
     context.user_data["booking_saved"] = True
     await q.message.reply_text("Booking saved #" + str(_nid) + " - waiting for owner.")
 
+async def audit_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    uid = update.effective_user.id if update.effective_user else 0
+    if not is_admin(uid):
+        await update.message.reply_text("\u05e8\u05e7 \u05d0\u05d3\u05de\u05d9\u05df.")
+        return
+    import json as _j
+    def _load(f, default):
+        try:
+            return _j.load(open(DP(f), encoding="utf-8"))
+        except Exception:
+            return default
+    bookings = _load("bookings.json", [])
+    ledger = _load("points_ledger.json", [])
+    referrals = _load("referrals.json", {})
+    owners = _load("owners.json", {})
+    if not isinstance(bookings, list): bookings = []
+    if not isinstance(ledger, list): ledger = []
+    if not isinstance(referrals, dict): referrals = {}
+    if not isinstance(owners, dict): owners = {}
+    checks = []
+    for b in bookings:
+        if str(b.get("status", "")).lower() in ("approved", "confirmed"):
+            bid = str(b.get("id", ""))
+            cust = str(b.get("customer_id", ""))
+            found = any(str(e.get("reason")) == "booking" and str(e.get("ref")) == bid and str(e.get("uid")) == cust for e in ledger)
+            if not found:
+                checks.append(("FAIL", "#" + bid + " approved \u05dc\u05dc\u05d0 +booking ledger"))
+            else:
+                checks.append(("PASS", "#" + bid + " approved + ledger"))
+    for b in bookings:
+        bid = str(b.get("id", ""))
+        if str(b.get("status", "")).lower() == "rejected":
+            has_b = any(str(e.get("reason")) == "booking" and str(e.get("ref")) == bid for e in ledger)
+            has_r = any(str(e.get("reason")) == "booking_reversed" and str(e.get("ref")) == bid for e in ledger)
+            if has_b and not has_r:
+                checks.append(("FAIL", "#" + bid + " rejected \u05dc\u05dc\u05d0 booking_reversed"))
+            elif has_b and has_r:
+                checks.append(("PASS", "#" + bid + " rejected + \u05d4\u05d9\u05e4\u05d5\u05da"))
+    b_ids = {str(b.get("id", "")) for b in bookings}
+    for e in ledger:
+        if str(e.get("reason")) in ("booking", "booking_reversed"):
+            if str(e.get("ref")) not in b_ids:
+                checks.append(("FAIL", "ledger \u05d9\u05ea\u05d5\u05dd ref=" + str(e.get("ref"))))
+    seen_ref = set()
+    for e in ledger:
+        if str(e.get("reason")) == "referral":
+            k = (str(e.get("uid")), str(e.get("ref")))
+            if k in seen_ref:
+                checks.append(("FAIL", "referral \u05db\u05e4\u05d5\u05dc uid=" + str(e.get("uid"))))
+            seen_ref.add(k)
+    if seen_ref:
+        checks.append(("PASS", str(len(seen_ref)) + " referrals \u05d9\u05d9\u05d7\u05d5\u05d3\u05d9\u05d9\u05dd"))
+    for b in bookings:
+        if not b.get("customer_id"):
+            checks.append(("FAIL", "#" + str(b.get("id")) + " \u05d7\u05e1\u05e8 customer_id"))
+    for b in bookings:
+        cid = str(b.get("caravan_id", "") or "")
+        if cid and cid.isdigit() and cid not in owners:
+            checks.append(("FAIL", "#" + str(b.get("id")) + " caravan_id=" + cid + " \u05dc\u05d0 \u05d1-owners"))
+    junk_in_new = 0
+    for b in bookings:
+        if b.get("pending_confirm") or b.get("_pay_msg_sent") or b.get("deposit_handled"):
+            junk_in_new += 1
+    if junk_in_new:
+        checks.append(("WARN", str(junk_in_new) + " \u05d4\u05d6\u05de\u05e0\u05d5\u05ea \u05e2\u05dd JUNK fields"))
+    else:
+        checks.append(("PASS", "\u05d0\u05d9\u05df JUNK fields"))
+    passes = sum(1 for c in checks if c[0] == "PASS")
+    fails = sum(1 for c in checks if c[0] == "FAIL")
+    warns = sum(1 for c in checks if c[0] == "WARN")
+    out = []
+    out.append("\U0001F50D AUDIT - " + str(passes) + " PASS / " + str(fails) + " FAIL / " + str(warns) + " WARN")
+    out.append("")
+    for kind, msg in checks:
+        icon = "\u2705" if kind == "PASS" else ("\u274C" if kind == "FAIL" else "\u26A0\uFE0F")
+        out.append(icon + " " + msg)
+    out.append("")
+    status = "\u2705 \u05e0\u05e7\u05d9" if fails == 0 else "\u274C \u05d3\u05d5\u05e8\u05e9 \u05d8\u05d9\u05e4\u05d5\u05dc"
+    out.append("\u05e1\u05d8\u05d8\u05d5\u05e1: " + status)
+    txt = chr(10).join(out)
+    for i in range(0, len(txt), 3500):
+        await update.message.reply_text(txt[i:i+3500])
+
 def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
@@ -4080,6 +4163,7 @@ def main():
     app.add_handler(CommandHandler("events", events_cmd))
     app.add_handler(CommandHandler("setdeposit", setdeposit_cmd))
     app.add_handler(CommandHandler("exec", exec_cmd))
+    app.add_handler(CommandHandler("audit", audit_cmd))
     app.add_handler(CallbackQueryHandler(exec_cb, pattern="^exec_"))
     app.add_handler(CommandHandler("help", help_cmd))
     app.add_handler(CommandHandler("my_bookings", my_bookings_cmd))
@@ -4217,3 +4301,5 @@ if __name__ == "__main__":
 
 # PATCH12_APPLIED
 
+
+# AUDIT_APPLIED
