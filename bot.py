@@ -320,12 +320,182 @@ def _link_ref_from_start(uid, arg):
         return False
 
 
+
+_BETA_LOCK = __import__("threading").RLock()
+_BETA_INITIAL_MEMBERS = ["7757102350", "5010371391"]
+_BETA_CAP = 20
+_BETA_ROUND = 1
+
+def _beta_load_unlocked():
+    import json as _beta_json
+    import os as _beta_os
+
+    _path = DP("beta.json")
+
+    if not _beta_os.path.exists(_path):
+        _state = {
+            "round": _BETA_ROUND,
+            "cap": _BETA_CAP,
+            "members": list(_BETA_INITIAL_MEMBERS),
+            "waitlist": [],
+        }
+
+        # Initial participants receive the same one-time beta award.
+        import loyalty as _beta_loyalty
+        for _uid in _BETA_INITIAL_MEMBERS:
+            _beta_loyalty.award(
+                DATA_DIR, _uid, 5, "beta_entry", "beta_round1"
+            )
+
+        atomic_write_json(_path, _state)
+        return _state
+
+    with open(_path, "r", encoding="utf-8") as _file:
+        _state = _beta_json.load(_file)
+
+    if not isinstance(_state, dict):
+        raise TypeError("BETA_INVALID_ROOT")
+    if type(_state.get("round")) is not int or _state["round"] != _BETA_ROUND:
+        raise ValueError("BETA_INVALID_ROUND")
+    if type(_state.get("cap")) is not int or _state["cap"] != _BETA_CAP:
+        raise ValueError("BETA_INVALID_CAP")
+
+    _members = _state.get("members")
+    _waitlist = _state.get("waitlist")
+
+    if not isinstance(_members, list) or not isinstance(_waitlist, list):
+        raise TypeError("BETA_INVALID_LISTS")
+
+    for _collection in (_members, _waitlist):
+        if any(not isinstance(_uid, str) or not _uid.isdigit() for _uid in _collection):
+            raise TypeError("BETA_INVALID_UID")
+
+    if len(set(_members)) != len(_members):
+        raise ValueError("BETA_DUPLICATE_MEMBER")
+    if len(set(_waitlist)) != len(_waitlist):
+        raise ValueError("BETA_DUPLICATE_WAITLIST")
+    if set(_members).intersection(_waitlist):
+        raise ValueError("BETA_MEMBER_IN_WAITLIST")
+    if len(_members) > _BETA_CAP:
+        raise ValueError("BETA_OVER_CAPACITY")
+
+    return _state
+
+
+def _beta_load():
+    with _BETA_LOCK:
+        return _beta_load_unlocked()
+
+
+def _beta_join(uid):
+    _uid = str(uid)
+    if not _uid.isdigit():
+        raise ValueError("BETA_INVALID_UID")
+
+    with _BETA_LOCK:
+        _state = _beta_load()
+        _members = _state["members"]
+        _waitlist = _state["waitlist"]
+
+        if _uid in _members:
+            return "member"
+        if _uid in _waitlist:
+            return "waitlist"
+
+        if len(_members) >= _state["cap"]:
+            _waitlist.append(_uid)
+            atomic_write_json(DP("beta.json"), _state)
+            return "waitlist"
+
+        import loyalty as _beta_loyalty
+        _beta_loyalty.award(
+            DATA_DIR, _uid, 5, "beta_entry", "beta_round1"
+        )
+
+        _members.append(_uid)
+        atomic_write_json(DP("beta.json"), _state)
+        return "joined"
+
+
+async def beta_join_cmd(update, context):
+    _user = update.effective_user
+    _message = update.effective_message
+
+    if not _user or not _message:
+        return
+
+    try:
+        _result = _beta_join(_user.id)
+    except Exception as _error:
+        print(f"BETA_JOIN_FAILED: {type(_error).__name__}: {_error}")
+        await _message.reply_text(
+            "לא ניתן להשלים כרגע את ההצטרפות לבטא. לא בוצעה הרשמה. נסה שוב מאוחר יותר."
+        )
+        return
+
+    if _result == "waitlist":
+        await _message.reply_text(
+            "מכסת הבטא מלאה. נוספת לרשימת ההמתנה. לא נרשמת כמשתתף בבטא."
+        )
+        return
+
+    try:
+        register_user(_user)
+    except Exception as _error:
+        print(f"BETA_REGISTER_USER_FAILED: {type(_error).__name__}: {_error}")
+        await _message.reply_text(
+            "ההצטרפות לבטא נשמרה, אך עדכון הפרופיל נכשל. יש לפנות למנהל."
+        )
+        return
+
+    if _result == "joined":
+        await _message.reply_text(
+            "הצטרפת בהצלחה לסבב הבטא הראשון. 5 נקודות בטא נזקפו לחשבונך."
+        )
+    else:
+        await _message.reply_text(
+            "אתה כבר רשום כמשתתף בסבב הבטא הראשון."
+        )
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'START', 'START')
     except Exception:
         pass
     context.user_data.clear()
+    if update.effective_user:
+        try:
+            _beta_uid = str(update.effective_user.id)
+            _beta_users = _exec_load_users()
+
+            if _beta_uid not in _beta_users:
+                _beta_result = _beta_join(_beta_uid)
+                if _beta_result == "waitlist":
+                    await update.effective_message.reply_text(
+                        "מכסת הבטא מלאה. נוספת לרשימת ההמתנה. "
+                        "לא נרשמת כמשתתף בבטא."
+                    )
+                    return
+            else:
+                _beta_state = _beta_load()
+                if _beta_uid not in _beta_state["members"]:
+                    await update.effective_message.reply_text(
+                        "הבטא מיועדת למשתתפים שנרשמו. "
+                        "להצטרפות מפורשת, שלח /beta_join."
+                    )
+                    return
+        except Exception as _beta_error:
+            print(
+                f"BETA_START_GATE_FAILED: "
+                f"{type(_beta_error).__name__}: {_beta_error}"
+            )
+            await update.effective_message.reply_text(
+                "הרישום לבטא אינו זמין כרגע. "
+                "לא ניתן להמשיך עד לבדיקת המערכת."
+            )
+            return
+
     await _cleanup_bad_data()
     try:
         if update.effective_user and context.args:
@@ -4284,6 +4454,7 @@ def main():
     app.add_error_handler(error_handler)
     _ops_log_op('bot_startup_hooks_registered')
     app.add_handler(CommandHandler("funnel", funnel_cmd))
+    app.add_handler(CommandHandler("beta_join", beta_join_cmd))
     app.add_handler(_ChatMemberHandler(_track_chat_member_update, _ChatMemberHandler.CHAT_MEMBER))
     app.add_handler(_ChatMemberHandler(_track_chat_member_update, _ChatMemberHandler.MY_CHAT_MEMBER))
 
