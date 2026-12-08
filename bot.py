@@ -327,7 +327,13 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _cleanup_bad_data()
     try:
         if update.effective_user and context.args:
-            _link_ref_from_start(update.effective_user.id, context.args[0])
+            _linked = _link_ref_from_start(update.effective_user.id, context.args[0])
+            if _linked:
+                _ref_id = str(context.args[0])[4:].strip()
+                try:
+                    await context.bot.send_message(chat_id=int(_ref_id), text="🎉 חבר חדש הצטרף דרך הקישור שלך!\nכשההזמנה הראשונה שלו תאושר — תקבל 100 נקודות.")
+                except Exception:
+                    pass
     except Exception:
         pass
     try:
@@ -1281,6 +1287,12 @@ async def on_admin_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
             import loyalty as _loy
             _loy.award_booking(DATA_DIR, found)
             _loy.award_referral_if_due(DATA_DIR, found.get("customer_id"))
+            try:
+                _referrer = _loy.get_referrer(DATA_DIR, found.get("customer_id"))
+                if _referrer:
+                    await context.bot.send_message(chat_id=int(_referrer), text="✅ חבר שהבאת הזמין — קיבלת 100 נקודות!\nבדוק ב-/points.")
+            except Exception:
+                pass
         except Exception as _le:
             print(f"LOYALTY_AWARD_FAILED bid={bid}: {type(_le).__name__}: {_le}")
     _cid = found.get("customer_id") or found.get("user_id")

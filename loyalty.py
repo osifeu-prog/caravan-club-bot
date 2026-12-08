@@ -114,6 +114,15 @@ def link_referral(data_dir, friend, referrer):
         return True
 
 
+def get_referrer(data_dir, friend):
+    """Return the referrer uid for a friend, or None."""
+    if friend in (None, ""):
+        return None
+    with _lock:
+        links = _load(data_dir, "referrals.json", {})
+    return links.get(str(friend))
+
+
 def award_referral_if_due(data_dir, friend):
     """100 points to the referrer, once per friend. Call when the friend's booking is approved."""
     with _lock:
