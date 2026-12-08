@@ -18,3 +18,22 @@ blocked.json
 
 users.json
 points.json
+# runtime data - lives in Railway /data volume, never in git
+events.jsonl
+support_threads.json
+favorites.json
+reviews.json
+suggestions.json
+group_members.json
+caravans.json
+backups/
+backups/**
+# local temp / test artefacts
+.pytest_cache/
+_*.py
+_fix_*.py
+_patch_*.py
+_scan_*.py
+_deep_*.py
+_unify_*.py
+_add_*.py
