@@ -160,6 +160,8 @@ async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_T
         await community_cmd(update, context)
     elif txt == "📅 ההזמנות שלי":
         await my_bookings_renter_cmd(update, context)
+    elif txt == "➕ הצטרפות כבעל קרוואן":
+        await owner_wizard_start(update, context)
     elif txt == "🆘 נתקעתי":
         await stuck_help_cmd(update, context)
     else:
@@ -941,11 +943,13 @@ MENU_BUTTONS = [
     ("📅 ההזמנות שלי", "my_bookings"),
     ("👥 קהילה", "community"),
     ("🆘 נתקעתי", "stuck"),
+    ("➕ הצטרפות כבעל קרוואן", "join_owner"),
     ("🏠 הקרוואן שלי", "my_caravan"),
     ("🛠 אדמין", "admin"),
 ]
 MENU_LABELS = [label for label, _key in MENU_BUTTONS]
 MENU_OWNER_ONLY = {"my_caravan"}
+MENU_NON_OWNER_ONLY = {"join_owner"}
 MENU_ADMIN_ONLY = {"admin"}
 
 def get_main_kb(uid):
@@ -961,6 +965,8 @@ def get_main_kb(uid):
     labels = []
     for _label, _key in MENU_BUTTONS:
         if _key in MENU_OWNER_ONLY and not _is_owner:
+            continue
+        if _key in MENU_NON_OWNER_ONLY and _is_owner:
             continue
         if _key in MENU_ADMIN_ONLY and not _is_admin:
             continue
@@ -3439,6 +3445,9 @@ MENU_BUTTON_TEXTS = {
     "👥 קהילה",
     "🏕️ קבוצת בעלים",
     "📅 תאריכים",
+    "➕ הצטרפות כבעל קרוואן",
+    "📅 ההזמנות שלי",
+    "🆘 נתקעתי",
 }
 
 
@@ -3459,8 +3468,9 @@ def _is_menu_button_text(text: str | None) -> bool:
         "🛠️ אדמין",
         "👥 קהילה",
         "🏕️ קבוצת בעלים",
+        "➕ הצטרפות כבעל קרוואן",
     )
-    if any(k in t for k in ("חיפוש", "קרוואנים", "מועדפים", "ביקורות", "הקרוואן שלי", "הפרופיל שלי", "אדמין", "קהילה", "קבוצת בעלים", "תאריכים")):
+    if any(k in t for k in ("חיפוש", "קרוואנים", "מועדפים", "ביקורות", "הקרוואן שלי", "הפרופיל שלי", "אדמין", "קהילה", "קבוצת בעלים", "תאריכים", "הצטרפות כבעל קרוואן", "ההזמנות שלי", "נתקעתי")):
         return True
     return any(t.startswith(pfx) for pfx in prefixes)
 
@@ -4333,7 +4343,7 @@ def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
     app = Application.builder().token(token).post_init(post_init).build()
-    _MENU_RE = r"(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן שלי|הפרופיל שלי|אדמין|קהילה|תאריכים|ההזמנות שלי|נתקעתי)"
+    _MENU_RE = r"(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן שלי|הפרופיל שלי|אדמין|קהילה|תאריכים|ההזמנות שלי|נתקעתי|הצטרפות כבעל קרוואן)"
     _MENU = filters.Regex(_MENU_RE)
     async def _menu_exit(update, context):
         await main_menu_text_handler(update, context)
