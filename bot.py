@@ -685,19 +685,30 @@ async def on_addons(update: Update, context: ContextTypes.DEFAULT_TYPE):
         log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'ADDONS', 'ADDONS')
     except Exception:
         pass
-    context.user_data["addons_raw"] = update.message.text.strip()
-    await update.message.reply_text("פרטים להזמנה - 3 שאלות קצרות:\n1/3 מה השם המלא?\nלדוגמה: ישראל ישראלי")
-    return DETAILS
+    # Patch 7: only addon buttons may change addon selection.
+    await update.message.reply_text(
+        "תוספות בוחרים בכפתורים 👇\nלחץ על מה שאתה רוצה, ובסוף 'סיימתי תוספות'.",
+        reply_markup=_addons_kb(context.user_data.get("addons_selected", []))
+    )
+    return ADDONS_S
 
 async def on_details(update, context):
     try:
         log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'DETAILS', 'DETAILS')
     except Exception:
         pass
-    # שלב 1/3: שם מלא
+    # Patch 7: validate full name; reject questions and arbitrary text.
     name = (update.message.text or "").strip()
-    if not name or "|" in name:
-        await update.message.reply_text("1/3 מה השם המלא?\nשלח שם מלא בלבד, לדוגמה: ישראל ישראלי")
+    _bad = ("?", "!", "|", "[", "]", "{", "}", "<", ">", "@", "#", ":", ";")
+    _words = name.split()
+    _name_ok = (
+        3 <= len(name) <= 50
+        and len(_words) >= 2
+        and not any(c in name for c in _bad)
+        and all(w.replace("-", "").isalpha() for w in _words)
+    )
+    if not _name_ok:
+        await update.message.reply_text("1/3 זה לא נראה כמו שם מלא.\nשלח שם מלא בלבד, לדוגמה: ישראל ישראלי")
         return DETAILS
     context.user_data["details_name"] = name
     await update.message.reply_text("2/3 מה הטלפון?\nשלח מספר טלפון, לדוגמה: 0500000000")
@@ -723,9 +734,9 @@ async def on_details_license(update, context):
     except Exception:
         pass
     # שלב 3/3: רישיון - מאחד ל-details הישן כדי לא לשבור הזמנות קיימות
-    lic = (update.message.text or "").strip()
-    if not lic or len(lic) < 5:
-        await update.message.reply_text("3/3 מספר רישיון קצר מדי. שלח שוב, לדוגמה: 1234567")
+    lic = (update.message.text or "").strip().replace(" ", "").replace("-", "")
+    if not lic.isdigit() or not (7 <= len(lic) <= 9):
+        await update.message.reply_text("3/3 מספר רישיון לא תקין. שלח ספרות בלבד, 7-9 ספרות, לדוגמה: 1234567")
         return DETAILS_LICENSE
     context.user_data["details_license"] = lic
     context.user_data["details"] = f"{context.user_data.get('details_name','')} | {context.user_data.get('details_phone','')} | {lic}"
@@ -1367,24 +1378,17 @@ async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if context.user_data.get("booking_saved"):
         await update.message.reply_text("ההזמנה כבר נקלטה ✅ לא שולחים פעמיים.")
         return ConversationHandler.END
-    _txt = update.message.text.strip()
-    # בנקאי: חובה הוכחה לפני שמירה
-    if context.user_data.get("payment") == "העברה בנקאית" and not context.user_data.get("payment_proof"):
-        if "שילמתי" in _txt:
-            await update.message.reply_text("⏳ לא קיבלתי צילום הוכחת העברה.\nשלח כאן צילום מסך של ההעברה, ואז שוב: שילמתי")
-            return PAYMENT
-        await update.message.reply_text("🏦 בחרת העברה בנקאית.\nשלח כאן צילום מסך של ההעברה + המילה: שילמתי")
-        return PAYMENT
-    context.user_data["payment"] = _txt if context.user_data.get("payment") != "העברה בנקאית" else context.user_data.get("payment")
-    # אישור לפני שמירה
-    if context.user_data.get("booking_saved"):
-        await update.message.reply_text("ההזמנה כבר נקלטה.")
-        return ConversationHandler.END
-    if context.user_data.get("pending_confirm"):
-        await update.message.reply_text("ממתין לאישור שלך - לחץ YES / NO למעלה.")
-        return ConversationHandler.END
-    await _show_booking_confirm(update, context)
-    return ConversationHandler.END
+    # Patch 7: free text must never select or overwrite a payment method.
+    _method = context.user_data.get("payment")
+    if not _method:
+        await update.message.reply_text("בחר אמצעי תשלום בכפתורים 👇. הודעת טקסט אינה בחירת תשלום.")
+    else:
+        await update.message.reply_text(
+            f"אמצעי התשלום שנבחר: {_method}.\n"
+            "כדי להתקדם, שלח תמונה או PDF של אסמכתת התשלום. "
+            "אין צורך לשלוח הודעת טקסט."
+        )
+    return PAYMENT
     # Save booking (dead code)
     bookings = []
     if os.path.exists(DP("bookings.json")):
