@@ -2854,6 +2854,90 @@ async def whoami_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 # --- Owner Wizard: 3 questions, buttons only ---
+async def wiz_replace_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    if q:
+        await q.answer()
+    _uid = str(update.effective_user.id) if update.effective_user else ""
+    _ex = load_owners().get(_uid) if _uid else None
+    _st = str((_ex or {}).get("status") or ("approved" if (_ex or {}).get("approved") else "pending_approval")) if isinstance(_ex, dict) else ""
+    if not isinstance(_ex, dict) or _st != "approved":
+        for _k in list(context.user_data.keys()):
+            if str(_k).startswith("wiz_"):
+                context.user_data.pop(_k, None)
+        context.user_data.pop("wiz_started", None)
+        _msg = "רק בעל קרוואן מאושר יכול להחליף קרוואן.\nלעריכה: /my_caravan"
+        if q and q.message:
+            await q.message.reply_text(_msg)
+        elif update.message:
+            await update.message.reply_text(_msg)
+        return ConversationHandler.END
+    for _k in list(context.user_data.keys()):
+        if str(_k).startswith("wiz_"):
+            context.user_data.pop(_k, None)
+    context.user_data["wiz_started"] = True
+    context.user_data["wiz_mode"] = "REPLACE_ASK"
+    context.user_data["wiz_amenities"] = []
+    context.user_data["wiz_pay_methods"] = []
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    kb = _M([
+        [_B(" כן, אני מבין, החלף", callback_data="wiz_replace_confirm")],
+        [_B(" ביטול", callback_data="wiz_replace_cancel")],
+    ])
+    _txt = (" החלפת קרוואן תמחק את הקרוואן הנוכחי, התמונות והחסימות.\n"
+            "לא ניתן לבטל.\n\n"
+            "להמשך - לחץ 'כן, אני מבין, החלף'.")
+    if q and q.message:
+        await q.message.reply_text(_txt, reply_markup=kb)
+    elif update.message:
+        await update.message.reply_text(_txt, reply_markup=kb)
+    return 209
+
+async def wiz_replace_confirm(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    if q:
+        await q.answer()
+    _uid_c = str(update.effective_user.id) if update.effective_user else ""
+    _ex_c = load_owners().get(_uid_c) if _uid_c else None
+    _st_c = str((_ex_c or {}).get("status") or ("approved" if (_ex_c or {}).get("approved") else "pending_approval")) if isinstance(_ex_c, dict) else ""
+    _via_ask = context.user_data.get("wiz_mode") == "REPLACE_ASK"
+    if not isinstance(_ex_c, dict) or _st_c != "approved" or not _via_ask:
+        for _k in list(context.user_data.keys()):
+            if str(_k).startswith("wiz_"):
+                context.user_data.pop(_k, None)
+        context.user_data.pop("wiz_started", None)
+        _msg_c = " אישור החלפה לא תקף - הקרוואן לא מאושר או שלא עברת דרך אזהרת ההחלפה. הקרוואן הנוכחי לא נדרס."
+        if q and q.message:
+            await q.message.reply_text(_msg_c)
+        return ConversationHandler.END
+    context.user_data["wiz_started"] = True
+    context.user_data["wiz_mode"] = "REPLACE_CONFIRMED"
+    context.user_data["wiz_amenities"] = []
+    context.user_data["wiz_pay_methods"] = []
+    if q:
+        await q.message.reply_text("מה שם הקרוואן החדש שלך?\nשלח שם, לדוגמה: הקרוואן של דני")
+    return 201
+
+async def wiz_replace_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    if q:
+        await q.answer()
+    for _k in list(context.user_data.keys()):
+        if str(_k).startswith("wiz_"):
+            context.user_data.pop(_k, None)
+    context.user_data.pop("wiz_started", None)
+    if q and q.message:
+        await q.message.reply_text("החלפה בוטלה. הקרוואן הנוכחי נשאר כמו שהוא.\nלעריכה: /my_caravan")
+    return ConversationHandler.END
+
+async def wiz_panel_and_end(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    for _k in list(context.user_data.keys()):
+        if str(_k).startswith("wiz_"):
+            context.user_data.pop(_k, None)
+    context.user_data.pop("wiz_started", None)
+    await my_caravan_cb(update, context)
+    return ConversationHandler.END
+
 async def owner_wizard_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'START', 'START')
@@ -2873,11 +2957,32 @@ async def owner_wizard_start(update: Update, context: ContextTypes.DEFAULT_TYPE)
     if isinstance(_ex, dict):
         _st = str(_ex.get("status") or ("approved" if _ex.get("approved") else "pending_approval"))
         if _st == "pending_approval" or not _ex.get("approved") and _st != "rejected":
-            await update.message.reply_text(f"⏳ הקרוואן שלך \"{_ex.get('name','-')}\" כבר ממתין לאישור אדמין.\nאין צורך להירשם שוב — נעדכן אותך מיד לאחר הבדיקה.\nלתמונות: /my_caravan")
+            context.user_data.pop("wiz_started", None)
+            _kb_p = _M([[_B(" הקרוואן שלי", callback_data="owner_panel_btn")]])
+            await update.message.reply_text(f" הקרוואן שלך \"{_ex.get('name','-')}\" כבר ממתין לאישור אדמין.\nאין צורך להירשם שוב  נעדכן אותך מיד לאחר הבדיקה.\nלתמונות: /my_caravan", reply_markup=_kb_p)
             return ConversationHandler.END
         if _st != "rejected" and _ex.get("approved"):
-            await update.message.reply_text(f"✅ יש לך כבר קרוואן מאושר: \"{_ex.get('name','-')}\" — הוא כבר באוויר.\nלעריכה: /my_caravan\nלהחלפה מלאה: שלח /cancel ואז /join שוב — רק אחרי אישור מפורש שלך.")
-            return ConversationHandler.END
+            for _k in list(context.user_data.keys()):
+                if str(_k).startswith("wiz_"):
+                    context.user_data.pop(_k, None)
+            context.user_data.pop("wiz_started", None)
+            context.user_data["wiz_mode"] = "APPROVED_MENU"
+            context.user_data["wiz_amenities"] = []
+            context.user_data["wiz_pay_methods"] = []
+            _kb_a = _M([
+                [_B(" עדכון פרטים", callback_data="owner_panel_btn")],
+                [_B(" החלפת קרוואן", callback_data="wiz_replace_entry")],
+            ])
+            await update.message.reply_text(f" יש לך כבר קרוואן מאושר: \"{_ex.get('name','-')}\"  הוא כבר באוויר.\nלעריכה: /my_caravan\nלהחלפה מלאה: לחץ 'החלפת קרוואן' ואשר דריסה מפורשת.", reply_markup=_kb_a)
+            return 209
+    # Step 2: הגדרה מפורשת - חדש / חוזר-נדחה / ממתין / מאושר
+    _is_rejected = isinstance(_ex, dict) and str(_ex.get("status") or "") == "rejected"
+    if _is_rejected:
+        context.user_data["wiz_mode"] = "NEW_REJECTED"
+        kb = _M([[_B("כן, בוא נתחיל מחדש 🚐", callback_data="wiz_start")]])
+        await update.message.reply_text("ראינו בקשה קודמת שלך שנדחתה.\nאפשר להתחיל מחדש - 60 שניות ואתה באוויר.", reply_markup=kb)
+        return 200
+    context.user_data["wiz_mode"] = "NEW"
     kb = _M([[_B("כן, בוא נתחיל 🚐", callback_data="wiz_start")]])
     await update.message.reply_text("ברוך הבא! רוצה להשכיר את הקרוואן שלך?\n60 שניות ואתה באוויר.", reply_markup=kb)
     return 200
@@ -3214,6 +3319,21 @@ async def wiz_pay_toggle(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 def _wiz_save_owner(uid, context, pay_methods, pay_override=None):
     owners = load_owners()
+    # OVERWRITE GUARD v3: pending = absolute block, approved = only REPLACE_CONFIRMED, unknown = block.
+    _ex_g = owners.get(uid)
+    if uid in owners and not isinstance(_ex_g, dict):
+        return None
+    if isinstance(_ex_g, dict):
+        _st_g = str(_ex_g.get("status") or ("approved" if _ex_g.get("approved") else "pending_approval"))
+        if _st_g == "pending_approval":
+            return None
+        if _st_g == "rejected":
+            pass
+        elif _st_g == "approved":
+            if context.user_data.get("wiz_mode") != "REPLACE_CONFIRMED":
+                return None
+        else:
+            return None
     methods = list(pay_methods or context.user_data.get("wiz_pay_methods") or [])
     if isinstance(pay_override, dict):
         pay = dict(pay_override)
@@ -3247,6 +3367,10 @@ async def wiz_pay_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
     methods = list(context.user_data.get("wiz_pay_methods") or [])
     context.user_data.pop("wiz_started", None)
     o = _wiz_save_owner(uid, context, methods)
+    if o is None:
+        context.user_data.pop("wiz_started", None)
+        await q.message.reply_text(" השמירה נחסמה - יש לך כבר קרוואן ממתין/מאושר בלי אישור החלפה תקף. הקרוואן הנוכחי לא נדרס.")
+        return ConversationHandler.END
     await _notify_admins_new_owner(context, uid, o)
     names = ", ".join(_WIZ_PAY_LABELS.get(k, k) for k in methods) or "לא נבחר — יוגדר ב-/mypay"
     await q.message.reply_text(f"✅ נקלט! הקרוואן \"{o['name']}\" ממתין לאישור אדמין.\nאמצעי תשלום שנבחרו: {names}.\nפרטים מדויקים מוסיפים ב-/mypay.\nנעדכן אותך מיד לאחר בדיקת הפרטים והתמונות.")
@@ -3268,6 +3392,10 @@ async def wiz_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
     _merged = list(dict.fromkeys(list(context.user_data.get("wiz_pay_methods") or []) + list(_pay.keys())))
     context.user_data.pop("wiz_started", None)
     _o = _wiz_save_owner(uid, context, _merged, pay_override=_pay)
+    if _o is None:
+        context.user_data.pop("wiz_started", None)
+        await update.message.reply_text(" השמירה נחסמה - יש לך כבר קרוואן ממתין/מאושר בלי אישור החלפה תקף. הקרוואן הנוכחי לא נדרס.")
+        return ConversationHandler.END
     await _notify_admins_new_owner(context, uid, _o)
     await update.message.reply_text(f"✅ נקלט! הקרוואן \"{_o['name']}\" ממתין לאישור אדמין.\nמחיר אמצע שבוע: {_o['price_mid']} ₪ ללילה.\nנעדכן אותך מיד לאחר בדיקת הפרטים והתמונות.")
     return ConversationHandler.END
@@ -3279,6 +3407,14 @@ async def wiz_skip_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = str(update.effective_user.id)
     context.user_data.pop("wiz_started", None)
     _o = _wiz_save_owner(uid, context, list(context.user_data.get("wiz_pay_methods") or []), pay_override={})
+    if _o is None:
+        context.user_data.pop("wiz_started", None)
+        _msg_block = " השמירה נחסמה - יש לך כבר קרוואן ממתין/מאושר בלי אישור החלפה תקף. הקרוואן הנוכחי לא נדרס."
+        if q and q.message:
+            await q.message.reply_text(_msg_block)
+        elif update.message:
+            await update.message.reply_text(_msg_block)
+        return ConversationHandler.END
     await _notify_admins_new_owner(context, uid, _o)
     _msg = f"✅ נקלט! הקרוואן \"{_o['name']}\" ממתין לאישור אדמין.\nנעדכן אותך לאחר בדיקת הפרטים.\nאפשר להוסיף ביט אחר כך: /mypay bit 0500000000"
     if q and q.message:
@@ -4442,7 +4578,7 @@ def main():
     app.add_handler(CommandHandler("caravans", caravans_cmd))
     app.add_handler(CommandHandler("whoami", whoami_cmd))
     app.add_handler(CommandHandler("invite", invite_cmd))
-    app.add_handler(ConversationHandler(entry_points=[CommandHandler("join", owner_wizard_start), CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], states={200: [CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], 201: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_name)], 202: [CallbackQueryHandler(wiz_price_btn, pattern="^wiz_p"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_202)], 203: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_pay), CallbackQueryHandler(wiz_pay_toggle, pattern="^wiz_paym_"), CallbackQueryHandler(wiz_pay_done, pattern="^wiz_pay_done$"), CallbackQueryHandler(wiz_skip_pay, pattern="^wiz_skip_pay$")], 204: [CallbackQueryHandler(wiz_pass_btn, pattern="^wiz_pass"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_204)], 205: [CallbackQueryHandler(wiz_bed_btn, pattern="^wiz_bed"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_205)], 206: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_size)], 207: [CallbackQueryHandler(wiz_am_btn, pattern="^wiz_am"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_207)], 208: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_desc)]}, fallbacks=[CommandHandler("cancel", cancel)], per_chat=True, per_user=True, per_message=False), group=-1)
+    app.add_handler(ConversationHandler(entry_points=[CommandHandler("join", owner_wizard_start), CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$"), CallbackQueryHandler(wiz_replace_entry, pattern="^wiz_replace_entry$")], states={200: [CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], 201: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_name)], 202: [CallbackQueryHandler(wiz_price_btn, pattern="^wiz_p"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_202)], 203: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_pay), CallbackQueryHandler(wiz_pay_toggle, pattern="^wiz_paym_"), CallbackQueryHandler(wiz_pay_done, pattern="^wiz_pay_done$"), CallbackQueryHandler(wiz_skip_pay, pattern="^wiz_skip_pay$")], 204: [CallbackQueryHandler(wiz_pass_btn, pattern="^wiz_pass"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_204)], 205: [CallbackQueryHandler(wiz_bed_btn, pattern="^wiz_bed"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_205)], 206: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_size)], 207: [CallbackQueryHandler(wiz_am_btn, pattern="^wiz_am"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_207)], 208: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_desc)], 209: [CallbackQueryHandler(wiz_replace_entry, pattern="^wiz_replace_entry$"), CallbackQueryHandler(wiz_replace_confirm, pattern="^wiz_replace_confirm$"), CallbackQueryHandler(wiz_replace_cancel, pattern="^wiz_replace_cancel$"), CallbackQueryHandler(wiz_panel_and_end, pattern="^owner_panel_btn$")]}, fallbacks=[CommandHandler("cancel", cancel)], per_chat=True, per_user=True, per_message=False), group=-1)
     app.add_handler(CallbackQueryHandler(choose_caravan_cb, pattern="^choose_"))
     
     app.add_handler(CallbackQueryHandler(wallet_guide_btn_cb, pattern="^wallet_guide_btn$"))
