@@ -2281,6 +2281,7 @@ async def calendar_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     parts = q.data.split("_")
     oid = parts[1] if len(parts) > 1 else context.user_data.get("caravan_id", "")
     offset = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 0
+    offset = max(0, min(offset, 1825))
     o = load_owners().get(oid, {})
     if not o:
         await q.message.reply_text("הקרוואן לא נמצא.")
@@ -2296,8 +2297,17 @@ async def calendar_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         lines.append(f"{d.strftime('%d.%m')} ({days_he[d.weekday()]}) - {mark}")
     lines.append("")
     lines.append("כדי להזמין - לחץ 📅 בדוק זמינות והזמן ושלח תאריכים.")
-    kb = _M([[_B("➡️ 14 יום הבאים", callback_data=f"cal_{oid}_{offset+14}")], [_B("⬅ חזרה לקרוואן", callback_data=f"choose_{oid}")]])
-    await q.message.reply_text("\n".join(lines), reply_markup=kb)
+    _rows = []
+    if offset > 0:
+        _rows.append([_B("\u2b05 14 \u05d9\u05d5\u05dd \u05d0\u05d7\u05d5\u05e8\u05d4", callback_data=f"cal_{oid}_{offset-14}")])
+    if offset + 14 <= 1825:
+        _rows.append([_B("\u27a1\ufe0f 14 \u05d9\u05d5\u05dd \u05d4\u05d1\u05d0\u05d9\u05dd", callback_data=f"cal_{oid}_{offset+14}")])
+    _rows.append([_B("\u2b05 \u05d7\u05d6\u05e8\u05d4 \u05dc\u05e7\u05e8\u05d5\u05d5\u05d0\u05df", callback_data=f"choose_{oid}")])
+    kb = _M(_rows)
+    try:
+        await q.edit_message_text("\n".join(lines), reply_markup=kb)
+    except Exception:
+        await q.message.reply_text("\n".join(lines), reply_markup=kb)
 
 
 def build_calendar_keyboard(
