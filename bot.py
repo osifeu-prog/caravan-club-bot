@@ -1412,63 +1412,89 @@ async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
         except Exception: pass
     return ConversationHandler.END
 
-async def on_admin_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    q = update.callback_query; await q.answer()
-    log_event(update.effective_user.id if update.effective_user else 0, 'callback', q.data, 'ADMIN_DECISION')
-    pass  # PATCH3_APPLIED - permission checked after booking load
-    data = q.data
-    is_approve = data.startswith("approve_")
+async def _decide_booking(
+    bid, is_approve, actor_id, context, reply_fn, clear_markup_fn=None
+):
+    """Shared booking decision logic for callbacks and admin commands."""
     try:
-        bid = int(data.replace("approve_", "").replace("reject_", ""))
-    except:
-        await q.message.reply_text("מספר הזמנה לא תקין.")
+        bookings_path = DP("bookings.json")
+        if os.path.exists(bookings_path):
+            with open(bookings_path, encoding="utf-8") as f:
+                bookings = json.load(f)
+        else:
+            bookings = []
+    except Exception as exc:
+        print(f"BOOKING_DECISION_LOAD_FAILED bid={bid}: {type(exc).__name__}: {exc}")
+        await reply_fn("לא ניתן לטעון את קובץ ההזמנות. לא בוצע שינוי.")
         return
-    bookings = []
-    if os.path.exists(DP("bookings.json")):
-        bookings = json.load(open(DP("bookings.json"), encoding="utf-8"))
-    found = None
-    for b in bookings:
-        if b.get("id") == bid:
-            found = b
-            break
-    if not found:
-        await q.message.reply_text(f"הזמנה #{bid} לא נמצאה.")
+
+    if not isinstance(bookings, list) or any(not isinstance(b, dict) for b in bookings):
+        await reply_fn("מבנה קובץ ההזמנות אינו תקין. לא בוצע שינוי.")
         return
-    _actor = update.effective_user.id if update.effective_user else 0
+
+    found = next((b for b in bookings if b.get("id") == bid), None)
+    if found is None:
+        await reply_fn(f"הזמנה #{bid} לא נמצאה.")
+        return
+
+    _actor = actor_id or 0
     _is_owner = str(found.get("caravan_id") or found.get("owner_id") or "") == str(_actor)
+
     if _is_owner:
-        _orec = load_owners().get(str(_actor))
+        try:
+            _orec = load_owners().get(str(_actor))
+        except Exception:
+            _orec = None
         if _orec is None or _orec.get("approved") is False:
-            await q.message.reply_text("אין גישה - חשבון בעלים לא פעיל.")
+            await reply_fn("אין גישה - חשבון בעלים לא פעיל.")
             return
+
     if not is_admin(_actor) and not _is_owner:
-        await q.message.reply_text("אין גישה - רק בעל הקרוואן או אדמין.")
+        await reply_fn("אין גישה - רק בעל הקרוואן או אדמין.")
         return
+
     _prev = str(found.get("status") or "").lower()
     _target = "approved" if is_approve else "rejected"
+
     if _prev == _target or (_prev == "confirmed" and is_approve):
-        await q.message.reply_text(f"הזמנה #{bid} כבר הוכרעה: {found.get('status')}. מתעלם מלחיצה כפולה.")
+        await reply_fn(
+            f"הזמנה #{bid} כבר הוכרעה: {found.get('status')}. מתעלם מלחיצה כפולה."
+        )
         return
+
     if _prev == "rejected" and is_approve:
-        await q.message.reply_text("הזמנה שנדחתה לא ניתנת לאישור מחדש. יש ליצור הזמנה חדשה.")
+        await reply_fn("הזמנה שנדחתה לא ניתנת לאישור מחדש. יש ליצור הזמנה חדשה.")
         return
+
     _was_approved = _prev in ("approved", "confirmed")
     found["status"] = "approved" if is_approve else "rejected"
+
+    # Persist first. If persistence fails, leave the original buttons intact.
     try:
-        await q.edit_message_reply_markup(reply_markup=None)
-    except Exception: pass
-    atomic_write_json(DP("bookings.json"), bookings, backup=True)
+        atomic_write_json(bookings_path, bookings, backup=True)
+    except Exception as exc:
+        print(f"BOOKING_DECISION_SAVE_FAILED bid={bid}: {type(exc).__name__}: {exc}")
+        await reply_fn("שמירת ההחלטה נכשלה. ההזמנה לא עודכנה.")
+        return
+
+    if clear_markup_fn is not None:
+        try:
+            await clear_markup_fn(reply_markup=None)
+        except Exception:
+            pass
+
     if (not is_approve) and _was_approved:
         try:
             import loyalty as _loy2
             _loy2.reverse_booking(DATA_DIR, found)
         except Exception as _le2:
             print(f"LOYALTY_REVERSE_FAILED bid={bid}: {type(_le2).__name__}: {_le2}")
+
     if is_approve:
-        await q.message.reply_text(f"✅ הזמנה #{bid} אושרה!\nהלקוח יקבל הודעה.")
+        await reply_fn(f"✅ הזמנה #{bid} אושרה!\nהלקוח יקבל הודעה.")
     else:
-        await q.message.reply_text(f"❌ הזמנה #{bid} נדחתה.")
-    # נסה להודיע ללקוח אם יש לו user_id שמור
+        await reply_fn(f"❌ הזמנה #{bid} נדחתה.")
+
     if is_approve:
         try:
             import loyalty as _loy
@@ -1477,20 +1503,99 @@ async def on_admin_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
             try:
                 _referrer = _loy.get_referrer(DATA_DIR, found.get("customer_id"))
                 if _referrer and _ref_award:
-                    await context.bot.send_message(chat_id=int(_referrer), text="✅ חבר שהבאת הזמין — קיבלת 100 נקודות!\nבדוק ב-/points.")
+                    await context.bot.send_message(
+                        chat_id=int(_referrer),
+                        text="✅ חבר שהבאת הזמין — קיבלת 100 נקודות!\nבדוק ב-/points."
+                    )
             except Exception:
                 pass
         except Exception as _le:
             print(f"LOYALTY_AWARD_FAILED bid={bid}: {type(_le).__name__}: {_le}")
+
     _cid = found.get("customer_id") or found.get("user_id")
     if _cid:
         try:
             if is_approve:
-                await context.bot.send_message(_cid, f"🎉 ההזמנה שלך #{bid} אושרה!\nנתראה בחדרה 🚐")
+                await context.bot.send_message(
+                    _cid, f"🎉 ההזמנה שלך #{bid} אושרה!\nנתראה בחדרה 🚐"
+                )
             else:
-                await context.bot.send_message(_cid, f"ההזמנה שלך #{bid} נדחתה. פנה לאדמין לפרטים.")
+                await context.bot.send_message(
+                    _cid, f"ההזמנה שלך #{bid} נדחתה. פנה לאדמין לפרטים."
+                )
         except Exception:
             pass
+
+
+async def on_admin_decision(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    log_event(
+        update.effective_user.id if update.effective_user else 0,
+        'callback', q.data, 'ADMIN_DECISION'
+    )
+
+    data = q.data or ""
+    if data.startswith("approve_"):
+        suffix = data[len("approve_"):]
+        is_approve = True
+    elif data.startswith("reject_"):
+        suffix = data[len("reject_"):]
+        is_approve = False
+    else:
+        await q.message.reply_text("מספר הזמנה לא תקין.")
+        return
+
+    if not suffix.isdigit():
+        await q.message.reply_text("מספר הזמנה לא תקין.")
+        return
+
+    bid = int(suffix)
+    if bid <= 0:
+        await q.message.reply_text("מספר הזמנה לא תקין.")
+        return
+
+    actor_id = update.effective_user.id if update.effective_user else 0
+    await _decide_booking(
+        bid, is_approve, actor_id, context,
+        q.message.reply_text,
+        clear_markup_fn=q.edit_message_reply_markup
+    )
+
+
+async def approve_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    actor_id = update.effective_user.id if update.effective_user else 0
+    if not is_admin(actor_id):
+        await update.message.reply_text("אין גישה.")
+        return
+    if len(context.args or []) != 1 or not context.args[0].isdigit():
+        await update.message.reply_text("שימוש: /approve <id>")
+        return
+    bid = int(context.args[0])
+    if bid <= 0:
+        await update.message.reply_text("מזהה הזמנה לא תקין.")
+        return
+    await _decide_booking(
+        bid, True, actor_id, context, update.message.reply_text
+    )
+
+
+async def reject_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    actor_id = update.effective_user.id if update.effective_user else 0
+    if not is_admin(actor_id):
+        await update.message.reply_text("אין גישה.")
+        return
+    if len(context.args or []) != 1 or not context.args[0].isdigit():
+        await update.message.reply_text("שימוש: /reject <id>")
+        return
+    bid = int(context.args[0])
+    if bid <= 0:
+        await update.message.reply_text("מזהה הזמנה לא תקין.")
+        return
+    await _decide_booking(
+        bid, False, actor_id, context, update.message.reply_text
+    )
+
 
 async def bookings_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id): return
@@ -4581,6 +4686,8 @@ def main():
     app.add_handler(CallbackQueryHandler(search_filter_cb, pattern="^search_"))
     app.add_handler(CallbackQueryHandler(on_booking_confirm, pattern="^confirm_booking_"))
     app.add_handler(CallbackQueryHandler(on_admin_decision, pattern="^(approve_|reject_)"))
+    app.add_handler(CommandHandler("approve", approve_cmd))
+    app.add_handler(CommandHandler("reject", reject_cmd))
     app.add_handler(CommandHandler("health", health_cmd))
     app.add_handler(CommandHandler("user_snapshot", user_snapshot_cmd))
     app.add_handler(CommandHandler("user_reset", user_reset_cmd))
