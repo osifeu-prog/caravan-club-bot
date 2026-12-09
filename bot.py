@@ -482,11 +482,13 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             else:
                 _beta_state = _beta_load()
                 if _beta_uid not in _beta_state["members"]:
-                    await update.effective_message.reply_text(
-                        "הבטא מיועדת למשתתפים שנרשמו. "
-                        "להצטרפות מפורשת, שלח /beta_join."
-                    )
-                    return
+                    _beta_result2 = _beta_join(_beta_uid)
+                    if _beta_result2 == "waitlist":
+                        await update.effective_message.reply_text(
+                            "מכסת הבטא מלאה. נוספת לרשימת ההמתנה. "
+                            "לא נרשמת כמשתתף בבטא."
+                        )
+                        return
         except Exception as _beta_error:
             print(
                 f"BETA_START_GATE_FAILED: "
