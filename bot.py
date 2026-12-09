@@ -89,11 +89,11 @@ async def my_profile_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception:
         _my_revs = 0
     role = "👑 אדמין" if _is_admin else ("🏠 בעל קרוואן" if _oid else "🚐 מטייל")
-    txt = f"👤 הפרופיל שלי\n\n👋 {u.first_name or ''} (@{u.username or 'אין'})\n🆔 ID: `{uid}`\n🎭 {role}\n\n📅 הזמנות שלי: {len(_mine)}\n❤️ מועדפים: {_fav_n}\n⭐ ביקורות שכתבתי: {_my_revs}\n\n💡 שלח את ה-ID לבעלים כדי שימצא את ההזמנה שלך."
+    txt = f"👤 הפרופיל שלי\n\n👋 {u.first_name or ''} (@{u.username or 'אין'})\n🆔 ID: {uid}\n🎭 {role}\n\n📅 הזמנות שלי: {len(_mine)}\n❤️ מועדפים: {_fav_n}\n⭐ ביקורות שכתבתי: {_my_revs}\n\n💡 שלח את ה-ID לבעלים כדי שימצא את ההזמנה שלך."
     if update.callback_query:
-        await update.callback_query.message.reply_text(txt, parse_mode="Markdown")
+        await update.callback_query.message.reply_text(txt)
     else:
-        await update.message.reply_text(txt, parse_mode="Markdown")
+        await update.message.reply_text(txt)
 
 
 
@@ -1925,8 +1925,8 @@ async def admin_cmd(update, context):
         [InlineKeyboardButton("🏥 בריאות מערכת", callback_data="admin_health"), InlineKeyboardButton("👤 הפרופיל שלי", callback_data="admin_myprofile")],
         [InlineKeyboardButton("🎛️ מרכז פקודות - בדיקה ידנית", callback_data="admincc_home")],
     ])
-    txt = f"👑 פרופיל אדמין\n\n👋 {u.first_name or ''} (@{u.username or 'אין'})\n🆔 ID: `{u.id}`\n\n📊 סטטיסטיקה חיה:\n👥 משתמשים: {_n_users} | 🚐 קרוואנים: {_n_caravans}\n📅 הזמנות: {_n_book} (מאושרות: {_n_approved}) | ⭐ ביקורות: {_n_revs}\n\nבחר מה לנהל:"
-    await update.message.reply_text(txt, reply_markup=kb, parse_mode="Markdown")
+    txt = f"👑 פרופיל אדמין\n\n👋 {u.first_name or ''} (@{u.username or 'אין'})\n🆔 ID: {u.id}\n\n📊 סטטיסטיקה חיה:\n👥 משתמשים: {_n_users} | 🚐 קרוואנים: {_n_caravans}\n📅 הזמנות: {_n_book} (מאושרות: {_n_approved}) | ⭐ ביקורות: {_n_revs}\n\nבחר מה לנהל:"
+    await update.message.reply_text(txt, reply_markup=kb)
 async def users_cmd(update, context):
     if not is_admin(update.effective_user.id):
         await update.message.reply_text("רק בעל המערכת רואה את זה."); return
