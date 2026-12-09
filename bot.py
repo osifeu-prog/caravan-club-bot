@@ -2573,6 +2573,80 @@ async def my_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         message = _FakeMsg()
     await my_caravan_cmd(_FakeUpd(), context)
 
+async def why_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Explain edit state and configured payment methods."""
+    try:
+        uid = update.effective_user.id
+        ud = context.user_data or {}
+
+        edit_keys = [
+            k for k in ("edit_field", "pending_field", "pending_val", "pending_oid")
+            if k in ud
+        ]
+
+        lines = ["🔍 למה ראית את מה שראית:"]
+        if not is_owner(uid):
+            lines.append("ℹ️ /mypay מיועדת לבעלי קרוואנים בלבד. אצל משתמש שאינו בעלים הפקודה מסתיימת ללא הודעה.")
+
+        if edit_keys:
+            field = ud.get("edit_field")
+            if field:
+                lines.append(f"📌 אתה כרגע בתוך מצב עריכה: {field}.")
+            else:
+                lines.append(f"📌 מצב עריכה פעיל. נתונים זמניים: {', '.join(edit_keys)}.")
+            lines.append("הודעה רגילה שתשלח עלולה להתפרש כערך לעריכה.")
+            lines.append("ליציאה ממצב העריכה: /cancel")
+        else:
+            lines.append("📌 לא נמצאו נתוני עריכה פעילים.")
+            lines.append("אם ראית הודעה כמו 'שלח כתובת TON', ייתכן שנשאר מצב עריכה קודם.")
+
+        oid = _my_oid(uid)
+        if oid:
+            owners = load_owners()
+            o = owners.get(str(oid), {})
+            pay = o.get("pay") or {}
+            if not isinstance(pay, dict):
+                pay = {}
+
+            all_keys = [
+                "bit", "bank", "card", "ton", "usdt",
+                "bybit", "binance", "metamask", "wallet", "cash"
+            ]
+
+            have = [
+                k for k, v in pay.items()
+                if str(v or "").strip()
+            ]
+            missing = [
+                k for k in all_keys
+                if not str(pay.get(k) or "").strip()
+            ]
+
+            lines.append("")
+            lines.append(
+                f"💳 בפרופיל מוגדרות {len(have)} שיטות תשלום: "
+                + (", ".join(have) if have else "אין")
+            )
+            lines.append("הפרופיל מציג את אמצעי התשלום ששמורים בפועל ב-pay.")
+
+            if missing:
+                lines.append(f"❌ חסר או ריק: {', '.join(missing)}")
+                lines.append("להוספת שיטה, השתמש בפקודה המתאימה:")
+                for k in missing:
+                    lines.append(f"/mypay {k} <הערך שלך>")
+            else:
+                lines.append("✅ כל שיטות התשלום מוגדרות.")
+
+        else:
+            lines.append("")
+            lines.append("לא נמצא קרוואן המשויך לחשבון שלך.")
+
+        await update.message.reply_text("\n".join(lines))
+
+    except Exception as e:
+        await update.message.reply_text(f"⚠️ /why נכשל: {e}")
+
+
 async def my_caravan_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'CARAVAN_PICKED', 'CARAVAN_PICKED')
@@ -4733,6 +4807,7 @@ def main():
     app.add_handler(CommandHandler("myblock", myblock_cmd))
     app.add_handler(CommandHandler("myunblock", myunblock_cmd))
     app.add_handler(CommandHandler("mypay", mypay_cmd))
+    app.add_handler(CommandHandler("why", why_cmd))
     app.add_handler(CommandHandler("users", users_cmd))
     app.add_handler(CommandHandler("iam", iam_cmd))
     app.add_handler(CallbackQueryHandler(role_cb, pattern="^role_"))
