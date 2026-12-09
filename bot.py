@@ -3429,6 +3429,9 @@ async def invite_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(f"🔗 לינק הזמנה לחברים בעלי קרוואנים:\n\nhttps://t.me/{botname}?start=owner\n\nשלח להם את זה בווטסאפ. הם ילחצו, יירשמו ב-60 שניות, ואתה תראה אותם ב-/owners")
 
 async def health_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("רק בעל המערכת.")
+        return
     return await _ops_health_cmd(update, context)
 
 
