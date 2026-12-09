@@ -4687,6 +4687,47 @@ async def audit_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     for i in range(0, len(txt), 3500):
         await update.message.reply_text(txt[i:i+3500])
 
+async def on_booking_back(update, context):
+    # Patch 8: /back - חוזר שלב אחד אחורה בהזמנה, מוחק רק את השלב האחרון.
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    ud = context.user_data
+    if ud.get("payment") or ud.get("payment_proof"):
+        ud.pop("payment", None); ud.pop("payment_proof", None)
+        ud.pop("payment_proof_photo", None); ud.pop("payment_proof_type", None)
+        ud.pop("_pay_msg_sent", None)
+        await update.message.reply_text("⬅️ חזרת לשלב הפיקדון. שלח תמונה של צק, או בחר אביא באיסוף.", reply_markup=_M([[ _B("📸 שלח תמונה של צק", callback_data="deposit_photo")],[ _B("אביא באיסוף", callback_data="deposit_pickup")]]))
+        return DEPOSIT
+    if ud.get("deposit"):
+        ud.pop("deposit", None); ud.pop("deposit_handled", None)
+        await update.message.reply_text("⬅️ חזרת לשלב הרישיון. 3/3 מספר רישיון נהיגה? שלח מספר, לדוגמה: 1234567")
+        return DETAILS_LICENSE
+    if ud.get("details_license"):
+        ud.pop("details_license", None)
+        await update.message.reply_text("⬅️ חזרת לשלב הטלפון. 2/3 מה הטלפון? שלח מספר טלפון, לדוגמה: 0500000000")
+        return DETAILS_PHONE
+    if ud.get("details_phone"):
+        ud.pop("details_phone", None)
+        await update.message.reply_text("⬅️ חזרת לשלב השם. 1/3 מה השם המלא? שלח שם מלא בלבד, לדוגמה: ישראל ישראלי")
+        return DETAILS
+    if ud.get("details_name"):
+        ud.pop("details_name", None)
+        await update.message.reply_text("⬅️ חזרת לשלב התוספות.", reply_markup=_addons_kb(ud.get("addons_selected", [])))
+        return ADDONS_S
+    if ud.get("addons_selected") is not None or ud.get("addons_raw"):
+        ud.pop("addons_selected", None); ud.pop("addons_raw", None)
+        await update.message.reply_text("⬅️ חזרת לשלב האיסוף. איך רוצה לקבל את הקרוואן?", reply_markup=_M([[ _B("📍 איסוף מחדרה", callback_data="pick_hadera")],[ _B("🚚 הובלה ליעד", callback_data="pick_delivery")]]))
+        return PICKUP
+    if ud.get("pickup"):
+        ud.pop("pickup", None)
+        await update.message.reply_text("⬅️ חזרת לשלב הנוסעים. כמה נוסעים? שלח מספר: 2 / 4 / 6")
+        return PEOPLE
+    if ud.get("people"):
+        ud.pop("people", None)
+        await update.message.reply_text("⬅️ חזרת לשלב התאריכים. שלח תאריכים לדוגמה: 12.06-15.06")
+        return DATES
+    await update.message.reply_text("אתה כבר בתחילת ההזמנה - שלח תאריכים לדוגמה: 12.06-15.06")
+    return DATES
+
 def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
@@ -4707,7 +4748,7 @@ def main():
                 DETAILS_LICENSE:[MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_details_license)],
                 DEPOSIT:[CallbackQueryHandler(deposit_cb, pattern="^deposit_"), MessageHandler(filters.PHOTO | filters.TEXT & ~filters.COMMAND & ~_MENU, on_deposit)],
                 PAYMENT:[CallbackQueryHandler(on_payment_btn, pattern="^pay_"), MessageHandler(filters.PHOTO | filters.Document.ALL, on_payment_proof), MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_payment)]},
-        fallbacks=[CommandHandler("cancel", cancel), MessageHandler(_MENU, _menu_exit)])
+        fallbacks=[CommandHandler("cancel", cancel), CommandHandler("back", on_booking_back), MessageHandler(_MENU, _menu_exit)])
     app.add_handler(conv)
     app.add_handler(CallbackQueryHandler(contact_admin_cb, pattern='^contact_admin$'))
     app.add_handler(CallbackQueryHandler(interactive_cb, pattern='^(people_|pickup_)'))
