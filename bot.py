@@ -971,7 +971,9 @@ def get_main_kb(uid):
         if _key in MENU_ADMIN_ONLY and not _is_admin:
             continue
         labels.append(_label)
-    rows = [labels[i:i + 2] for i in range(0, len(labels), 2)]
+    # Step 1.5: 4 שורות בלבד - 3x2 + שורה אחרונה עם כל השאר
+    rows = [labels[0:2], labels[2:4], labels[4:6], labels[6:]]
+    rows = [r for r in rows if r]
     return _RKB(rows, resize_keyboard=True, is_persistent=True)
 
 
