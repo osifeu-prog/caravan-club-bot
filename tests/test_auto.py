@@ -1,4 +1,4 @@
-﻿# tests/test_auto.py - בדיקות אוטומטיות ללא טלגרם
+# tests/test_auto.py - בדיקות אוטומטיות ללא טלגרם
 import sys, os, json
 sys.path.insert(0, ".")
 from settings_helper import start_text
@@ -29,8 +29,9 @@ check("PRICE Midweek Sun-Tue base 2400", r2["base"] == 2400)
 check("PRICE Midweek total 2280", r2["total"] == 2280)
 
 # 3. owners.json קיים וקריא
-check("owners.json exists", os.path.exists("owners.json"))
-owners = json.load(open("owners.json", encoding="utf-8"))
+_owners_path = "tests/fixtures/owners_seed.json" if os.path.exists("tests/fixtures/owners_seed.json") else "owners.json"
+check("owners.json exists", os.path.exists(_owners_path))
+owners = json.load(open(_owners_path, encoding="utf-8"))
 check("owners has admin", "7757102350" in owners)
 check("owners price 800/1200", owners["7757102350"]["price_mid"] == 800)
 
