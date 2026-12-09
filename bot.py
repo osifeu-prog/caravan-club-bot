@@ -1959,7 +1959,10 @@ async def mypay_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_owner(update.effective_user.id): return
     if len(context.args) < 2:
         o = get_owner(update.effective_user.id); pay = o.get("pay", {})
-        await update.message.reply_text(f"התשלום שלך:\nביט: {pay.get('bit','-')}\nהעברה: {pay.get('bank','-')}\nארנק טלגרם: {pay.get('wallet','-')}\nTON: {pay.get('ton','-')}\n\nהגדרה:\n/mypay bit 0500000000\n/mypay bank פרטים\n/mypay wallet @היוזר-שלך\n/mypay ton UQ...\n\nהנחת ארנק שלך: {o.get('wallet_discount', 5)}% - שינוי: /mywalletoffer 5"); return
+        _labels = PAY_LABELS
+        _pay_lines = [f"{_labels.get(_k, _k)}: {_v}" for _k, _v in (pay or {}).items()] or ["- לא הוגדר -"]
+        _pay_text = "\n".join(_pay_lines)
+        await update.message.reply_text(f"התשלום שלך:\n{_pay_text}\n\nהגדרה:\n/mypay bit 0500000000\n/mypay bank פרטים\n/mypay wallet @היוזר-שלך\n/mypay ton UQ...\n\nהנחת ארנק שלך: {o.get('wallet_discount', 5)}% - שינוי: /mywalletoffer 5"); return
     _k = str(context.args[0]).strip().lower(); _v = " ".join(context.args[1:]).strip()
     _ok, _err = _validate_value(_k, _v)
     if not _ok:
