@@ -583,7 +583,7 @@ async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return DATES
     try:
         a,b = _txt.split("-")
-        d1, d2 = _resolve_range(a.strip(), b.strip(), date.today())
+        d1, d2 = _resolve_range(a.strip(), b.strip(), _today_il())
         if (d2 - d1).days > 30:
             await update.message.reply_text("מקסימום 30 לילות. נסה טווח קצר יותר: 12.06-15.06"); return DATES
         days = [(d1 + timedelta(days=i)) for i in range((d2-d1).days)]
@@ -2247,6 +2247,16 @@ async def reviews_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
             lines.append(f"  {r.get('stars')}⭐ {r.get('name')}: {r.get('text') or '(ללא טקסט)'}")
     await update.message.reply_text("⭐ ביקורות:\n\n" + "\n".join(lines))
 
+def _today_il():
+    try:
+        from zoneinfo import ZoneInfo
+        from datetime import datetime as _dt_il
+        return _dt_il.now(ZoneInfo("Asia/Jerusalem")).date()
+    except Exception:
+        from datetime import date as _date_il
+        return _date_il.today()
+
+
 def _all_blocked_dates(oid=None):
     try:
         log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'DATES', 'DATES')
@@ -2288,7 +2298,7 @@ async def calendar_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     from datetime import date as _date, timedelta as _td
     blocked = _all_blocked_dates(oid)
-    start = _date.today() + _td(days=offset)
+    start = _today_il() + _td(days=offset)
     days_he = ["שני","שלישי","רביעי","חמישי","שישי","שבת","ראשון"]
     lines = [f"🗓️ יומן פנויות - {o['name']}", f"החל מ-{start.strftime('%d.%m.%Y')}:", ""]
     for i in range(14):
@@ -2323,7 +2333,7 @@ def build_calendar_keyboard(
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
 
     blocked_set = {str(x) for x in (blocked_dates or ())}
-    base_d = start_date if isinstance(start_date, _date) else _date.today()
+    base_d = start_date if isinstance(start_date, _date) else _today_il()
     cols = max(1, int(columns or 4))
     rows = []
     cur_row = []
@@ -2362,7 +2372,7 @@ async def search_dates_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if q.data == "search_dates_start":
         _blocked = _all_blocked_dates() if "_all_blocked_dates" in globals() else set()
         _kb = build_calendar_keyboard(
-            start_date=_date.today(),
+            start_date=_today_il(),
             days_count=14,
             blocked_dates=_blocked,
             callback_prefix="search_dates_pick_",
