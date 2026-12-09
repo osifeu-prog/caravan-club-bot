@@ -3357,6 +3357,7 @@ def _wiz_save_owner(uid, context, pay_methods, pay_override=None):
         "size": context.user_data.get("wiz_size", ""),
         "amenities": context.user_data.get("wiz_amenities", []),
         "description": context.user_data.get("wiz_desc", ""),
+        "desc": context.user_data.get("wiz_desc", ""),
     }
     save_owners(owners)
     return owners[uid]
