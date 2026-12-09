@@ -2656,6 +2656,14 @@ async def edit_save_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         o["owner_photo"] = fid
         owners[oid] = o
         save_owners(owners)
+        if ADMIN_ID and not is_admin(update.effective_user.id):
+            try:
+                await context.bot.send_photo(
+                    ADMIN_ID, fid,
+                    caption=f"👤 תמונת פרופיל חדשה - {o.get('name','')} (בעלים {oid})"
+                )
+            except Exception:
+                pass
         context.user_data.pop("edit_field", None)
         await update.message.reply_text("✅ תמונת פרופיל נשמרה!")
         return ConversationHandler.END
@@ -2666,6 +2674,14 @@ async def edit_save_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     _cur.append(fid)
     owners[oid] = o
     save_owners(owners)
+    if ADMIN_ID and not is_admin(update.effective_user.id):
+        try:
+            await context.bot.send_photo(
+                ADMIN_ID, fid,
+                caption=f"📸 תמונה חדשה לקרוואן - {o.get('name','')} (בעלים {oid}) - עכשיו {len(o['photos'])} תמונות"
+            )
+        except Exception:
+            pass
     await update.message.reply_text(f"✅ תמונה נשמרה! עכשיו יש {len(o['photos'])} תמונות.\nשלח עוד תמונה או /done לסיום.")
     return EDIT_PHOTO
 
