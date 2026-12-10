@@ -2467,7 +2467,7 @@ async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["caravan_id"] = oid
     context.user_data["caravan_name"] = o["name"]
     txt = format_caravan_card(o, oid)
-    kb = _M([[_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("🗓️ יומן פנויות 14 יום", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0")], [_B("📤 שתף את הקרוואן", callback_data=f"share_{oid}")], [_B("📸 תמונות גולשים", callback_data=f"guest_gallery_{oid}_0"), _B("⭐ ביקורות", callback_data=f"reviews_{oid}")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
+    kb = _M([[_B("🌐 פתח מיני-אפ", web_app=__import__("telegram").WebAppInfo(url="https://slh-nft.com/caravan-club-bot/webapp/"))], [_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("🗓️ יומן פנויות 14 יום", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0")], [_B("📤 שתף את הקרוואן", callback_data=f"share_{oid}")], [_B("📸 תמונות גולשים", callback_data=f"guest_gallery_{oid}_0"), _B("⭐ ביקורות", callback_data=f"reviews_{oid}")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
     _owner_photo = o.get("owner_photo")
     if _owner_photo:
         try:
@@ -5063,6 +5063,28 @@ async def on_booking_back(update, context):
     await update.message.reply_text("אתה כבר בתחילת ההזמנה - שלח תאריכים לדוגמה: 12.06-15.06")
     return DATES
 
+
+async def webapp_data_handler(update, context):
+    try:
+        import json as _j
+        raw = update.effective_message.web_app_data.data if update.effective_message and update.effective_message.web_app_data else ""
+        data = _j.loads(raw or "{}")
+    except Exception:
+        await update.message.reply_text("לא הצלחתי לקרוא את הבחירה מהמיני-אפ. נסה שוב מתוך הבוט.")
+        return
+    if data.get("action") == "choose" and data.get("caravan_id"):
+        cid = str(data.get("caravan_id"))
+        o = load_owners().get(cid)
+        if not o:
+            await update.message.reply_text("הקרוואן לא נמצא.")
+            return
+        context.user_data["caravan_id"] = cid
+        context.user_data["caravan_name"] = o.get("name")
+        await update.message.reply_text(format_caravan_card(o, cid))
+        await update.message.reply_text("📅 שלח תאריכים לדוגמה: 12.06-15.06")
+        return
+    await update.message.reply_text("קיבלתי את הבחירה מהמיני-אפ ✅")
+
 def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
@@ -5193,6 +5215,8 @@ def main():
     app.add_handler(CommandHandler("iam", iam_cmd))
     app.add_handler(CallbackQueryHandler(role_cb, pattern="^role_"))
     app.add_handler(CallbackQueryHandler(owner_review_cb, pattern="^owner_(approve|reject|photos)_"))
+    from telegram.ext import MessageHandler as _MH, filters as _F
+    app.add_handler(_MH(_F.StatusUpdate.WEB_APP_DATA, webapp_data_handler))
     app.add_handler(CommandHandler("coowner", coowner_cmd))
     app.add_handler(CommandHandler("suggest", suggest_cmd))
     app.add_handler(CommandHandler("owners", owners_list_cmd))
