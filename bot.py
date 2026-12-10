@@ -617,8 +617,8 @@ async def on_people(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception:
         pass
     _txt = update.message.text.strip()
-    if not _txt.isdigit() or not (1 <= int(_txt) <= 12):
-        await update.message.reply_text('כמה נוסעים? ❌ שלח רק מספר, לדוגמה: 4', reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("2 נוסעים", callback_data="people_2"), InlineKeyboardButton("4 נוסעים", callback_data="people_4"), InlineKeyboardButton("6 נוסעים", callback_data="people_6")]]))
+    if _txt not in ("2", "4", "6"):
+        await update.message.reply_text('כמה נוסעים? ❌ בחר רק 2 / 4 / 6', reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("2 נוסעים", callback_data="people_2"), InlineKeyboardButton("4 נוסעים", callback_data="people_4"), InlineKeyboardButton("6 נוסעים", callback_data="people_6")]]))
         return PEOPLE
     context.user_data["people"] = update.message.text.strip()
     kb = [[InlineKeyboardButton("📍 איסוף מחדרה", callback_data="pick_hadera")],
@@ -779,20 +779,40 @@ async def on_details_license(update, context):
     await update.message.reply_text(dep_txt, reply_markup=kb)
     return DEPOSIT
 
+async def on_people_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    value = (q.data or "").partition("_")[2]
+    if value not in ("2", "4", "6"):
+        kb = [[
+            InlineKeyboardButton("2 נוסעים", callback_data="people_2"),
+            InlineKeyboardButton("4 נוסעים", callback_data="people_4"),
+            InlineKeyboardButton("6 נוסעים", callback_data="people_6"),
+        ]]
+        await q.message.reply_text(
+            "כמה נוסעים? ❌ בחר רק 2 / 4 / 6",
+            reply_markup=InlineKeyboardMarkup(kb),
+        )
+        return PEOPLE
+
+    context.user_data["people"] = value
+    await q.message.reply_text(f"✅ בחרת: {value} נוסעים")
+    kb = [
+        [InlineKeyboardButton("📍 איסוף מחדרה", callback_data="pick_hadera")],
+        [InlineKeyboardButton("🚚 הובלה ליעד", callback_data="pick_delivery")],
+    ]
+    await q.message.reply_text(
+        "איך רוצה לקבל את הקרוואן?",
+        reply_markup=InlineKeyboardMarkup(kb),
+    )
+    return PICKUP
+
 async def interactive_cb(update, context):
     q = update.callback_query
     await q.answer()
     log_event(update.effective_user.id if update.effective_user else 0, 'callback', q.data, 'INTERACTIVE')
     data = q.data or ""
-    # נוסעים
-    if data.startswith("people_"):
-        context.user_data["people"] = data.split("_")[1]
-        await q.message.reply_text(f"✅ בחרת: {context.user_data['people']} נוסעים")
-        # ממשיך לשלב איסוף - קורא לפונקציית האיסוף אם קיימת
-        try:
-            await q.message.reply_text("איך רוצה לקבל את הקרוואן?", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("חדרה", callback_data="pickup_hadera")],[InlineKeyboardButton("הובלה", callback_data="pickup_delivery")]]))
-        except Exception: pass
-        return PICKUP if "PICKUP" in dir() else None
+
     # תשלום
     if data.startswith("pay_"):
         m = {"pay_bank": "העברה בנקאית", "pay_bit": "ביט", "pay_wallet": "ארנק טלגרם", "pay_card": "כרטיס", "pay_cash": "מזומן באיסוף", "pay_ton": "TON", "pay_usdt": "USDT", "pay_bybit": "Bybit", "pay_binance": "Binance", "pay_metamask": "MetaMask"}.get(data, "העברה בנקאית")
@@ -4740,7 +4760,7 @@ def main():
     conv = ConversationHandler(per_chat=True, per_user=True, per_message=False,
         entry_points=[CallbackQueryHandler(on_button, pattern="^check$"), CallbackQueryHandler(book_this_cb, pattern="^book_this$")],
         states={DATES:[MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_dates)],
-                PEOPLE:[MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_people)],
+                PEOPLE:[MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_people), CallbackQueryHandler(on_people_btn, pattern="^people_")],
                 PICKUP:[CallbackQueryHandler(on_pickup_btn, pattern="^(pick_hadera|pick_delivery)$")],
                 ADDONS_S:[CallbackQueryHandler(on_addon_toggle, pattern="^addon_"), CallbackQueryHandler(on_addons_done, pattern="^addons_"), MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_addons)],
                 DETAILS:[MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_details)],
@@ -4751,7 +4771,7 @@ def main():
         fallbacks=[CommandHandler("cancel", cancel), CommandHandler("back", on_booking_back), MessageHandler(_MENU, _menu_exit)])
     app.add_handler(conv)
     app.add_handler(CallbackQueryHandler(contact_admin_cb, pattern='^contact_admin$'))
-    app.add_handler(CallbackQueryHandler(interactive_cb, pattern='^(people_|pickup_)'))
+    app.add_handler(CallbackQueryHandler(interactive_cb, pattern='^pickup_'))
 
     rot = ConversationHandler(per_chat=True, per_user=True, per_message=False, entry_points=[CommandHandler("rotate_token", rotate_start)],
         states={ROTATE_CHECK:[MessageHandler(filters.TEXT & ~filters.COMMAND, rotate_check)],
