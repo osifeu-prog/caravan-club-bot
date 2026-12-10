@@ -3578,6 +3578,18 @@ async def _notify_admins_new_owner(context: ContextTypes.DEFAULT_TYPE, uid: str,
         except Exception:
             pass
 
+
+_PAY_PLACEHOLDERS = {"", "-", "--", "לעדכן ב-/mypay", "לא הוגדר", "לא הוגדר -", "none", "null", "tbd"}
+
+def _owner_has_real_pay(o):
+    pay = (o or {}).get("pay") or {}
+    if not isinstance(pay, dict):
+        return False
+    for v in pay.values():
+        if str(v or "").strip() not in _PAY_PLACEHOLDERS and str(v or "").strip().lower() not in _PAY_PLACEHOLDERS:
+            return True
+    return False
+
 async def owner_review_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     q = update.callback_query
     if not q:
@@ -3599,6 +3611,13 @@ async def owner_review_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         return
     cname = o.get("name", "הקרוואן")
     if action == "approve":
+        if not _owner_has_real_pay(o):
+            await q.edit_message_text((q.message.text or "") + f"\n\n⛔ לא אושר ({cname}) - אין פרטי תשלום אמיתיים. הבעלים צריך להגדיר /mypay.")
+            try:
+                await context.bot.send_message(chat_id=int(target_uid), text=f"⛔ הקרוואן \"{cname}\" לא אושר עדיין - חסרים פרטי תשלום.\nהגדר: /mypay bit 0500000000\nאו: /mypay bank <פרטים>\nאחרי ההגדרה, אדמין יאשר שוב.")
+            except Exception:
+                pass
+            return
         o["approved"] = True
         o["status"] = "approved"
         save_owners(owners)
