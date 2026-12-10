@@ -95,7 +95,7 @@ def start_publisher(load_owners, is_public, blocked_for, today,
                     if publish_once(items, token, repo) == "published":
                         log("PUBLISH_DATA ok: %d listed" % len(items))
             except Exception as e:
-                log("PUBLISH_DATA failed: " + type(e).__name__)
+                log("PUBLISH_DATA failed: " + type(e).__name__ + " " + str(e))
             time.sleep(interval)
 
     t = threading.Thread(target=loop, name="publish-data", daemon=True)
