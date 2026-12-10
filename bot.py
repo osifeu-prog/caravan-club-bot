@@ -1505,6 +1505,8 @@ async def events_cmd(update, context):
         await update.message.reply_text(f"שגיאה: {e}")
 
 async def _auto_finish_booking(update, context):
+    # DISABLED - use _save_booking_and_notify_owner only. Old direct-save path.
+    return None
     # יוצר הזמנה בדיוק כמו on_payment, אבל נקרא מתוך שליחת תמונה
     import json as _j, os as _o
     bookings = []
@@ -1673,7 +1675,7 @@ async def _decide_booking(
             _orec = load_owners().get(str(_actor))
         except Exception:
             _orec = None
-        if _orec is None or _orec.get("approved") is False:
+        if _orec is None or not _is_owner_public(_orec):
             await reply_fn("אין גישה - חשבון בעלים לא פעיל.")
             return
 
@@ -2492,6 +2494,12 @@ async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pass
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     q = update.callback_query; await q.answer()
+    _oid = (q.data or '').replace('choose_', '', 1)
+    _orec = load_owners().get(str(_oid))
+    if _orec is None or not _is_owner_public(_orec):
+        await q.message.reply_text('הקרוואן הזה לא זמין כרגע.')
+        return
+
     oid = q.data.replace("choose_", "")
     o = load_owners().get(oid)
     if not o:
@@ -4900,7 +4908,7 @@ async def _save_booking_and_notify_owner(update, context, status="PENDING_APPROV
     _owner_rec = load_owners().get(_oid_raw0)  # PATCH5_APPLIED
     if _owner_rec is None:
         raise RuntimeError("OWNER_NOT_FOUND_REFUSE_SAVE")
-    if _owner_rec.get("approved") is False:
+    if not _is_owner_public(_owner_rec):
         raise RuntimeError("OWNER_NOT_APPROVED_REFUSE_SAVE")
     _ud["id"] = _nid
     _ud["receipt_file_id"] = _ud.get("payment_proof_photo")
@@ -4959,6 +4967,36 @@ async def on_booking_confirm(update, context):
     context.user_data.pop("pending_confirm", None)
     context.user_data["booking_saved"] = True
     await q.message.reply_text("ההזמנה נשמרה #" + str(_nid) + " - ממתינה לאישור הבעלים.")
+
+
+async def whois_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("אין הרשאה.")
+        return
+    q = " ".join(context.args or []).strip()
+    if not q:
+        await update.message.reply_text("שימוש: /whois <id / שם>")
+        return
+    owners = load_owners()
+    rec = owners.get(q)
+    if rec is None:
+        for k, v in owners.items():
+            if q in str(v.get("name", "")):
+                q = k; rec = v; break
+    if rec is None:
+        await update.message.reply_text(f"לא נמצא בעלים: {q}")
+        return
+    pay = rec.get("pay") or {}
+    real_pay = {k: v for k, v in pay.items() if str(v or "").strip() not in _PAY_PLACEHOLDERS and str(v or "").strip().lower() not in _PAY_PLACEHOLDERS}
+    lines = [
+        f"👤 בעלים {q}",
+        f"קרוואן: {rec.get('name')}",
+        f"approved: {rec.get('approved')} | status: {rec.get('status')} | demo: {rec.get('demo')}",
+        f"public (_is_owner_public): {_is_owner_public(rec)}",
+        f"תשלום מוגדר (לא placeholder): {', '.join(real_pay.keys()) if real_pay else 'אין - חסום לתשלום'}",
+        f"מקור: owners.json | אימות: {'מאומת' if rec.get('approved') is True else 'חסר / לא מאושר'}",
+    ]
+    await update.message.reply_text("\n".join(lines))
 
 async def audit_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id if update.effective_user else 0
@@ -5175,6 +5213,7 @@ def main():
     app.add_handler(CommandHandler("events", events_cmd))
     app.add_handler(CommandHandler("setdeposit", setdeposit_cmd))
     app.add_handler(CommandHandler("exec", exec_cmd))
+    app.add_handler(CommandHandler("whois", whois_cmd))
     app.add_handler(CommandHandler("audit", audit_cmd))
     app.add_handler(CallbackQueryHandler(exec_cb, pattern="^exec_"))
     app.add_handler(CommandHandler("help", help_cmd))
