@@ -1,4 +1,4 @@
-import os, json, requests
+﻿import os, json, requests
 from datetime import datetime, timedelta
 import pathlib
 DATA_DIR = os.getenv("DATA_DIR", "/data" if os.path.exists("/data") else ".")
@@ -985,6 +985,22 @@ async def diag_menu_cmd(update, context):
         if context.user_data.get(k): stuck.append(k)
     await update.message.reply_text(f"🔍 DIAG MENU\nRegex תפריט: {ok}/9 תופס\nתקוע בשיחה: {stuck if stuck else 'לא - נקי ✅'}\nID שלך: {update.effective_user.id}\nאם Regex=9/9 ותקוע=נקי - התפריט אמור לעבוד. לחץ כפתור אחד וחכה 10 שניות.")
 
+def _fmt_booking_dates(dates):
+    try:
+        from datetime import datetime as _dt
+        if isinstance(dates, str):
+            dates = [dates]
+        if not isinstance(dates, (list, tuple)) or not dates:
+            return str(dates) if dates is not None else "?"
+        parsed = sorted(_dt.strptime(str(d), "%Y-%m-%d") for d in dates)
+        first, last = parsed[0], parsed[-1]
+        if len(parsed) == 1:
+            return first.strftime("%d.%m.%Y")
+        if first.year == last.year and first.month == last.month:
+            return first.strftime("%d.%m") + "-" + last.strftime("%d.%m.%Y")
+        return first.strftime("%d.%m.%Y") + " - " + last.strftime("%d.%m.%Y")
+    except Exception:
+        return str(dates)
 async def my_bookings_cmd(update, context):
     import json as _j
     uid = str(update.effective_user.id)
@@ -1001,7 +1017,7 @@ async def my_bookings_cmd(update, context):
         return
     lines = []
     for b in data[-10:]:
-        lines.append(f"#{b.get('id')} | {b.get('dates','?')} | {b.get('payment','?')} | סטטוס: {b.get('status','ממתין')}")
+        lines.append(f"#{b.get('id')} | {_fmt_booking_dates(b.get('dates'))} | {b.get('payment','?')} | סטטוס: {b.get('status','ממתין')}")
     kb = None
     if admin or oid:
         last = data[-1]
@@ -1311,7 +1327,7 @@ def format_admin_card(bid, ud, tag="🔔 הזמנה חדשה"):
     return (
         f"{tag} #{bid}\n"
         f"🚐 קרוואן: {ud.get('caravan_name','-')}\n"
-        f"📅 תאריכים: {ud.get('dates') or ud.get('date_range','-')}\n"
+        f"📅 תאריכים: {_fmt_booking_dates(ud.get('dates')) if ud.get('dates') else ud.get('date_range','-')}\n"
         f"👥 נוסעים: {ud.get('people','-')} | איסוף: {ud.get('pickup','-')}{_delivery}\n"
         f"➕ תוספות: {ud.get('addons','-')}\n"
         f"💰 סה\"כ: {total} ₪ | מקדמה 30%: {adv} ₪ | יתרה: {bal} ₪\n"
@@ -4996,3 +5012,5 @@ if __name__ == "__main__":
 
 
 # AUDIT_APPLIED
+
+
