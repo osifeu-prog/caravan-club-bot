@@ -1031,6 +1031,80 @@ def _fmt_booking_dates(dates):
         return first.strftime("%d.%m.%Y") + " - " + last.strftime("%d.%m.%Y")
     except Exception:
         return str(dates)
+
+_CANCELLABLE = ("pending_approval", "pending", "ממתין")
+
+def _is_cancellable(b):
+    return str((b or {}).get("status") or "").strip().lower() in _CANCELLABLE
+
+async def customer_cancel_booking_cb(update, context):
+    q = update.callback_query
+    await q.answer()
+    data = q.data or ""
+    actor = update.effective_user.id if update.effective_user else 0
+    # Step 1: ask for confirmation
+    if data.startswith("cancel_booking_") and not data.startswith("cancel_booking_yes_") and not data.startswith("cancel_booking_no_"):
+        suffix = data[len("cancel_booking_"):]
+        if not suffix.isdigit():
+            await q.message.reply_text("מספר הזמנה לא תקין.")
+            return
+        bid = int(suffix)
+        from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+        kb = _M([[_B("✅ כן, בטל הזמנה", callback_data=f"cancel_booking_yes_{bid}"), _B("❌ לא, השאר", callback_data=f"cancel_booking_no_{bid}")]])
+        await q.message.reply_text(f"לבטל את הזמנה #{bid}?\nהבעלים יקבל הודעה על הביטול.", reply_markup=kb)
+        return
+    # Step 2: confirmed / declined
+    if data.startswith("cancel_booking_no_"):
+        await q.message.reply_text("הביטול בוטל. ההזמנה נשארה פעילה.")
+        return
+    if not data.startswith("cancel_booking_yes_"):
+        await q.message.reply_text("מספר הזמנה לא תקין.")
+        return
+    suffix = data[len("cancel_booking_yes_"):]
+    if not suffix.isdigit():
+        await q.message.reply_text("מספר הזמנה לא תקין.")
+        return
+    bid = int(suffix)
+    try:
+        bookings = json.load(open(DP("bookings.json"), encoding="utf-8")) if os.path.exists(DP("bookings.json")) else []
+    except Exception:
+        await q.message.reply_text("לא ניתן לטעון את קובץ ההזמנות. לא בוצע שינוי.")
+        return
+    if isinstance(bookings, dict):
+        bookings = list(bookings.values())
+    found = next((b for b in bookings if isinstance(b, dict) and b.get("id") == bid), None)
+    if found is None:
+        await q.message.reply_text(f"הזמנה #{bid} לא נמצאה.")
+        return
+    if str(found.get("customer_id") or found.get("user_id") or "") != str(actor) and not is_admin(actor):
+        await q.message.reply_text("אין גישה - זו לא ההזמנה שלך.")
+        return
+    _prev = str(found.get("status") or "").strip().lower()
+    if _prev == "cancelled_by_customer":
+        await q.message.reply_text(f"הזמנה #{bid} כבר בוטלה.")
+        return
+    if not _is_cancellable(found):
+        await q.message.reply_text(f"לא ניתן לבטל הזמנה #{bid} - הסטטוס הנוכחי: {found.get('status')}. ניתן לבטל רק הזמנה שממתינה לאישור.")
+        return
+    found["status"] = "cancelled_by_customer"
+    try:
+        atomic_write_json(DP("bookings.json"), bookings, backup=True)
+    except Exception as _e:
+        print(f"CUSTOMER_CANCEL_SAVE_FAILED bid={bid}: {type(_e).__name__}: {_e}")
+        await q.message.reply_text("שמירת הביטול נכשלה. ההזמנה לא עודכנה.")
+        return
+    try:
+        log_event(actor, "customer_cancel_booking", {"bid": bid}, "CANCELLED_BY_CUSTOMER")
+    except Exception:
+        pass
+    _oid = found.get("caravan_id") or found.get("owner_id")
+    if _oid:
+        try:
+            await context.bot.send_message(chat_id=int(_oid), text=f"❌ הלקוח ביטל את הזמנה #{bid} (הייתה ממתינה לאישור).")
+        except Exception:
+            pass
+    await q.message.reply_text(f"✅ הזמנה #{bid} בוטלה.\nאם שילמת מקדמה, פנה לאדמין לבירור החזר לפי מדיניות הביטול (/cancel_policy).")
+
 async def my_bookings_cmd(update, context):
     import json as _j
     uid = str(update.effective_user.id)
@@ -1049,10 +1123,17 @@ async def my_bookings_cmd(update, context):
     for b in data[-10:]:
         lines.append(f"#{b.get('id')} | {_fmt_booking_dates(b.get('dates'))} | {b.get('payment','?')} | סטטוס: {b.get('status','ממתין')}")
     kb = None
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    _rows = []
     if admin or oid:
         last = data[-1]
-        from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
-        kb = _M([[_B("✅ אשר אחרונה", callback_data=f"approve_{last.get('id')}"), _B("❌ דחה אחרונה", callback_data=f"reject_{last.get('id')}")]])
+        _rows.append([_B("✅ אשר אחרונה", callback_data=f"approve_{last.get('id')}"), _B("❌ דחה אחרונה", callback_data=f"reject_{last.get('id')}")])
+    if not admin:
+        for b in data[-10:]:
+            if _is_cancellable(b) and str(b.get("customer_id") or b.get("user_id") or "") == uid:
+                _rows.append([_B(f"❌ בטל הזמנה #{b.get('id')}", callback_data=f"cancel_booking_{b.get('id')}")])
+    if _rows:
+        kb = _M(_rows)
     await update.message.reply_text("📅 הזמנות אחרונות:\n" + "\n".join(lines), reply_markup=kb)
 
 # --- MENU: מקור אמת אחד לכל התפריטים ---
@@ -4976,6 +5057,7 @@ def main():
     app.add_handler(CallbackQueryHandler(search_filter_cb, pattern="^search_"))
     app.add_handler(CallbackQueryHandler(on_booking_confirm, pattern="^confirm_booking_"))
     app.add_handler(CallbackQueryHandler(on_admin_decision, pattern="^(approve_|reject_)"))
+    app.add_handler(CallbackQueryHandler(customer_cancel_booking_cb, pattern="^cancel_booking_"))
     app.add_handler(CommandHandler("approve", approve_cmd))
     app.add_handler(CommandHandler("reject", reject_cmd))
     app.add_handler(CommandHandler("health", health_cmd))
