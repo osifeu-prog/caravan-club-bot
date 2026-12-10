@@ -37,3 +37,8 @@ _scan_*.py
 _deep_*.py
 _unify_*.py
 _add_*.py
+
+prod_snapshot/
+probe_snapshot.py
+prod_snapshot/inspect_snapshot.py
+
