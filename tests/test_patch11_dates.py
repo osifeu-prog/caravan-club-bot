@@ -1,4 +1,4 @@
-﻿import bot
+import bot
 def test_fmt_range_same_month():
     assert bot._fmt_booking_dates(["2027-06-07","2027-06-08","2027-06-09"]) == "07.06-09.06.2027"
 def test_fmt_single():

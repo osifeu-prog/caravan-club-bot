@@ -1,4 +1,4 @@
-﻿import os, json, requests
+import os, json, requests
 from datetime import datetime, timedelta
 import pathlib
 DATA_DIR = os.getenv("DATA_DIR", "/data" if os.path.exists("/data") else ".")
