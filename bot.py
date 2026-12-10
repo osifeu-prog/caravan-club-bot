@@ -606,6 +606,9 @@ async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
             _pm, _pw = 800, 1200
         r = calc_total(days, price_mid=_pm, price_weekend=_pw)
         context.user_data.update({"dates": [str(x) for x in days], "calc": r})
+        if context.user_data.get("summary_edit") == "dates":
+            await _show_booking_confirm(update, context)
+            return ConversationHandler.END
         await update.message.reply_text(f"✅ פנוי לבדיקה!\n{len(days)} לילות\nבסיס: {r['base']} ₪\nהנחה {r['discount_pct']}%: -{r['discount_amount']} ₪\nסה\"כ: {r['total']} ₪\n\nכמה נוסעים? שלח מספר: 2 / 4 / 6")
         return PEOPLE
     except Exception:
@@ -621,6 +624,9 @@ async def on_people(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text('כמה נוסעים? ❌ בחר רק 2 / 4 / 6', reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("2 נוסעים", callback_data="people_2"), InlineKeyboardButton("4 נוסעים", callback_data="people_4"), InlineKeyboardButton("6 נוסעים", callback_data="people_6")]]))
         return PEOPLE
     context.user_data["people"] = update.message.text.strip()
+    if context.user_data.get("summary_edit") == "people":
+        await _show_booking_confirm(update, context)
+        return ConversationHandler.END
     kb = [[InlineKeyboardButton("📍 איסוף מחדרה", callback_data="pick_hadera")],
           [InlineKeyboardButton("🚚 הובלה ליעד", callback_data="pick_delivery")]]
     await update.message.reply_text("איך רוצה לקבל את הקרוואן?", reply_markup=InlineKeyboardMarkup(kb))
@@ -648,6 +654,9 @@ async def on_pickup_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data.pop(_k, None)
         context.user_data["addons_selected"] = []
         await q.message.reply_text("✅ בחרת איסוף: חדרה")
+        if context.user_data.get("summary_edit") == "pickup":
+            await _show_booking_confirm(update, context)
+            return ConversationHandler.END
         await q.message.reply_text("תוספות - לחץ על מה שאתה רוצה, ובסוף 'סיימתי תוספות':", reply_markup=_addons_kb([]))
         return ADDONS_S
     context.user_data["pickup"] = "הובלה"
@@ -688,6 +697,9 @@ async def on_delivery_text(update, context):
     ud.pop("delivery_step", None)
     ud["addons_selected"] = []
     await update.message.reply_text(f"✅ הובלה נשמרה: {ud['delivery_address']} | {ud['delivery_details']} | {ud['delivery_time']}")
+    if ud.get("summary_edit") == "pickup":
+        await _show_booking_confirm(update, context)
+        return ConversationHandler.END
     await update.message.reply_text("תוספות - לחץ על מה שאתה רוצה, ובסוף 'סיימתי תוספות':", reply_markup=_addons_kb([]))
     return ADDONS_S
 
@@ -720,6 +732,9 @@ async def on_addons_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
     names = [ADDONS[k]['label'] for k in sel]
     context.user_data["addons_raw"] = ", ".join(names) if names else "בלי תוספות"
     await q.message.reply_text(f"✅ תוספות נשמרו: {context.user_data['addons_raw']}")
+    if context.user_data.get("summary_edit") == "addons":
+        await _show_booking_confirm(update, context)
+        return ConversationHandler.END
     await q.message.reply_text("פרטים להזמנה - 3 שאלות קצרות:\n1/3 מה השם המלא?\nלדוגמה: ישראל ישראלי")
     return DETAILS
 
@@ -783,6 +798,9 @@ async def on_details_license(update, context):
         return DETAILS_LICENSE
     context.user_data["details_license"] = lic
     context.user_data["details"] = f"{context.user_data.get('details_name','')} | {context.user_data.get('details_phone','')} | {lic}"
+    if context.user_data.get("summary_edit") == "details":
+        await _show_booking_confirm(update, context)
+        return ConversationHandler.END
     # ממשיך לפיקדון - אותו טקסט כמו קודם, עם סכום דינמי אם קיים
     try:
         from texts import DEPOSIT_TEXT as _DT
@@ -839,6 +857,9 @@ async def on_people_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return PEOPLE
 
     context.user_data["people"] = value
+    if context.user_data.get("summary_edit") == "people":
+        await _show_booking_confirm(update, context)
+        return ConversationHandler.END
     await q.message.reply_text(f"✅ בחרת: {value} נוסעים")
     kb = [
         [InlineKeyboardButton("📍 איסוף מחדרה", callback_data="pick_hadera")],
@@ -872,6 +893,9 @@ async def interactive_cb(update, context):
 
 async def show_payment_step(update, context):
     _msg = update.message if update.message else (update.callback_query.message if update.callback_query else None)
+    if context.user_data.get("summary_edit") == "deposit":
+        await _show_booking_confirm(update, context)
+        return ConversationHandler.END
     total = context.user_data["calc"]["total"]
     adv = round(total * 0.3)
     pay = get_owner_pay(context)
@@ -898,6 +922,12 @@ async def deposit_cb(update, context):
     log_event(update.effective_user.id if update.effective_user else 0, 'callback', q.data, 'DEPOSIT')
     if context.user_data.get('deposit_handled'): return
     context.user_data['deposit_handled'] = True
+    if context.user_data.get("summary_edit") == "deposit" and q.data == "deposit_pickup":
+        context.user_data["deposit"] = "אביא באיסוף"
+        context.user_data["deposit_handled"] = True
+        await q.message.reply_text("✅ בחרת: אביא באיסוף")
+        await _show_booking_confirm(update, context)
+        return ConversationHandler.END
     if q.data == "deposit_pickup":
         context.user_data["deposit"] = "אביא באיסוף"
         # ממשיך לשלב תשלום - קורא לאותה לוגיקה של on_deposit עם ערך תקין
@@ -949,6 +979,9 @@ async def on_deposit(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["deposit"] = "צילום צ'ק נשלח"
     else:
         context.user_data["deposit"] = "אביא באיסוף"
+    if context.user_data.get("summary_edit") == "deposit":
+        await _show_booking_confirm(update, context)
+        return ConversationHandler.END
     total = context.user_data["calc"]["total"]
     adv = round(total * 0.3)
     pay = get_owner_pay(context)
@@ -2266,7 +2299,7 @@ async def caravans_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("🚐 בחר קרוואן:", reply_markup=_M(kb))
 
 async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    for _k in ("booking_saved", "deposit_handled", "pending_confirm", "_pay_msg_sent", "payment_proof_photo", "payment_proof_type"):
+    for _k in ("booking_saved", "deposit_handled", "pending_confirm", "_pay_msg_sent", "payment_proof_photo", "payment_proof_type", "payment", "payment_proof", "deposit"):
         context.user_data.pop(_k, None)
     try:
         log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'CARAVAN_PICKED', 'CARAVAN_PICKED')
@@ -3047,7 +3080,7 @@ async def gallery_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await q.message.reply_text(f"📸 תמונה {idx+1}/{len(photos)}", reply_markup=kb)
 
 async def book_this_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    for _k in ("booking_saved", "deposit_handled", "pending_confirm", "_pay_msg_sent", "payment_proof_photo", "payment_proof_type"):
+    for _k in ("booking_saved", "deposit_handled", "pending_confirm", "_pay_msg_sent", "payment_proof_photo", "payment_proof_type", "payment", "payment_proof", "deposit"):
         context.user_data.pop(_k, None)
     q = update.callback_query; await q.answer()
     # Jump into existing booking flow - reuse /start booking by sending start text
@@ -4590,6 +4623,38 @@ def _booking_summary_text(ud):
         return format_admin_card(ud.get("id") or "-", ud, "BOOKING SUMMARY (טיוטה)")
     except Exception:
         return str(ud.get("caravan_name", ""))
+async def on_summary_edit(update, context):
+    q = update.callback_query
+    await q.answer()
+    if context.user_data.get("booking_saved"):
+        return ConversationHandler.END
+    field = (q.data or "").replace("edit_summary_", "")
+    context.user_data.pop("pending_confirm", None)
+    context.user_data["summary_edit"] = field
+    if field == "dates":
+        await q.message.reply_text("✏️ עריכת תאריכים. שלח תאריכים לדוגמה: 12.06-15.06")
+        return DATES
+    if field == "people":
+        await q.message.reply_text("✏️ עריכת נוסעים. בחר:", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("2 נוסעים", callback_data="people_2"), InlineKeyboardButton("4 נוסעים", callback_data="people_4"), InlineKeyboardButton("6 נוסעים", callback_data="people_6")]]))
+        return PEOPLE
+    if field == "pickup":
+        await q.message.reply_text("✏️ עריכת איסוף / הובלה. בחר:", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("📍 איסוף מחדרה", callback_data="pick_hadera")], [InlineKeyboardButton("🚚 הובלה ליעד", callback_data="pick_delivery")]]))
+        return PICKUP
+    if field == "addons":
+        await q.message.reply_text("✏️ עריכת תוספות:", reply_markup=_addons_kb(context.user_data.get("addons_selected", [])))
+        return ADDONS_S
+    if field == "details":
+        await q.message.reply_text("✏️ עריכת פרטים.\n1/3 מה השם המלא?\nלדוגמה: ישראל ישראלי")
+        return DETAILS
+    if field == "deposit":
+        await q.message.reply_text("✏️ עריכת פיקדון. בחר:", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("📸 שלח תמונה של צק", callback_data="deposit_photo")], [InlineKeyboardButton("אביא באיסוף", callback_data="deposit_pickup")]]))
+        return DEPOSIT
+    if field == "payment":
+        for _k in ("payment", "payment_proof", "payment_proof_photo", "payment_proof_type", "_pay_msg_sent"):
+            context.user_data.pop(_k, None)
+        return await show_payment_step(update, context)
+    await q.message.reply_text("שדה לא מוכר.")
+    return ConversationHandler.END
 async def _show_booking_confirm(update, context, via_query=False):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     if context.user_data.get("booking_saved"):
@@ -4600,8 +4665,15 @@ async def _show_booking_confirm(update, context, via_query=False):
             if hasattr(update, "effective_user") and update.effective_user
             else 0
         )
+    context.user_data.pop("summary_edit", None)
     context.user_data["pending_confirm"] = True
-    _kb = _M([[_B("✅ אשר", callback_data="confirm_booking_yes"), _B("❌ בטל", callback_data="confirm_booking_no")]])
+    _kb = _M([
+        [_B("✏️ תאריכים", callback_data="edit_summary_dates"), _B("✏️ נוסעים", callback_data="edit_summary_people")],
+        [_B("✏️ איסוף / הובלה", callback_data="edit_summary_pickup"), _B("✏️ תוספות", callback_data="edit_summary_addons")],
+        [_B("✏️ פרטים", callback_data="edit_summary_details"), _B("✏️ פיקדון", callback_data="edit_summary_deposit")],
+        [_B("✏️ תשלום", callback_data="edit_summary_payment")],
+        [_B("✅ אשר", callback_data="confirm_booking_yes"), _B("❌ בטל", callback_data="confirm_booking_no")],
+    ])
     _txt = _booking_summary_text(context.user_data)
     if via_query and getattr(update, "callback_query", None):
         await update.callback_query.message.reply_text(_txt, reply_markup=_kb)
@@ -4837,7 +4909,7 @@ def main():
         await main_menu_text_handler(update, context)
         return ConversationHandler.END
     conv = ConversationHandler(per_chat=True, per_user=True, per_message=False,
-        entry_points=[CallbackQueryHandler(on_button, pattern="^check$"), CallbackQueryHandler(book_this_cb, pattern="^book_this$")],
+        entry_points=[CallbackQueryHandler(on_button, pattern="^check$"), CallbackQueryHandler(book_this_cb, pattern="^book_this$"), CallbackQueryHandler(on_summary_edit, pattern="^edit_summary_")],
         states={DATES:[MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_dates)],
                 PEOPLE:[MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_people), CallbackQueryHandler(on_people_btn, pattern="^people_")],
                 PICKUP:[CallbackQueryHandler(on_pickup_btn, pattern="^(pick_hadera|pick_delivery)$"), MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_delivery_text)],
@@ -5012,5 +5084,3 @@ if __name__ == "__main__":
 
 
 # AUDIT_APPLIED
-
-
