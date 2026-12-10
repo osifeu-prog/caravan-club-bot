@@ -258,7 +258,6 @@ async def _cleanup_bad_data():
                 changed = True
         if changed:
             save_owners(owners)
-        try: log_event(uid, "admin_delowner", {"target": target, "name": name}, "OWNER_DELETED")
         except Exception: pass
     except Exception:
         pass
@@ -5009,6 +5008,8 @@ async def delowner_cmd(update, context):
             return
         del owners[target]
         save_owners(owners)
+        try: log_event(uid, "admin_delowner", {"target": target, "name": name}, "OWNER_DELETED")
+        except Exception: pass
         try:
             export_caravans_json()
         except Exception:
