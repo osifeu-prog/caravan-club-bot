@@ -893,9 +893,6 @@ async def interactive_cb(update, context):
 
 async def show_payment_step(update, context):
     _msg = update.message if update.message else (update.callback_query.message if update.callback_query else None)
-    if context.user_data.get("summary_edit") == "deposit":
-        await _show_booking_confirm(update, context)
-        return ConversationHandler.END
     total = context.user_data["calc"]["total"]
     adv = round(total * 0.3)
     pay = get_owner_pay(context)
@@ -4647,6 +4644,7 @@ async def on_summary_edit(update, context):
         await q.message.reply_text("✏️ עריכת פרטים.\n1/3 מה השם המלא?\nלדוגמה: ישראל ישראלי")
         return DETAILS
     if field == "deposit":
+        context.user_data.pop("deposit_handled", None)
         await q.message.reply_text("✏️ עריכת פיקדון. בחר:", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("📸 שלח תמונה של צק", callback_data="deposit_photo")], [InlineKeyboardButton("אביא באיסוף", callback_data="deposit_pickup")]]))
         return DEPOSIT
     if field == "payment":
