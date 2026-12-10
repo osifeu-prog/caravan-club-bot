@@ -258,6 +258,8 @@ async def _cleanup_bad_data():
                 changed = True
         if changed:
             save_owners(owners)
+        try: log_event(uid, "admin_delowner", {"target": target, "name": name}, "OWNER_DELETED")
+        except Exception: pass
     except Exception:
         pass
 
@@ -4990,15 +4992,21 @@ async def delowner_cmd(update, context):
             await update.message.reply_text(f"לא נמצא בעל קרוואן {target}.")
             return
         name = owners[target].get("name", target)
-        # GA SAFETY: never delete owner with bookings
-        import json as _j2, os as _o2
-        _b2 = _j2.load(open(DP("bookings.json"), encoding="utf-8")) if _o2.path.exists(DP("bookings.json")) else []
-        _has2 = [b for b in _b2 if str(b.get("caravan_id") or b.get("owner_id") or "") == target]
+        # GA SAFETY: never delete owner with ACTIVE bookings (dict/list safe)
+        _b2 = []
+        try:
+            import json as _j2, os as _o2
+            _bp2 = DP("bookings.json")
+            if _o2.path.exists(_bp2):
+                _raw2 = _j2.load(open(_bp2, encoding="utf-8"))
+                _b2 = list(_raw2.values()) if isinstance(_raw2, dict) else (_raw2 if isinstance(_raw2, list) else [])
+        except Exception:
+            _b2 = []
+        _ACTIVE2 = {"pending_approval", "pending", "approved", "confirmed", "awaiting_payment", "locked"}
+        _has2 = [b for b in _b2 if isinstance(b, dict) and str(b.get("caravan_id") or b.get("owner_id") or "") == target and str(b.get("status", "")).strip().lower() in _ACTIVE2]
         if _has2:
-            await update.message.reply_text(f"⛔️ לא מוחק: לבעלים {target} יש {len(_has2)} הזמנות. בטל אותן קודם.")
+            await update.message.reply_text(f"⛔️ לא מוחק: לבעלים {target} יש {len(_has2)} הזמנות פעילות. בטל אותן קודם.")
             return
-        try: log_event(uid, "admin_delowner", {"target": target, "name": name}, "OWNER_DELETED")
-        except Exception: pass
         del owners[target]
         save_owners(owners)
         try:
