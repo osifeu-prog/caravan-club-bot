@@ -1032,7 +1032,7 @@ def _fmt_booking_dates(dates):
     except Exception:
         return str(dates)
 
-_CANCELLABLE = ("pending_approval", "pending", "ממתין")
+_CANCELLABLE = ("pending_approval",)
 
 def _is_cancellable(b):
     return str((b or {}).get("status") or "").strip().lower() in _CANCELLABLE
@@ -1076,7 +1076,7 @@ async def customer_cancel_booking_cb(update, context):
     if found is None:
         await q.message.reply_text(f"הזמנה #{bid} לא נמצאה.")
         return
-    if str(found.get("customer_id") or found.get("user_id") or "") != str(actor) and not is_admin(actor):
+    if str(found.get("customer_id") or found.get("user_id") or "") != str(actor):
         await q.message.reply_text("אין גישה - זו לא ההזמנה שלך.")
         return
     _prev = str(found.get("status") or "").strip().lower()
