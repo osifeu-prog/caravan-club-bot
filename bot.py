@@ -2376,6 +2376,55 @@ async def caravans_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         kb.append([_B(f"{o['name']} - מ-{o['price_mid']} ₪ | ארנק -{wd}% ⭐", callback_data=f"choose_{oid}")])
     await update.message.reply_text("🚐 בחר קרוואן:", reply_markup=_M(kb))
 
+
+def format_caravan_card(o, oid=None):
+    o = o or {}
+    try:
+        wd = o.get("wallet_discount", load_settings().get("wallet_discount", 5))
+    except Exception:
+        wd = 5
+    try:
+        wprice = round(int(o.get("price_mid") or 0) * (1 - wd/100))
+    except Exception:
+        wprice = o.get("price_mid")
+    pay = o.get("pay") or {}
+    if not isinstance(pay, dict):
+        pay = {}
+    def _real(k):
+        v = str(pay.get(k) or "").strip()
+        return v if v and v not in _PAY_PLACEHOLDERS and v.lower() not in _PAY_PLACEHOLDERS else ""
+    _bit = _real("bit")
+    _wallet = _real("wallet") or _real("ton")
+    _bank = _real("bank")
+    _lines = [str(o.get("name") or "קרוואן")]
+    _desc = str(o.get("desc") or "").strip()
+    if _desc and _desc != "- לא הוגדר -":
+        _lines.append(f"📝 {_desc[:200]}")
+    _lines.append("")
+    _lines.append(f"👥 נוסעים: {o.get('passengers','-')} | 🛏️ מיטות: {o.get('beds','-')} | 📏 גודל: {o.get('size','-')}")
+    _lines.append(f"💰 אמצע שבוע: {o.get('price_mid','-')} ₪")
+    _lines.append(f"💰 סופש: {o.get('price_weekend','-')} ₪")
+    _promo = str(o.get("promo") or "").strip()
+    if _promo:
+        _lines.append(f"🎁 מבצע: {_promo}")
+    _long = str(o.get("long_term") or "").strip()
+    if _long:
+        _lines.append(f"📅 השכרה ארוכה: {_long}")
+    _lines.append(f"⭐ בארנק טלגרם: מ-{wprice} ₪ (חסכת {wd}%)")
+    if _bit:
+        _lines.append(f"💳 ביט: {_bit}")
+    if _wallet:
+        _lines.append(f"💳 ארנק TON / טלגרם: {_wallet} (https://t.me/wallet)")
+    if _bank:
+        _lines.append(f"🏦 העברה בנקאית: {_bank}")
+    if oid is not None:
+        try:
+            _lines.append(f"📅 חסומים: {len(_all_blocked_dates(oid))} תאריכים")
+        except Exception:
+            pass
+    _lines.append(f"📸 תמונות: {len(o.get('photos', []) or [])}")
+    return "\n".join(_lines)
+
 async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     for _k in ("booking_saved", "deposit_handled", "pending_confirm", "_pay_msg_sent", "payment_proof_photo", "payment_proof_type", "payment", "payment_proof", "deposit"):
         context.user_data.pop(_k, None)
@@ -2391,20 +2440,7 @@ async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await q.message.reply_text("הקרוואן לא נמצא."); return
     context.user_data["caravan_id"] = oid
     context.user_data["caravan_name"] = o["name"]
-    wd = o.get("wallet_discount", load_settings().get("wallet_discount", 5))
-    wprice = round(o["price_mid"] * (1 - wd/100))
-    pay = o.get("pay", {})
-    _wallet_line = f"\n💳 ארנק TON / טלגרם: {pay.get('wallet') or pay.get('ton','-')} (https://t.me/wallet)" if (pay.get("wallet") or pay.get("ton")) else ""
-    _ton_line = ""  # TON = ארנק טלגרם, אותו ארנק - לא מציגים פעמיים
-    _bit_line = f"\n💳 ביט: {pay.get('bit','-')}" if pay.get("bit") else ""
-    _promo = str(o.get("promo") or "").strip()
-    _long = str(o.get("long_term") or "").strip()
-    _extra_lines = ""
-    if _promo:
-        _extra_lines += f"\n🎁 מבצע: {_promo}"
-    if _long:
-        _extra_lines += f"\n📅 השכרה ארוכה: {_long}"
-    txt = f"{o['name']}\n\n💰 אמצע שבוע: {o['price_mid']} ₪\n💰 סופש: {o['price_weekend']} ₪{_extra_lines}\n⭐ בארנק טלגרם: מ-{wprice} ₪ (חסכת {wd}%){_bit_line}{_wallet_line}{_ton_line}\n\n📅 חסומים: {len(_all_blocked_dates(oid))} תאריכים\n📸 תמונות: {len(o.get('photos', []))}"
+    txt = format_caravan_card(o, oid)
     kb = _M([[_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("🗓️ יומן פנויות 14 יום", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0")], [_B("📤 שתף את הקרוואן", callback_data=f"share_{oid}")], [_B("📸 תמונות גולשים", callback_data=f"guest_gallery_{oid}_0"), _B("⭐ ביקורות", callback_data=f"reviews_{oid}")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
     _owner_photo = o.get("owner_photo")
     if _owner_photo:
