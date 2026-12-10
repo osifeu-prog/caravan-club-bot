@@ -43,10 +43,10 @@ def test_cancel_yes_cancels_and_notifies_owner(botmod, tmp_path):
     ctx.bot.send_message.assert_awaited_once()
     assert ctx.bot.send_message.call_args.kwargs["chat_id"] == 777
 
-def test_cancel_yes_on_hebrew_pending(botmod, tmp_path):
+def test_cancel_hebrew_pending_blocked(botmod, tmp_path):
     _bookings(tmp_path, status="ממתין")
-    _call(botmod, "cancel_booking_yes_1301")
-    assert _saved(tmp_path)[0]["status"] == "cancelled_by_customer"
+    q, ctx = _call(botmod, "cancel_booking_yes_1301")
+    assert _saved(tmp_path)[0]["status"] == "ממתין"
 
 def test_cancel_approved_blocked(botmod, tmp_path):
     _bookings(tmp_path, status="approved")
