@@ -2467,7 +2467,7 @@ async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["caravan_id"] = oid
     context.user_data["caravan_name"] = o["name"]
     txt = format_caravan_card(o, oid)
-    kb = _M([[_B("🌐 פתח מיני-אפ", web_app=__import__("telegram").WebAppInfo(url="https://slh-nft.com/caravan-club-bot/webapp/"))], [_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("🗓️ יומן פנויות 14 יום", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0")], [_B("📤 שתף את הקרוואן", callback_data=f"share_{oid}")], [_B("📸 תמונות גולשים", callback_data=f"guest_gallery_{oid}_0"), _B("⭐ ביקורות", callback_data=f"reviews_{oid}")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
+    kb = _M([[_B("🌐 פתח מיני-אפ", web_app=__import__("telegram").WebAppInfo(url="https://slh-nft.com/webapp/"))], [_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("🗓️ יומן פנויות 14 יום", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0")], [_B("📤 שתף את הקרוואן", callback_data=f"share_{oid}")], [_B("📸 תמונות גולשים", callback_data=f"guest_gallery_{oid}_0"), _B("⭐ ביקורות", callback_data=f"reviews_{oid}")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
     _owner_photo = o.get("owner_photo")
     if _owner_photo:
         try:
@@ -5089,7 +5089,7 @@ async def webapp_data_handler(update, context):
 async def miniapp_cmd(update, context):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     from telegram import WebAppInfo as _WAI
-    kb = _M([[_B("🌐 פתח מיני-אפ", web_app=_WAI(url="https://slh-nft.com/caravan-club-bot/webapp/"))]])
+    kb = _M([[_B("🌐 פתח מיני-אפ", web_app=_WAI(url="https://slh-nft.com/webapp/"))]])
     await update.message.reply_text("🚐 Caravan Club Israel - מיני-אפ", reply_markup=kb)
 
 def main():
