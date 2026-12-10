@@ -1586,7 +1586,7 @@ async def on_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if os.path.exists(DP("bookings.json")):
         bookings = json.load(open(DP("bookings.json"), encoding="utf-8"))
     bid = (max([b.get('id', 0) for b in bookings if isinstance(b, dict)], default=1245) + 1)
-    bookings.append({"id": bid, "customer_id": update.effective_user.id if hasattr(update, "effective_user") and update.effective_user else None, **context.user_data, "calc": context.user_data["calc"], "status": "PENDING_APPROVAL" if context.user_data.get("payment") == "העברה בנקאית" else "ממתין", "receipt_file_id": context.user_data.get("payment_proof_photo"), "receipt_type": context.user_data.get("payment_proof_type")})
+    bookings.append({"id": bid, "customer_id": update.effective_user.id if hasattr(update, "effective_user") and update.effective_user else None, **context.user_data, "calc": context.user_data["calc"], "status": "PENDING_APPROVAL", "receipt_file_id": context.user_data.get("payment_proof_photo"), "receipt_type": context.user_data.get("payment_proof_type")})
     atomic_write_json(DP("bookings.json"), bookings, backup=True)
     context.user_data["booking_saved"] = True
     await update.message.reply_text(f"🎉 ההזמנה נקלטה! מספר: #{bid}\nאדמין יאשר בקרוב ותקבל הנחיות תשלום.")
