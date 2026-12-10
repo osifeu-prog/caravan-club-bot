@@ -5388,6 +5388,11 @@ def main():
     except Exception:
         pass
 
+    try:
+        import publish_data as _pd
+        _pd.start_publisher(load_owners, _is_owner_public, _all_blocked_dates, _today_il)
+    except Exception as _e:
+        print(f"PUBLISH_DATA init failed: {type(_e).__name__}")
     app.run_webhook(listen="0.0.0.0", port=_port, url_path="webhook", webhook_url=_url, drop_pending_updates=True)
 
 if __name__ == "__main__":
