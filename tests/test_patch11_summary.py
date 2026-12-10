@@ -51,3 +51,12 @@ def test_confirm_clears_summary_edit():
     run(bot._show_booking_confirm(upd, ctx))
     assert "summary_edit" not in ctx.user_data
     assert ctx.user_data["pending_confirm"] is True
+
+def test_summary_edit_deposit_clears_stale_handled_flag():
+    upd = make_update("edit_summary_deposit")
+    ctx = make_ctx()
+    ctx.user_data["deposit_handled"] = True
+
+    assert run(bot.on_summary_edit(upd, ctx)) == bot.DEPOSIT
+    assert ctx.user_data["summary_edit"] == "deposit"
+    assert "deposit_handled" not in ctx.user_data
