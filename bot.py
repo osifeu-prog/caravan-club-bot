@@ -2429,7 +2429,7 @@ def export_caravans_json():
                         "price_mid": o.get("price_mid"), "price_weekend": o.get("price_weekend"),
                         "promo": o.get("promo"), "long_term": o.get("long_term"),
                         "wallet_discount": o.get("wallet_discount", 5),
-                        "photos": len(o.get("photos") or []), "card": "\n".join([ln for ln in format_caravan_card(o, oid).split("\n") if not ln.startswith(("💳", "🏦"))])})
+                        "photos": len(o.get("photos") or []), "blocked": sorted(list(_all_blocked_dates(str(oid)))), "card": "\n".join([ln for ln in format_caravan_card(o, oid).split("\n") if not ln.startswith(("💳", "🏦"))])})
         import os as _os
         if _os.environ.get("PYTEST_CURRENT_TEST"):
             return len(out)
