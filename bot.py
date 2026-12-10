@@ -1032,7 +1032,7 @@ def _fmt_booking_dates(dates):
     except Exception:
         return str(dates)
 
-_CANCELLABLE = ("pending_approval",)
+_CANCELLABLE = ("pending_approval", "ממתין")
 
 def _is_cancellable(b):
     return str((b or {}).get("status") or "").strip().lower() in _CANCELLABLE
