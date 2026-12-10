@@ -1,4 +1,4 @@
-﻿import json, os
+import json, os
 from pathlib import Path
 
 SETTINGS = Path("settings.json")

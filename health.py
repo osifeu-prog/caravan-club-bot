@@ -1,4 +1,4 @@
-﻿# health.py - מדדי בריאות לבוט, בלי לגעת ב-bot.py הראשי
+# health.py - מדדי בריאות לבוט, בלי לגעת ב-bot.py הראשי
 # Railway יכול לקרוא את הקובץ הזה, והבוט יכול לשלוח אותו ב-start
 import json, pathlib, time, os
 START = time.time()

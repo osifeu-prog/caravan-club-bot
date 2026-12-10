@@ -1,4 +1,4 @@
-﻿# === A: TEXTS - All bot messages ===
+# === A: TEXTS - All bot messages ===
 START = """ברוכים הבאים ל-Caravan Club Israel 🌿
 
 מועדון הקרוואנים של ישראל - כל הקרוואנים במקום אחד.

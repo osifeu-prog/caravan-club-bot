@@ -1,4 +1,4 @@
-﻿import pathlib
+import pathlib
 p = pathlib.Path("bot.py")
 t = p.read_text(encoding="utf-8")
 if "health_cmd" in t:

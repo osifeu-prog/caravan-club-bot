@@ -1,4 +1,4 @@
-﻿# === B: PRICING LOGIC ===
+# === B: PRICING LOGIC ===
 # Midweek Sun-Wed = 800, Weekend Thu-Sat = 1200, Holiday = 1200
 # Discount: 3-4 nights 5%, 5-6 nights 10%, 7+ 15%
 # Total = sum(nightly prices) - discount + addons

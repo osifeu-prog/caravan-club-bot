@@ -1,4 +1,4 @@
-﻿# test_all.py - בדיקות אוטומטיות לכל הזרימה
+# test_all.py - בדיקות אוטומטיות לכל הזרימה
 # רץ גם כ: python test_all.py וגם כ: python -m pytest -q
 import sys
 sys.path.insert(0, ".")
