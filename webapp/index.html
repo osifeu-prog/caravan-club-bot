@@ -13,9 +13,18 @@ const tg = window.Telegram.WebApp; tg.ready(); tg.expand();
 const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
 document.getElementById("who").textContent = u ? ("שלום, " + (u.first_name || "")) : "נפתח מחוץ לטלגרם";
 document.getElementById("back").onclick = () => tg.close();
+
+function chooseCaravan(id){
+  try{
+    var q = (tg.initDataUnsafe && tg.initDataUnsafe.query_id) || '';
+    if(q){ tg.sendData(JSON.stringify({action:'choose', caravan_id: id})); return; }
+  }catch(e){}
+  tg.openTelegramLink('https://t.me/CaravanIL_bot?start=caravan_' + id);
+}
+
 fetch("caravans.json").then(r => r.json()).then(items => {
   const el = document.getElementById("list");
   if (!items.length) { el.textContent = "עדיין אין קרוואנים מאושרים."; return; }
-  el.innerHTML = items.map(o => `<div class="card"><b>${o.name || "קרוואן"}</b><br><span style="white-space:pre-line">${(o.card || "").replace(/</g, "&lt;")}</span><br><button onclick="tg.sendData(JSON.stringify({action:'choose', caravan_id: '${o.id}'}))">📅 בדוק זמינות והזמן</button></div>`).join("");
+  el.innerHTML = items.map(o => `<div class="card"><b>${o.name || "קרוואן"}</b><br><span style="white-space:pre-line">${(o.card || "").replace(/</g, "&lt;")}</span><br><button onclick="chooseCaravan('${o.id}')">📅 בדוק זמינות והזמן</button></div>`).join("");
 }).catch(() => { document.getElementById("list").textContent = "לא הצלחתי לטעון קרוואנים."; });
 </script></body></html>

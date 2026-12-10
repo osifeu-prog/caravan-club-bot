@@ -460,6 +460,17 @@ async def beta_join_cmd(update, context):
         )
 
 
+
+def _parse_caravan_start_arg(arg):
+    if not arg: return None
+    s = str(arg).strip()
+    return s[len("caravan_"):] if s.startswith("caravan_") and len(s) > len("caravan_") else None
+
+def _caravan_full_kb(oid):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    from telegram import WebAppInfo as _W
+    return _M([[ _B("🌐 פתח מיני-אפ", web_app=_W(url="https://caravan.slh-nft.com/webapp/")) ], [ _B("📅 בדוק זמינות והזמן", callback_data="book_this") ], [ _B("🗓 יומן פנויות 14 יום", callback_data=f"cal_{oid}") ], [ _B("❤️ שמור למועדפים", callback_data=f"fav_{oid}") ], [ _B("⭐️ כתוב ביקורת", callback_data=f"review_{oid}") ], [ _B("⭐️ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn") ], [ _B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0") ], [ _B("📤 שתף את הקרוואן", callback_data=f"share_{oid}") ], [ _B("📸 תמונות גולשים", callback_data=f"guest_gallery_{oid}_0"), _B("⭐️ ביקורות", callback_data=f"reviews_{oid}") ], [ _B("⬅️ חזרה לרשימה", callback_data="back_to_list") ]])
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'START', 'START')
@@ -501,8 +512,29 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
 
     await _cleanup_bad_data()
+    # Mini-App / share deep link: /start caravan_<id> - כמו choose_caravan_cb + gate, בלי return
     try:
-        if update.effective_user and context.args:
+        _cid0 = _parse_caravan_start_arg((context.args or [None])[0])
+        if _cid0:
+            for _k in ("booking_saved", "deposit_handled", "pending_confirm", "_pay_msg_sent", "payment_proof_photo", "payment_proof_type", "payment", "payment_proof", "deposit"):
+                context.user_data.pop(_k, None)
+            _oo0 = load_owners().get(str(_cid0))
+            if not _oo0:
+                await update.effective_message.reply_text("הקרוואן לא נמצא.")
+            elif not _is_owner_public(_oo0):
+                await update.effective_message.reply_text("הקרוואן לא זמין כרגע.")
+            else:
+                context.user_data["caravan_id"] = str(_cid0)
+                context.user_data["caravan_name"] = _oo0.get("name")
+                _op = _oo0.get("owner_photo")
+                if _op:
+                    try: await update.effective_message.reply_photo(photo=_op, caption=f"👤 בעל הקרוואן: {str(_oo0.get('name','')).replace('הקראוון של ','')}")
+                    except Exception: pass
+                await update.effective_message.reply_text(format_caravan_card(_oo0, str(_cid0)), reply_markup=_caravan_full_kb(str(_cid0)))
+    except Exception:
+        pass
+    try:
+        if update.effective_user and context.args and str(context.args[0]).startswith("ref_"):
             _linked = _link_ref_from_start(update.effective_user.id, context.args[0])
             if _linked:
                 _ref_id = str(context.args[0])[4:].strip()
@@ -3223,6 +3255,11 @@ async def book_this_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     for _k in ("booking_saved", "deposit_handled", "pending_confirm", "_pay_msg_sent", "payment_proof_photo", "payment_proof_type", "payment", "payment_proof", "deposit"):
         context.user_data.pop(_k, None)
     q = update.callback_query; await q.answer()
+    _cid_b = str((context.user_data or {}).get("caravan_id") or "")
+    _oo_b = load_owners().get(_cid_b) if _cid_b else None
+    if not _oo_b or not _is_owner_public(_oo_b):
+        await q.message.reply_text("הקרוואן לא זמין כרגע.")
+        return ConversationHandler.END
     # Jump into existing booking flow - reuse /start booking by sending start text
     await q.message.reply_text(f"ממשיכים להזמנה של {context.user_data.get('caravan_name','הקרוואן')} - שלח תאריכים לדוגמה: 12.06-15.06")
     return DATES
@@ -3922,12 +3959,12 @@ async def health_cmd(update, context):
 
 async def post_init(app):
     from telegram import BotCommand as _BC
-    await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_bookings', '📅 ההזמנות שלי'), _BC('profile', '👤 הפרופיל שלי'), _BC('community', '👥 קהילה'), _BC('help', 'ℹ️ עזרה'), _BC('cancel', '❌ ביטול')])
+    await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('miniapp', '🌐 פתח מיני-אפ'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_bookings', '📅 ההזמנות שלי'), _BC('profile', '👤 הפרופיל שלי'), _BC('community', '👥 קהילה'), _BC('help', 'ℹ️ עזרה'), _BC('cancel', '❌ ביטול')])
     try:
         from telegram import BotCommandScopeChat
         _aid = os.getenv('ADMIN_ID', '').strip()
         if _aid.isdigit():
-            await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_bookings', '📅 ההזמנות שלי'), _BC('profile', '👤 הפרופיל שלי'), _BC('community', '👥 קהילה'), _BC('help', 'ℹ️ עזרה'), _BC('cancel', '❌ ביטול'), _BC('admin', '🛠 פאנל אדמין'), _BC('health', '🩺 בריאות'), _BC('funnel', '📊 משפך'), _BC('events', '🖱 אירועים'), _BC('map', '🗺 מפת מערכת')], scope=BotCommandScopeChat(chat_id=int(_aid)))
+            await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('miniapp', '🌐 פתח מיני-אפ'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_bookings', '📅 ההזמנות שלי'), _BC('profile', '👤 הפרופיל שלי'), _BC('community', '👥 קהילה'), _BC('help', 'ℹ️ עזרה'), _BC('cancel', '❌ ביטול'), _BC('admin', '🛠 פאנל אדמין'), _BC('health', '🩺 בריאות'), _BC('funnel', '📊 משפך'), _BC('events', '🖱 אירועים'), _BC('map', '🗺 מפת מערכת')], scope=BotCommandScopeChat(chat_id=int(_aid)))
     except Exception:
         pass
     print('BOT COMMANDS SET')
@@ -5080,10 +5117,12 @@ async def webapp_data_handler(update, context):
         if not o:
             await update.message.reply_text("הקרוואן לא נמצא.")
             return
+        if not _is_owner_public(o):
+            await update.message.reply_text("הקרוואן לא זמין כרגע.")
+            return
         context.user_data["caravan_id"] = cid
         context.user_data["caravan_name"] = o.get("name")
-        await update.message.reply_text(format_caravan_card(o, cid))
-        await update.message.reply_text("📅 שלח תאריכים לדוגמה: 12.06-15.06")
+        await update.message.reply_text(format_caravan_card(o, cid), reply_markup=_caravan_full_kb(cid))
         return
     await update.message.reply_text("קיבלתי את הבחירה מהמיני-אפ ✅")
 
