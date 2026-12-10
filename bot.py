@@ -4972,6 +4972,34 @@ async def on_booking_confirm(update, context):
     await q.message.reply_text("ההזמנה נשמרה #" + str(_nid) + " - ממתינה לאישור הבעלים.")
 
 
+
+async def delowner_cmd(update, context):
+    """Admin only: /delowner <id> - delete owner from prod owners.json + re-export. Invite must be sent first."""
+    try:
+        uid = update.effective_user.id if update.effective_user else 0
+        if uid not in _owner_admin_ids() and not is_admin(uid):
+            await update.message.reply_text("אין הרשאת אדמין.")
+            return
+        args = (context.args or [])
+        if not args:
+            await update.message.reply_text("שימוש: /delowner <telegram_id>")
+            return
+        target = str(args[0]).strip()
+        owners = load_owners()
+        if target not in owners:
+            await update.message.reply_text(f"לא נמצא בעל קרוואן {target}.")
+            return
+        name = owners[target].get("name", target)
+        del owners[target]
+        save_owners(owners)
+        try:
+            export_caravans_json()
+        except Exception:
+            pass
+        await update.message.reply_text(f"🗑️ נמחק בעל קרוואן {target} ({name}).\nבדוק: /whois {target} אמור להחזיר לא נמצא.")
+    except Exception as e:
+        await update.message.reply_text(f"שגיאת מחיקה: {e}")
+
 async def whois_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id):
         await update.message.reply_text("אין הרשאה.")
@@ -5217,6 +5245,7 @@ def main():
     app.add_handler(CommandHandler("setdeposit", setdeposit_cmd))
     app.add_handler(CommandHandler("exec", exec_cmd))
     app.add_handler(CommandHandler("whois", whois_cmd))
+    app.add_handler(CommandHandler("delowner", delowner_cmd))
     app.add_handler(CommandHandler("audit", audit_cmd))
     app.add_handler(CallbackQueryHandler(exec_cb, pattern="^exec_"))
     app.add_handler(CommandHandler("help", help_cmd))
