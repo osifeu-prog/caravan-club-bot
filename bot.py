@@ -642,10 +642,53 @@ def _addons_kb(selected):
 
 async def on_pickup_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
-    context.user_data["pickup"] = "חדרה" if q.data=="pick_hadera" else "הובלה"
-    context.user_data["addons_selected"] = []
-    await q.message.reply_text(f"✅ בחרת איסוף: {context.user_data['pickup']}")
-    await q.message.reply_text("תוספות - לחץ על מה שאתה רוצה, ובסוף 'סיימתי תוספות':", reply_markup=_addons_kb([]))
+    if q.data == "pick_hadera":
+        context.user_data["pickup"] = "חדרה"
+        for _k in ("delivery_address", "delivery_details", "delivery_time", "delivery_step"):
+            context.user_data.pop(_k, None)
+        context.user_data["addons_selected"] = []
+        await q.message.reply_text("✅ בחרת איסוף: חדרה")
+        await q.message.reply_text("תוספות - לחץ על מה שאתה רוצה, ובסוף 'סיימתי תוספות':", reply_markup=_addons_kb([]))
+        return ADDONS_S
+    context.user_data["pickup"] = "הובלה"
+    context.user_data["delivery_step"] = "address"
+    await q.message.reply_text("✅ בחרת הובלה")
+    await q.message.reply_text("🚚 לאן להוביל? שלח כתובת מלאה, לדוגמה: הרצל 12, תל אביב")
+    return PICKUP
+
+async def on_delivery_text(update, context):
+    ud = context.user_data
+    step = ud.get("delivery_step")
+    if step not in ("address", "details", "time"):
+        await update.message.reply_text("איך רוצה לקבל את הקרוואן?", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("📍 איסוף מחדרה", callback_data="pick_hadera")], [InlineKeyboardButton("🚚 הובלה ליעד", callback_data="pick_delivery")]]))
+        return PICKUP
+    txt = (update.message.text or "").strip()
+    if step == "address":
+        if len(txt) < 5:
+            await update.message.reply_text("כתובת קצרה מדי. שלח כתובת מלאה, לדוגמה: הרצל 12, תל אביב")
+            return PICKUP
+        ud["delivery_address"] = txt
+        ud["delivery_step"] = "details"
+        await update.message.reply_text("פרטי מיקום - קומה, כניסה, חניה, איך מגיעים? לדוגמה: בניין ב, קומה 3, חניה תת קרקעית")
+        return PICKUP
+    if step == "details":
+        if len(txt) < 3:
+            await update.message.reply_text("פרטים קצרים מדי. שלח פרטי מיקום, לדוגמה: בניין ב, קומה 3")
+            return PICKUP
+        ud["delivery_details"] = txt
+        ud["delivery_step"] = "time"
+        await update.message.reply_text("באיזו שעה להוביל? שלח שעה, לדוגמה: 14:00")
+        return PICKUP
+    _parts = txt.split(":")
+    _ok = len(_parts) == 2 and len(_parts[0]) == 2 and len(_parts[1]) == 2 and _parts[0].isdigit() and _parts[1].isdigit() and 0 <= int(_parts[0]) <= 23 and 0 <= int(_parts[1]) <= 59
+    if not _ok:
+        await update.message.reply_text("שעה לא תקינה. שלח שעה בפורמט HH:MM, לדוגמה: 14:00")
+        return PICKUP
+    ud["delivery_time"] = txt
+    ud.pop("delivery_step", None)
+    ud["addons_selected"] = []
+    await update.message.reply_text(f"✅ הובלה נשמרה: {ud['delivery_address']} | {ud['delivery_details']} | {ud['delivery_time']}")
+    await update.message.reply_text("תוספות - לחץ על מה שאתה רוצה, ובסוף 'סיימתי תוספות':", reply_markup=_addons_kb([]))
     return ADDONS_S
 
 async def on_addon_toggle(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -1263,11 +1306,13 @@ def format_admin_card(bid, ud, tag="🔔 הזמנה חדשה"):
     adv = round(total * 0.3) if isinstance(total, (int, float)) else "-"
     bal = (total - adv) if isinstance(total, (int, float)) and isinstance(adv, (int, float)) else "-"
     details = ud.get("details") or f"{ud.get('details_name','-')} | {ud.get('details_phone','-')} | {ud.get('details_license','-')}"
+    _dl = ud.get("delivery_address")
+    _delivery = f"\n🚚 הובלה: {_dl} | {ud.get('delivery_details','-')} | {ud.get('delivery_time','-')}" if _dl else ""
     return (
         f"{tag} #{bid}\n"
         f"🚐 קרוואן: {ud.get('caravan_name','-')}\n"
         f"📅 תאריכים: {ud.get('dates') or ud.get('date_range','-')}\n"
-        f"👥 נוסעים: {ud.get('people','-')} | איסוף: {ud.get('pickup','-')}\n"
+        f"👥 נוסעים: {ud.get('people','-')} | איסוף: {ud.get('pickup','-')}{_delivery}\n"
         f"➕ תוספות: {ud.get('addons','-')}\n"
         f"💰 סה\"כ: {total} ₪ | מקדמה 30%: {adv} ₪ | יתרה: {bal} ₪\n"
         f"💳 תשלום: {ud.get('payment','-')}\n"
@@ -4733,12 +4778,30 @@ async def on_booking_back(update, context):
         ud.pop("details_name", None)
         await update.message.reply_text("⬅️ חזרת לשלב התוספות.", reply_markup=_addons_kb(ud.get("addons_selected", [])))
         return ADDONS_S
+    if ud.get("delivery_time"):
+        ud.pop("delivery_time", None)
+        ud.pop("addons_selected", None); ud.pop("addons_raw", None)
+        ud["delivery_step"] = "time"
+        await update.message.reply_text("⬅️ חזרת לשלב השעה. באיזו שעה להוביל? שלח שעה, לדוגמה: 14:00")
+        return PICKUP
+    if ud.get("delivery_details"):
+        ud.pop("delivery_details", None)
+        ud["delivery_step"] = "details"
+        await update.message.reply_text("⬅️ חזרת לשלב פרטי המיקום. פרטי מיקום - קומה, כניסה, חניה, איך מגיעים?")
+        return PICKUP
+    if ud.get("delivery_address"):
+        ud.pop("delivery_address", None)
+        ud["delivery_step"] = "address"
+        await update.message.reply_text("⬅️ חזרת לשלב הכתובת. לאן להוביל? שלח כתובת מלאה, לדוגמה: הרצל 12, תל אביב")
+        return PICKUP
     if ud.get("addons_selected") is not None or ud.get("addons_raw"):
         ud.pop("addons_selected", None); ud.pop("addons_raw", None)
         await update.message.reply_text("⬅️ חזרת לשלב האיסוף. איך רוצה לקבל את הקרוואן?", reply_markup=_M([[ _B("📍 איסוף מחדרה", callback_data="pick_hadera")],[ _B("🚚 הובלה ליעד", callback_data="pick_delivery")]]))
         return PICKUP
     if ud.get("pickup"):
         ud.pop("pickup", None)
+        for _k in ("delivery_address", "delivery_details", "delivery_time", "delivery_step"):
+            ud.pop(_k, None)
         await update.message.reply_text("⬅️ חזרת לשלב הנוסעים. כמה נוסעים? שלח מספר: 2 / 4 / 6")
         return PEOPLE
     if ud.get("people"):
@@ -4761,7 +4824,7 @@ def main():
         entry_points=[CallbackQueryHandler(on_button, pattern="^check$"), CallbackQueryHandler(book_this_cb, pattern="^book_this$")],
         states={DATES:[MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_dates)],
                 PEOPLE:[MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_people), CallbackQueryHandler(on_people_btn, pattern="^people_")],
-                PICKUP:[CallbackQueryHandler(on_pickup_btn, pattern="^(pick_hadera|pick_delivery)$")],
+                PICKUP:[CallbackQueryHandler(on_pickup_btn, pattern="^(pick_hadera|pick_delivery)$"), MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_delivery_text)],
                 ADDONS_S:[CallbackQueryHandler(on_addon_toggle, pattern="^addon_"), CallbackQueryHandler(on_addons_done, pattern="^addons_"), MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_addons)],
                 DETAILS:[MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_details)],
                 DETAILS_PHONE:[MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_details_phone)],
