@@ -1,4 +1,4 @@
-﻿param([Parameter(Mandatory)][string]$Message)
+﻿param([Parameter(Mandatory)][string]$Message, [string[]]$Files = @("bot.py"))
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 python -m py_compile bot.py; if ($LASTEXITCODE) { throw "SYNTAX FAIL" }
@@ -10,7 +10,7 @@ function Get-Dep {
     Status = [regex]::Match($s, 'status:\s+(.+)').Groups[1].Value.Trim()
   }
 }
-git add -u
+git add $Files
 if (-not (git status --porcelain)) { Write-Host "Nothing to commit - nothing to deploy."; return }
 $old = (Get-Dep).Id
 git commit -m $Message
