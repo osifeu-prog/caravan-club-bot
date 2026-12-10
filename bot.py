@@ -4990,6 +4990,15 @@ async def delowner_cmd(update, context):
             await update.message.reply_text(f"לא נמצא בעל קרוואן {target}.")
             return
         name = owners[target].get("name", target)
+        # GA SAFETY: never delete owner with bookings
+        import json as _j2, os as _o2
+        _b2 = _j2.load(open(DP("bookings.json"), encoding="utf-8")) if _o2.path.exists(DP("bookings.json")) else []
+        _has2 = [b for b in _b2 if str(b.get("caravan_id") or b.get("owner_id") or "") == target]
+        if _has2:
+            await update.message.reply_text(f"⛔️ לא מוחק: לבעלים {target} יש {len(_has2)} הזמנות. בטל אותן קודם.")
+            return
+        try: log_event(uid, "admin_delowner", {"target": target, "name": name}, "OWNER_DELETED")
+        except Exception: pass
         del owners[target]
         save_owners(owners)
         try:
