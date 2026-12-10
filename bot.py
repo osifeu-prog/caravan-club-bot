@@ -258,7 +258,6 @@ async def _cleanup_bad_data():
                 changed = True
         if changed:
             save_owners(owners)
-        except Exception: pass
     except Exception:
         pass
 
@@ -2474,7 +2473,7 @@ def format_caravan_card(o, oid=None):
     _long = str(o.get("long_term") or "").strip()
     if _long:
         _lines.append(f"📅 השכרה ארוכה: {_long}")
-    _lines.append(f"⭐ תשלום ידני - ביט / העברה: מ-{wprice} ₪ (חסכת {wd}%)")
+    _lines.append(f"💳 תשלום ידני - ביט / העברה: מ-{wprice} ₪ (חסכת {wd}%)")
     if _bit:
         _lines.append(f"💳 ביט: {_bit}")
     if _wallet:
@@ -3234,7 +3233,7 @@ async def share_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     wk = o.get("price_weekend", "-")
     desc = o.get("desc", "") or o.get("description", "")
     link = f"https://t.me/CaravanIL_bot?start=caravan_{oid}"
-    txt = f"🚐 {name} - Caravan Club Israel 🌿\n\n{desc}\n\n💰 אמצע שבוע: {mid} ₪ | סופש: {wk} ₪\n⭐ תשלום ידני - ביט / העברה: חסוך 5%\n\n👉 להזמנה ישירה - לחץ כאן:\n{link}\n\n#קרוואן #טיול #ישראל"
+    txt = f"🚐 {name} - Caravan Club Israel 🌿\n\n{desc}\n\n💰 אמצע שבוע: {mid} ₪ | סופש: {wk} ₪\n💳 תשלום ידני - ביט / העברה: חסוך 5%\n\n👉 להזמנה ישירה - לחץ כאן:\n{link}\n\n#קרוואן #טיול #ישראל"
     photos = o.get("photos", [])
     if photos:
         try:
@@ -4999,8 +4998,9 @@ async def delowner_cmd(update, context):
             if _o2.path.exists(_bp2):
                 _raw2 = _j2.load(open(_bp2, encoding="utf-8"))
                 _b2 = list(_raw2.values()) if isinstance(_raw2, dict) else (_raw2 if isinstance(_raw2, list) else [])
-        except Exception:
-            _b2 = []
+        except Exception as _e2:
+            await update.message.reply_text(f"⛔️ לא מוחק: לא ניתן לאמת הזמנות ({type(_e2).__name__}). נסה שוב.")
+            return
         _ACTIVE2 = {"pending_approval", "pending", "approved", "confirmed", "awaiting_payment", "locked"}
         _has2 = [b for b in _b2 if isinstance(b, dict) and str(b.get("caravan_id") or b.get("owner_id") or "") == target and str(b.get("status", "")).strip().lower() in _ACTIVE2]
         if _has2:
