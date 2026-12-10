@@ -2478,7 +2478,7 @@ def format_caravan_card(o, oid=None):
     # Bank details are never shown on the public card.
     if oid is not None:
         try:
-            _lines.append(f"📅 חסומים: {len(_all_blocked_dates(oid))} תאריכים")
+            _lines.append(f"📅 חסומים: {len(_public_blocked_dates(oid))} תאריכים")
         except Exception:
             pass
     _lines.append(f"📸 תמונות: {len(o.get('photos', []) or [])}")
