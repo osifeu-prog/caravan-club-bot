@@ -5085,6 +5085,13 @@ async def webapp_data_handler(update, context):
         return
     await update.message.reply_text("קיבלתי את הבחירה מהמיני-אפ ✅")
 
+
+async def miniapp_cmd(update, context):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    from telegram import WebAppInfo as _WAI
+    kb = _M([[_B("🌐 פתח מיני-אפ", web_app=_WAI(url="https://slh-nft.com/caravan-club-bot/webapp/"))]])
+    await update.message.reply_text("🚐 Caravan Club Israel - מיני-אפ", reply_markup=kb)
+
 def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
@@ -5115,6 +5122,7 @@ def main():
                 ROTATE_NEW:[MessageHandler(filters.TEXT & ~filters.COMMAND, rotate_new)]},
         fallbacks=[CommandHandler("cancel", cancel)])
     app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("miniapp", miniapp_cmd))
     app.add_handler(CommandHandler("diagkb", diagkb_cmd))
     app.add_handler(CommandHandler("reply", reply_cmd))
     app.add_handler(CommandHandler("cancel", cancel))
