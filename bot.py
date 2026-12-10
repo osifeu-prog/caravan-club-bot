@@ -4744,16 +4744,16 @@ async def on_booking_confirm(update, context):
     _yes = q.data == "confirm_booking_yes"
     if not _yes:
         context.user_data.pop("pending_confirm", None)
-        await q.message.reply_text("Cancelled. No booking saved.")
+        await q.message.reply_text("בוטל. לא נשמרה הזמנה.")
         return
     try:
         _nid = await _save_booking_and_notify_owner(update, context)
     except RuntimeError as _e:
-        await q.message.reply_text("Booking refused: " + str(_e))
+        await q.message.reply_text("ההזמנה נדחתה: " + str(_e))
         return
     context.user_data.pop("pending_confirm", None)
     context.user_data["booking_saved"] = True
-    await q.message.reply_text("Booking saved #" + str(_nid) + " - waiting for owner.")
+    await q.message.reply_text("ההזמנה נשמרה #" + str(_nid) + " - ממתינה לאישור הבעלים.")
 
 async def audit_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id if update.effective_user else 0
