@@ -3604,12 +3604,14 @@ def _owner_admin_ids() -> list[int]:
 def _is_owner_public(o: dict) -> bool:
     if not isinstance(o, dict):
         return False
+    if o.get("demo"):
+        return False
     st = str(o.get("status", "")).lower()
-    if st in ("pending_approval", "rejected", "draft"):
+    if st in ("pending_approval", "rejected", "draft", "suspended", "banned", "blocked"):
         return False
     if "approved" in o:
         return bool(o.get("approved"))
-    return True
+    return False
 
 async def _notify_admins_new_owner(context: ContextTypes.DEFAULT_TYPE, uid: str, owner_obj: dict) -> None:
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
