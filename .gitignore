@@ -42,3 +42,8 @@ prod_snapshot/
 probe_snapshot.py
 prod_snapshot/inspect_snapshot.py
 
+
+_archive/
+tests/test_auto.py.bak
+PROGRESS.md
+
