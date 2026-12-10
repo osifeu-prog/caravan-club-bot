@@ -69,7 +69,7 @@ function render(){
 }
 function choose(id){
   const url="https://t.me/"+BOT+"?start=caravan_"+encodeURIComponent(id);
-  if(tg&&tg.openTelegramLink)tg.openTelegramLink(url);else window.open(url,"_blank");
+  if(tg&&tg.initData&&tg.openTelegramLink)tg.openTelegramLink(url);else window.open(url,"_blank");
 }
 $("list").addEventListener("click",e=>{const b=e.target.closest(".go");if(b)choose(b.dataset.id);});
 $("pax").onchange=render;
