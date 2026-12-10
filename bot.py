@@ -2377,6 +2377,32 @@ async def caravans_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("🚐 בחר קרוואן:", reply_markup=_M(kb))
 
 
+
+def export_caravans_json():
+    try:
+        import json as _j, pathlib as _pl
+        owners = load_owners()
+        out = []
+        for oid, o in owners.items():
+            if not isinstance(o, dict):
+                continue
+            if o.get("demo"):
+                continue
+            if not _is_owner_public(o):
+                continue
+            out.append({"id": str(oid), "name": o.get("name"), "desc": o.get("desc"),
+                        "passengers": o.get("passengers"), "beds": o.get("beds"), "size": o.get("size"),
+                        "price_mid": o.get("price_mid"), "price_weekend": o.get("price_weekend"),
+                        "promo": o.get("promo"), "long_term": o.get("long_term"),
+                        "wallet_discount": o.get("wallet_discount", 5),
+                        "photos": len(o.get("photos") or []), "card": "\n".join([ln for ln in format_caravan_card(o, oid).split("\n") if not ln.startswith(("💳", "🏦"))])})
+        _pl.Path("webapp").mkdir(exist_ok=True)
+        _pl.Path("webapp/caravans.json").write_text(_j.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+        return len(out)
+    except Exception as _e:
+        print(f"EXPORT_CARAVANS_FAILED: {type(_e).__name__}: {_e}")
+        return 0
+
 def format_caravan_card(o, oid=None):
     o = o or {}
     try:
@@ -3657,6 +3683,10 @@ async def owner_review_cb(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         o["approved"] = True
         o["status"] = "approved"
         save_owners(owners)
+        try:
+            export_caravans_json()
+        except Exception:
+            pass
         await q.edit_message_text((q.message.text or "") + f"\n\n✅ אושר על ידי אדמין ({cname}).")
         try:
             await context.bot.send_message(chat_id=int(target_uid), text=f"🎉 הקרוואן שלך \"{cname}\" אושר ועלה לאוויר! אפשר לנהל אותו דרך תפריט הבעלים.")

@@ -1,0 +1,21 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Caravan Club Israel</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>body{font-family:system-ui;margin:0;padding:16px}h1{font-size:20px}.card{border:1px solid #ddd;border-radius:12px;padding:12px;margin:10px 0}button{width:100%;padding:12px;border:0;border-radius:10px;background:#2481cc;color:#fff;font-size:16px}</style>
+</head><body>
+<h1>🚐 Caravan Club Israel</h1>
+<p id="who">טוען…</p>
+<div id="list">טוען קרוואנים…</div>
+<button id="back">⬅️ חזרה לבוט</button>
+<script>
+const tg = window.Telegram.WebApp; tg.ready(); tg.expand();
+const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+document.getElementById("who").textContent = u ? ("שלום, " + (u.first_name || "")) : "נפתח מחוץ לטלגרם";
+document.getElementById("back").onclick = () => tg.close();
+fetch("caravans.json").then(r => r.json()).then(items => {
+  const el = document.getElementById("list");
+  if (!items.length) { el.textContent = "עדיין אין קרוואנים מאושרים."; return; }
+  el.innerHTML = items.map(o => `<div class="card"><b>${o.name || "קרוואן"}</b><br><span style="white-space:pre-line">${(o.card || "").replace(/</g, "&lt;")}</span><br><button onclick="tg.sendData(JSON.stringify({action:'choose', caravan_id: '${o.id}'}))">📅 בדוק זמינות והזמן</button></div>`).join("");
+}).catch(() => { document.getElementById("list").textContent = "לא הצלחתי לטעון קרוואנים."; });
+</script></body></html>
