@@ -1,0 +1,55 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Caravan Club Israel</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:var(--tg-theme-bg-color,#fff);--txt:var(--tg-theme-text-color,#111);--hint:var(--tg-theme-hint-color,#888);--btn:var(--tg-theme-button-color,#2481cc);--btntxt:var(--tg-theme-button-text-color,#fff);--card:var(--tg-theme-secondary-bg-color,#f5f5f5)}
+*{box-sizing:border-box}body{font-family:system-ui;margin:0;padding:14px;background:var(--bg);color:var(--txt)}
+h1{font-size:21px;margin:4px 0 2px}.sub{color:var(--hint);font-size:13px;margin:0 0 12px}
+.filters{display:flex;gap:8px;margin:10px 0}.filters input,.filters select{flex:1;padding:10px;border:1px solid #ddd;border-radius:10px;font-size:15px;background:var(--bg);color:var(--txt)}
+.card{background:var(--card);border-radius:16px;padding:14px;margin:12px 0}.card h2{font-size:18px;margin:0 0 6px}
+.gallery{height:150px;border-radius:12px;background:linear-gradient(135deg,#2b7a4b,#7ec98f);display:flex;align-items:center;justify-content:center;font-size:48px;margin-bottom:10px}
+.specs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chip{background:var(--bg);border:1px solid #ddd;border-radius:999px;padding:5px 10px;font-size:13px}
+.price{font-size:16px;font-weight:700;margin:8px 0}.save{color:#1a7a3a;font-size:14px}
+.promo{background:#fff3cd;border-radius:10px;padding:8px;font-size:14px;margin:8px 0}
+.missing{color:var(--hint);font-size:13px}
+button{width:100%;padding:13px;border:0;border-radius:12px;background:var(--btn);color:var(--btntxt);font-size:16px;font-weight:700;margin-top:10px}
+button.ghost{background:transparent;color:var(--txt);border:1px solid #ddd}
+.empty{text-align:center;padding:30px 10px;color:var(--hint)}
+</style></head><body>
+<h1>🚐 Caravan Club Israel</h1>
+<p class="sub" id="who">טוען…</p>
+<div class="filters">
+<input id="from" type="date"><input id="to" type="date">
+<select id="pax"><option value="">כל הנוסעים</option><option value="2">2+</option><option value="4">4+</option><option value="6">6+</option></select>
+</div>
+<div id="list">טוען קרוואנים…</div>
+<button class="ghost" id="back">⬅️ חזרה לבוט</button>
+<script>
+const tg=window.Telegram.WebApp;tg.ready();tg.expand();
+const u=tg.initDataUnsafe&&tg.initDataUnsafe.user;
+document.getElementById("who").textContent=u?("שלום, "+(u.first_name||"")):"נפתח מחוץ לטלגרם";
+document.getElementById("back").onclick=()=>tg.close();
+function choose(id){try{var q=tg.initDataUnsafe&&tg.initDataUnsafe.query_id;if(q){tg.sendData(JSON.stringify({action:"choose",caravan_id:id}));return;}}catch(e){}tg.openTelegramLink("https://t.me/CaravanIL_bot?start=caravan_"+id);}
+function esc(s){return String(s??"").replace(/</g,"&lt;");}
+function cardHTML(o){
+  const mid=+o.price_mid||0, wk=+o.price_weekend||0, wd=+o.wallet_discount||5;
+  const save=Math.round(mid*(1-wd/100));
+  const specs=[];
+  if(o.passengers) specs.push("👥 "+o.passengers+" נוסעים");
+  if(o.beds) specs.push("🛏️ "+o.beds+" מיטות");
+  if(o.size) specs.push("📏 "+esc(o.size));
+  if(!specs.length) specs.push("⏳ בעלים משלים פרטים בקרוב");
+  const photos=+o.photos||0;
+  return `<div class="card"><div class="gallery">${photos?"📸":"🚐"}</div><h2>${esc(o.name||"קרוואן")}</h2>${o.desc?`<p>${esc(o.desc)}</p>`:`<p class="missing">תיאור יתווסף בקרוב</p>`}<div class="specs">${specs.map(s=>`<span class="chip">${s}</span>`).join("")}</div>${o.promo?`<div class="promo">🎁 ${esc(o.promo)}</div>`:""}<div class="price">💰 אמצע שבוע: ${mid?mid+" ₪":"—"} | סופ\"ש: ${wk?wk+" ₪":"—"}</div>${mid?`<div class="save">🏷️ תשלום ידני - ביט / העברה: מ-${save} ₪ (חסכת ${wd}%)</div>`:""}<div class="missing">📸 תמונות: ${photos} | 📅 פרטי זמינות בבוט</div>${o.long_term?`<div class="missing">📅 השכרה ארוכה: ${esc(o.long_term)}</div>`:""}<button onclick="choose('${o.id}')">📅 בדוק זמינות והזמן</button></div>`;
+}
+function render(items){
+  const el=document.getElementById("list");
+  const pax=+document.getElementById("pax").value||0;
+  const f=items.filter(o=>!pax||(+o.passengers||99)>=pax);
+  if(!f.length){el.innerHTML=`<div class="empty">😕 אין קרוואנים מתאימים כרגע.<br>נסה לשנות סינון.</div>`;return;}
+  el.innerHTML=f.map(cardHTML).join("");
+}
+document.getElementById("pax").onchange=()=>render(window._items||[]);
+fetch("../webapp/caravans.json").then(r=>r.json()).then(items=>{window._items=items;render(items);}).catch(()=>{document.getElementById("list").innerHTML=`<div class="empty">❌ לא הצלחתי לטעון קרוואנים.<br>נסה שוב מתוך הבוט.</div>`;});
+</script></body></html>
