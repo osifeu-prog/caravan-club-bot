@@ -1570,7 +1570,7 @@ async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
         _kb = None
         if method == "TON":
             from telegram import InlineKeyboardButton as _B2, InlineKeyboardMarkup as _M2
-            _kb = _M2([[_B2("📖 מדריך שליחה בארנק טלגרם - למשתמשים חדשים", callback_data="wallet_guide_btn")]])
+            _kb = _M2([[_B2("📖 מדריך שליחה תשלום ידני - ביט / העברה - למשתמשים חדשים", callback_data="wallet_guide_btn")]])
         await q.message.reply_text(f"✅ בחרת תשלום: {method}\nשלח כאן תמונה אחת של האסמכתא לסגירת ההזמנה (בלי לכתוב 'שילמתי').\n\n{CANCEL_RULES}", reply_markup=_kb)
         return PAYMENT
     # מזומן - אישור לפני שמירה
@@ -2473,7 +2473,7 @@ def format_caravan_card(o, oid=None):
     _long = str(o.get("long_term") or "").strip()
     if _long:
         _lines.append(f"📅 השכרה ארוכה: {_long}")
-    _lines.append(f"⭐ בארנק טלגרם: מ-{wprice} ₪ (חסכת {wd}%)")
+    _lines.append(f"⭐ תשלום ידני - ביט / העברה: מ-{wprice} ₪ (חסכת {wd}%)")
     if _bit:
         _lines.append(f"💳 ביט: {_bit}")
     if _wallet:
@@ -3233,7 +3233,7 @@ async def share_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     wk = o.get("price_weekend", "-")
     desc = o.get("desc", "") or o.get("description", "")
     link = f"https://t.me/CaravanIL_bot?start=caravan_{oid}"
-    txt = f"🚐 {name} - Caravan Club Israel 🌿\n\n{desc}\n\n💰 אמצע שבוע: {mid} ₪ | סופש: {wk} ₪\n⭐ בארנק טלגרם: חסוך 5%\n\n👉 להזמנה ישירה - לחץ כאן:\n{link}\n\n#קרוואן #טיול #ישראל"
+    txt = f"🚐 {name} - Caravan Club Israel 🌿\n\n{desc}\n\n💰 אמצע שבוע: {mid} ₪ | סופש: {wk} ₪\n⭐ תשלום ידני - ביט / העברה: חסוך 5%\n\n👉 להזמנה ישירה - לחץ כאן:\n{link}\n\n#קרוואן #טיול #ישראל"
     photos = o.get("photos", [])
     if photos:
         try:
