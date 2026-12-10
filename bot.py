@@ -2473,7 +2473,7 @@ def format_caravan_card(o, oid=None):
     _long = str(o.get("long_term") or "").strip()
     if _long:
         _lines.append(f"📅 השכרה ארוכה: {_long}")
-    _lines.append(f"💳 תשלום ידני - ביט / העברה: מ-{wprice} ₪ (חסכת {wd}%)")
+    _lines.append(f"🏷️ תשלום ידני - ביט / העברה: מ-{wprice} ₪ (חסכת {wd}%)")
     if _bit:
         _lines.append(f"💳 ביט: {_bit}")
     if _wallet:
@@ -3233,7 +3233,7 @@ async def share_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     wk = o.get("price_weekend", "-")
     desc = o.get("desc", "") or o.get("description", "")
     link = f"https://t.me/CaravanIL_bot?start=caravan_{oid}"
-    txt = f"🚐 {name} - Caravan Club Israel 🌿\n\n{desc}\n\n💰 אמצע שבוע: {mid} ₪ | סופש: {wk} ₪\n💳 תשלום ידני - ביט / העברה: חסוך 5%\n\n👉 להזמנה ישירה - לחץ כאן:\n{link}\n\n#קרוואן #טיול #ישראל"
+    txt = f"🚐 {name} - Caravan Club Israel 🌿\n\n{desc}\n\n💰 אמצע שבוע: {mid} ₪ | סופש: {wk} ₪\n🏷️ תשלום ידני - ביט / העברה: חסוך 5%\n\n👉 להזמנה ישירה - לחץ כאן:\n{link}\n\n#קרוואן #טיול #ישראל"
     photos = o.get("photos", [])
     if photos:
         try:
