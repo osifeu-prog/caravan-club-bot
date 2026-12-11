@@ -2323,6 +2323,70 @@ async def walletguide_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         txt = "תשלום ידני בלבד: ביט / העברה / קריפטו. אחרי אישור ההזמנה, הבעלים שולח פרטי תשלום ומאשר קבלה ידנית."
     await update.message.reply_text(txt)
 
+async def _admin_send_dm(context, user_id, text):
+    try:
+        await context.bot.send_message(chat_id=int(user_id), text=text)
+        return True
+    except Exception:
+        return False
+
+
+async def askinfo_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        return
+    if not context.args:
+        await update.message.reply_text('שימוש: /askinfo <owner_id>')
+        return
+    oid = str(context.args[0])
+    owners = load_owners()
+    o = owners.get(oid)
+    if not o:
+        await update.message.reply_text(f'לא נמצא בעלים {oid}')
+        return
+    name = o.get('name', 'חבר')
+    text = f'שלום {name} - כדי לאשר, חסרים: טלפון, 4-5 תמונות, מיקום, תיאור מלא, איך שמעת עלינו? שלח כאן, ואנחנו מאשרים.'
+    ok = await _admin_send_dm(context, oid, text)
+    if not ok:
+        await update.message.reply_text(f'לא הצלחתי לשלוח ל-{oid}. אולי לא עשה /start.')
+        return
+    o['status'] = 'pending_info'
+    owners[oid] = o
+    save_owners(owners)
+    await update.message.reply_text(f'נשלחה בקשת פרטים ל-{name} ({oid}). סטטוס: pending_info.')
+
+
+async def msg_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        return
+    if len(context.args) < 2:
+        await update.message.reply_text('שימוש: /msg <user_id> <טקסט>')
+        return
+    uid = str(context.args[0])
+    text = ' '.join(context.args[1:])
+    ok = await _admin_send_dm(context, uid, text)
+    await update.message.reply_text(f'נשלח ל-{uid}.' if ok else f'לא הצלחתי לשלוח ל-{uid}.')
+
+
+async def morning_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        return
+    owners = load_owners()
+    pending = [o for o in owners.values() if str(o.get('status', '')) in ('pending_approval', 'pending_info')]
+    approved = [o for o in owners.values() if o.get('approved')]
+    try:
+        bookings = json.load(open(DP('bookings.json'), encoding='utf-8'))
+        if isinstance(bookings, dict):
+            bookings = list(bookings.values())
+    except Exception:
+        bookings = []
+    active = [b for b in bookings if str(b.get('status', '')).strip().upper() in ('PENDING', 'APPROVED', 'PENDING_APPROVAL', 'AWAITING_PAYMENT', 'CONFIRMED')]
+    lines = ['morning - day opener', f'approved: {len(approved)} | pending: {len(pending)}']
+    for o in pending:
+        lines.append(f"  - {o.get('name', '?')} ({o.get('id', '?')}) - {o.get('status')}")
+    lines.append(f'active bookings: {len(active)}')
+    await update.message.reply_text(chr(10).join(lines))
+
+
 async def setwalletoffer_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Admin: /setwalletoffer 5  -> 5% discount for wallet payers
     if not is_admin(update.effective_user.id): return
@@ -3974,7 +4038,7 @@ async def invite_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def health_cmd(update, context):
     if not is_admin(update.effective_user.id):
-        await update.message.reply_text("רק בעל המערכת.")
+        await update.effective_message.reply_text("רק בעל המערכת.")
         return
     return await _ops_health_cmd(update, context)
 
@@ -5350,6 +5414,9 @@ def main():
     app.add_handler(CallbackQueryHandler(admincc_cb, pattern="^admincc_"))
     app.add_handler(CallbackQueryHandler(join_hint_cb, pattern="^join_hint$"))
     app.add_handler(CommandHandler("setwalletoffer", setwalletoffer_cmd))
+    app.add_handler(CommandHandler("askinfo", askinfo_cmd))
+    app.add_handler(CommandHandler("msg", msg_cmd))
+    app.add_handler(CommandHandler("morning", morning_cmd))
     app.add_handler(CommandHandler("mywalletoffer", mywalletoffer_cmd))
     app.add_handler(CommandHandler("owner", owner_cmd))
     app.add_handler(CommandHandler("mycaravan", mycaravan_cmd))
@@ -5404,7 +5471,10 @@ def main():
         _pd.start_publisher(load_owners, _is_owner_public, _all_blocked_dates, _today_il)
     except Exception as _e:
         print(f"PUBLISH_DATA init failed: {type(_e).__name__}")
-    app.run_webhook(listen="0.0.0.0", port=_port, url_path="webhook", webhook_url=_url, drop_pending_updates=True)
+    _secret = __import__("os").getenv("WEBHOOK_SECRET_TOKEN", "").strip()
+    if not _secret:
+        raise RuntimeError("WEBHOOK_SECRET_TOKEN missing")
+    app.run_webhook(listen="0.0.0.0", port=_port, url_path="webhook", webhook_url=_url, drop_pending_updates=True, secret_token=_secret)
 
 if __name__ == "__main__":
     main()
