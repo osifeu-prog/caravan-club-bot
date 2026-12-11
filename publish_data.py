@@ -83,12 +83,21 @@ def publish_once(items, token, repo, path="caravans.json", branch="main", http=N
     return "published"
 
 
+def _safe_log(msg, log=print):
+    try:
+        log(msg)
+    except Exception:
+        try:
+            print(str(msg).encode('ascii', 'replace').decode('ascii'))
+        except Exception:
+            pass
+
 def start_publisher(load_owners, is_public, blocked_for, today,
                     interval=300, log=print, env=None):
     env = os.environ if env is None else env
     token = (env.get("GH_DATA_TOKEN") or "").strip()
     if not token:
-        log("PUBLISH_DATA disabled: GH_DATA_TOKEN not set")
+        _safe_log("PUBLISH_DATA disabled: GH_DATA_TOKEN not set", log)
         return None
     repo = env.get("GH_DATA_REPO") or "osifeu-prog/caravan-club-data"
 
@@ -100,9 +109,9 @@ def start_publisher(load_owners, is_public, blocked_for, today,
                 empty_streak = empty_streak + 1 if not items else 0
                 if items or empty_streak >= 2:
                     if publish_once(items, token, repo) == "published":
-                        log("PUBLISH_DATA ok: %d listed" % len(items))
+                        _safe_log("PUBLISH_DATA ok: %d listed" % len(items), log)
             except Exception as e:
-                log("PUBLISH_DATA failed: " + type(e).__name__ + " " + str(e))
+                _safe_log("PUBLISH_DATA failed: " + type(e).__name__, log)
             time.sleep(interval)
 
     t = threading.Thread(target=loop, name="publish-data", daemon=True)
