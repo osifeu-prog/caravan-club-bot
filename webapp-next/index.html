@@ -45,6 +45,7 @@ function card(o){
   const wd=(o.wallet_discount==null)?5:num(o.wallet_discount);
   const pay=mid?Math.round(mid*(1-wd/100)):0;
   const specs=[];
+  const blk = Array.isArray(o.blocked) ? o.blocked.slice().sort().slice(0, 8) : [];
   if(num(o.passengers))specs.push("👥 "+num(o.passengers)+" נוסעים");
   if(num(o.beds))specs.push("🛏️ "+num(o.beds)+" מיטות");
   if(o.size)specs.push("📏 "+esc(o.size));
@@ -57,6 +58,7 @@ function card(o){
    +(o.promo?'<div class="promo">🎁 '+esc(o.promo)+'</div>':'')
    +'<div class="price">💰 אמצע שבוע: <b>'+(mid?mid+" ₪":"—")+'</b> | סופש: <b>'+(wk?wk+" ₪":"—")+'</b>'
    +(pay?'<br><span class="save">🏷️ תשלום ידני - ביט / העברה: מ-'+pay+' ₪</span> <span class="muted">(חסכת '+wd+'%)</span>':'')+'</div>'
+   +(blk.length ? '<div class="muted">⛔ חסום: '+blk.join(', ')+'</div>' : '')
    +'<div class="muted">המחיר הסופי והזמינות מאושרים בבוט</div>'
    +'<button class="go" data-id="'+esc(o.id)+'">📅 בדוק זמינות והזמן</button></div>';
 }
