@@ -75,7 +75,8 @@ $("list").addEventListener("click",e=>{const b=e.target.closest(".go");if(b)choo
 $("pax").onchange=render;
 function load(){
   $("list").innerHTML='<div class="state">טוען קרוואנים…</div>';
-  fetch("https://raw.githubusercontent.com/osifeu-prog/caravan-club-data/main/caravans.json?t="+Date.now())\n    .catch(()=>fetch("../webapp/caravans.json?t="+Date.now()))
+  fetch("https://raw.githubusercontent.com/osifeu-prog/caravan-club-data/main/caravans.json?t="+Date.now())
+    .catch(()=>fetch("../webapp/caravans.json?t="+Date.now()))
     .then(r=>{if(!r.ok)throw new Error(r.status);return r.json();})
     .then(d=>{items=Array.isArray(d)?d:[];render();})
     .catch(()=>{$("list").innerHTML='<div class="state">❌ לא הצלחתי לטעון קרוואנים.<br><button id="retry" class="secondary">נסה שוב</button></div>';$("retry").onclick=load;});
