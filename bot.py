@@ -2674,13 +2674,13 @@ def _today_il():
 
 def _public_blocked_dates(oid=None):
     """Public blocked dates: unique, sorted, today..today+400 only."""
-    from datetime import date as _d, timedelta as _td
-    today = _d.today()
+    from datetime import timedelta as _td
+    today = _today_il()
     horizon = today + _td(days=400)
     out = set()
     for v in _all_blocked_dates(oid) or []:
         try:
-            dd = _d.fromisoformat(str(v))
+            dd = date.fromisoformat(str(v))
         except ValueError:
             continue
         if today <= dd <= horizon:
