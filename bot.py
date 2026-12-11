@@ -1679,6 +1679,19 @@ async def _decide_booking(
     _actor = actor_id or 0
     _is_owner = str(found.get("caravan_id") or found.get("owner_id") or "") == str(_actor)
 
+    # P0-4: caravan managers can decide bookings for their assigned caravan
+    _is_manager = False
+    try:
+        _oid_for_mgr = str(found.get("caravan_id") or found.get("owner_id") or "")
+        if _oid_for_mgr:
+            _owner_rec_mgr = load_owners().get(_oid_for_mgr)
+            if isinstance(_owner_rec_mgr, dict):
+                _mgr_list = [int(x) for x in (_owner_rec_mgr.get("managers") or [])]
+                if int(_actor) in _mgr_list:
+                    _is_manager = True
+    except Exception:
+        pass
+
     if _is_owner:
         try:
             _orec = load_owners().get(str(_actor))
@@ -1688,7 +1701,7 @@ async def _decide_booking(
             await reply_fn("אין גישה - חשבון בעלים לא פעיל.")
             return
 
-    if not is_admin(_actor) and not _is_owner:
+    if not is_admin(_actor) and not _is_owner and not _is_manager:
         await reply_fn("אין גישה - רק בעל הקרוואן או אדמין.")
         return
 
