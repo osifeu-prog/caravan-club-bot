@@ -5170,6 +5170,13 @@ async def _save_booking_and_notify_owner(update, context, status="PENDING_APPROV
         await context.bot.send_message(chat_id=_oid, text=_txt2, reply_markup=_kb2)
     except Exception as _se:
         print(f"OWNER_NOTIFY_FAILED nid={_nid} oid={_oid} {type(_se).__name__}: {_se}")
+    # PR2: always send approval card to all admins, even cash (no receipt)
+    try:
+        from telegram import InlineKeyboardButton as _B3, InlineKeyboardMarkup as _M3
+        _kb3 = _M3([[_B3("Approve", callback_data="approve_" + str(_nid)), _B3("Reject", callback_data="reject_" + str(_nid))]])
+        await _fanout_admins(context, text=_txt2, reply_markup=_kb3)
+    except Exception as _e:
+        print(f"ADMIN_CARD_FANOUT_FAILED nid={_nid}: {type(_e).__name__}: {_e}")
     if _owner_admin_ids() and _ud.get("payment_proof_photo"):
         try:
             if _ud.get("payment_proof_type") == "document":
