@@ -182,7 +182,7 @@ TOKEN_FILE = ".env"
 # States
 DATES, PEOPLE, PICKUP, ADDONS_S, DETAILS, DEPOSIT, PAYMENT, ROTATE_CHECK, ROTATE_NEW = range(9)
 
-def is_admin(uid): return uid == ADMIN_ID
+def is_admin(uid): return int(uid or 0) in _owner_admin_ids()
 
 
 async def stuck_help_cmd(update, context):
@@ -4115,7 +4115,7 @@ def _booking_matches_uid(b, uid):
         return False
     u = str(uid)
     return str(b.get("customer_id")) == u or str(b.get("user_id")) == u or str(b.get("caravan_id")) == u or str(b.get("owner_id")) == u or str(b.get("uid")) == u
-TEST_UIDS = {"224223270", "8789977826"}
+TEST_UIDS = {"8789977826"}
 async def user_snapshot_cmd(update, context):
     if not is_admin(update.effective_user.id):
         await update.message.reply_text("אין גישה.")
