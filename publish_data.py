@@ -41,7 +41,8 @@ def build_public_caravans(owners, is_public, blocked_for, today):
             item[k] = o.get(k)
         if item["wallet_discount"] is None:
             item["wallet_discount"] = 5
-        item["photos"] = len(o.get("photos") or [])
+        item["photos"] = list(o.get("photos") or [])[:3]
+        item["photo"] = (o.get("photos") or [""])[0] if (o.get("photos") or []) else ""
         # Source-data errors must propagate; never publish partial dates.
         item["blocked"] = filter_blocked_dates(blocked_for(str(oid)), today)
         out.append(item)

@@ -106,6 +106,25 @@ class MiniAppHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+        elif path.startswith("/photo/"):
+            import urllib.request as _ur, urllib.parse as _up
+            fid = _up.unquote(path[len("/photo/"):])
+            tok = os.getenv("BOT_TOKEN","") or os.getenv("TELEGRAM_TOKEN","")
+            try:
+                with _ur.urlopen(f"https://api.telegram.org/bot{tok}/getFile?file_id={_up.quote(fid)}", timeout=15) as r:
+                    j = json.load(r)
+                fpath = j["result"]["file_path"]
+                with _ur.urlopen(f"https://api.telegram.org/file/bot{tok}/{fpath}", timeout=20) as r:
+                    data = r.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+            except Exception as e:
+                self.send_response(404)
+                self.end_headers()
+                self.wfile.write(b"photo not found")
         elif path == "/miniapp/health":
             body = b'{"status":"ok","readonly":true}'
             self.send_response(200)

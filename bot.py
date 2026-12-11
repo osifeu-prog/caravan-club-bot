@@ -2566,6 +2566,22 @@ async def askinfo_cmd(update, context):
     o['status'] = 'pending_info'
     owners[oid] = o
     save_owners(owners)
+    # PR24: Export מיידי - בלי לחכות 5 דקות ל-Publisher
+    try:
+        import threading as _th
+        def _auto_pub():
+            try:
+                from publish_data import build_public_caravans, publish_once
+                import os as _os, datetime as _dt
+                tok = _os.getenv("GH_DATA_TOKEN","").strip()
+                if tok:
+                    items = build_public_caravans(load_owners(), lambda o: True, lambda oid: [], _dt.datetime.now())
+                    publish_once(items, tok, _os.getenv("GH_DATA_REPO","osifeu-prog/caravan-club-data"))
+            except Exception as e:
+                print("AUTO_PUB failed:", e)
+        _th.Thread(target=_auto_pub, daemon=True).start()
+    except Exception:
+        pass
     await update.message.reply_text(f'נשלחה בקשת פרטים ל-{name} ({oid}). סטטוס: pending_info.')
 
 
