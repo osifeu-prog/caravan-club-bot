@@ -51,7 +51,7 @@ function card(o){
   if(o.size)specs.push("📏 "+esc(o.size));
   if(!specs.length)specs.push("⏳ הבעלים משלים פרטים");
   const photos=num(o.photos);
-  const photoUrl = o.photo ? ("https://caravan-club-bot-production.up.railway.app/photo/"+encodeURIComponent(o.photo)) : "";
+  const photoUrl = ""; // PR23: /photo דורש PORT שני - Railway נותן רק אחד. תמונות אמיתיות בגלריית הבוט.
   return '<div class="card"><div class="gallery">'+(photoUrl?'<img src="'+photoUrl+'" style="width:100%;height:180px;object-fit:cover;border-radius:10px" />':'<div style="text-align:center"><div style="font-size:38px">CARAVAN</div><div style="font-size:13px;margin-top:6px">'+(photos?(photos+" photos - view in bot"):"photos coming soon")+'</div></div></div>'
    +'<h2>'+esc(o.name||"קרוואן")+'</h2>'
    +(o.desc?'<div>'+esc(o.desc)+'</div>':'<div class="muted">תיאור יתווסף בקרוב</div>')
