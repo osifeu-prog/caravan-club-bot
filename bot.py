@@ -2320,7 +2320,7 @@ async def walletguide_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         txt = open("wallet_guide.txt", encoding="utf-8").read()
     except Exception:
-        txt = "ארנק טלגרם: https://t.me/wallet - פתח, אמת, טען TON/USDT, ושלם."
+        txt = "תשלום ידני בלבד: ביט / העברה / קריפטו. אחרי אישור ההזמנה, הבעלים שולח פרטי תשלום ומאשר קבלה ידנית."
     await update.message.reply_text(txt)
 
 async def setwalletoffer_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -3289,7 +3289,7 @@ async def book_this_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def wallet_guide_btn_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     try: txt = open("wallet_guide.txt", encoding="utf-8").read()
-    except Exception: txt = "ארנק טלגרם: https://t.me/wallet"
+    except Exception: txt = "תשלום ידני בלבד: ביט / העברה / קריפטו. אחרי אישור, הבעלים שולח פרטים ומאשר קבלה ידנית."
     await q.message.reply_text(txt)
 
 async def back_to_list_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
