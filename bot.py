@@ -2429,7 +2429,7 @@ def export_caravans_json():
                         "price_mid": o.get("price_mid"), "price_weekend": o.get("price_weekend"),
                         "promo": o.get("promo"), "long_term": o.get("long_term"),
                         "wallet_discount": o.get("wallet_discount", 5),
-                        "photos": len(o.get("photos") or []), "blocked": sorted(list(_all_blocked_dates(str(oid)))), "card": "\n".join([ln for ln in format_caravan_card(o, oid).split("\n") if not ln.startswith(("💳", "🏦"))])})
+                        "photos": len(o.get("photos") or []), "blocked": _public_blocked_dates(str(oid)), "card": "\n".join([ln for ln in format_caravan_card(o, oid).split("\n") if not ln.startswith(("💳", "🏦"))])})
         import os as _os
         if _os.environ.get("PYTEST_CURRENT_TEST"):
             return len(out)
@@ -2474,15 +2474,11 @@ def format_caravan_card(o, oid=None):
     if _long:
         _lines.append(f"📅 השכרה ארוכה: {_long}")
     _lines.append(f"🏷️ תשלום ידני - ביט / העברה: מ-{wprice} ₪ (חסכת {wd}%)")
-    if _bit:
-        _lines.append(f"💳 ביט: {_bit}")
-    if _wallet:
-        _lines.append(f"💳 ארנק TON / טלגרם: {_wallet} (https://t.me/wallet)")
-    if _bank:
-        _lines.append(f"🏦 העברה בנקאית: {_bank}")
+    # Public card never shows pay details. Pay is owner-only via /mypay.
+    # Bank details are never shown on the public card.
     if oid is not None:
         try:
-            _lines.append(f"📅 חסומים: {len(_all_blocked_dates(oid))} תאריכים")
+            _lines.append(f"📅 חסומים: {len(_public_blocked_dates(oid))} תאריכים")
         except Exception:
             pass
     _lines.append(f"📸 תמונות: {len(o.get('photos', []) or [])}")
@@ -2675,6 +2671,21 @@ def _today_il():
         from datetime import date as _date_il
         return _date_il.today()
 
+
+def _public_blocked_dates(oid=None):
+    """Public blocked dates: unique, sorted, today..today+400 only."""
+    from datetime import timedelta as _td
+    today = _today_il()
+    horizon = today + _td(days=400)
+    out = set()
+    for v in _all_blocked_dates(oid) or []:
+        try:
+            dd = date.fromisoformat(str(v))
+        except ValueError:
+            continue
+        if today <= dd <= horizon:
+            out.add(dd.isoformat())
+    return sorted(out)
 
 def _all_blocked_dates(oid=None):
     try:

@@ -18,8 +18,8 @@ def test_card_shows_specs_and_desc():
 def test_card_hides_placeholder_pay():
     txt = bot.format_caravan_card(_owner())
     assert "לעדכן ב-/mypay" not in txt
-    assert "💳 ביט: 0500000000" in txt
-    assert "💳 ארנק" in txt
+    assert "💳 ביט: 0500000000" not in txt
+    assert "💳 ארנק" not in txt
     assert "🏦 העברה בנקאית" not in txt
 
 def test_card_no_literal_backslash_n():

@@ -14,10 +14,24 @@ HORIZON_DAYS = 400
 API = "https://api.github.com/repos/{repo}/contents/{path}"
 
 
-def build_public_caravans(owners, is_public, blocked_for, today):
+def filter_blocked_dates(values, today):
+    """Return unique ISO dates within the same public 400-day window."""
     if hasattr(today, "hour"):
         today = today.date()
     horizon = today + timedelta(days=HORIZON_DAYS)
+    days = set()
+    for value in values or []:
+        try:
+            dd = date.fromisoformat(str(value))
+        except ValueError:
+            continue
+        if today <= dd <= horizon:
+            days.add(dd.isoformat())
+    return sorted(days)
+
+def build_public_caravans(owners, is_public, blocked_for, today):
+    if hasattr(today, "hour"):
+        today = today.date()
     out = []
     for oid, o in (owners or {}).items():
         if not isinstance(o, dict) or o.get("demo") or not is_public(o):
@@ -28,15 +42,8 @@ def build_public_caravans(owners, is_public, blocked_for, today):
         if item["wallet_discount"] is None:
             item["wallet_discount"] = 5
         item["photos"] = len(o.get("photos") or [])
-        days = set()
-        for d in blocked_for(str(oid)) or []:  # errors propagate: fail closed
-            try:
-                dd = date.fromisoformat(str(d))
-            except ValueError:
-                continue
-            if today <= dd <= horizon:
-                days.add(dd.isoformat())
-        item["blocked"] = sorted(days)
+        # Source-data errors must propagate; never publish partial dates.
+        item["blocked"] = filter_blocked_dates(blocked_for(str(oid)), today)
         out.append(item)
     out.sort(key=lambda x: x["id"])
     return out
