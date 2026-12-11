@@ -4150,7 +4150,7 @@ async def user_reset_cmd(update, context):
         return
     uid = str(context.args[0]).strip()
     if uid not in TEST_UIDS:
-        await update.message.reply_text("חסום: מותר לאפס רק את שני חשבונות הטסט 224223270 / 8789977826.")
+        await update.message.reply_text("חסום: מותר לאפס רק את חשבון הטסט 8789977826.")
         return
     try:
         backup_data_dir()
