@@ -51,7 +51,7 @@ function card(o){
   if(o.size)specs.push("📏 "+esc(o.size));
   if(!specs.length)specs.push("⏳ הבעלים משלים פרטים");
   const photos=num(o.photos);
-  return '<div class="card"><div class="gallery">'+(photos?"📸":"🚐")+'</div>'
+  return '<div class="card"><div class="gallery"><div style="text-align:center"><div style="font-size:38px">CARAVAN</div><div style="font-size:13px;margin-top:6px">'+(photos?(photos+" photos - view in bot"):"photos coming soon")+'</div></div></div>'
    +'<h2>'+esc(o.name||"קרוואן")+'</h2>'
    +(o.desc?'<div>'+esc(o.desc)+'</div>':'<div class="muted">תיאור יתווסף בקרוב</div>')
    +'<div class="specs">'+specs.map(s=>'<span class="chip">'+s+'</span>').join("")+'</div>'
@@ -77,8 +77,8 @@ $("list").addEventListener("click",e=>{const b=e.target.closest(".go");if(b)choo
 $("pax").onchange=render;
 function load(){
   $("list").innerHTML='<div class="state">טוען קרוואנים…</div>';
-  fetch("https://raw.githubusercontent.com/osifeu-prog/caravan-club-data/main/caravans.json?t="+Date.now())
-    .catch(()=>fetch("../webapp/caravans.json?t="+Date.now()))
+  fetch("./caravans.json?t="+Date.now())
+    .catch(()=>fetch("https://raw.githubusercontent.com/osifeu-prog/caravan-club-data/main/caravans.json?t="+Date.now()))
     .then(r=>{if(!r.ok)throw new Error(r.status);return r.json();})
     .then(d=>{items=Array.isArray(d)?d:[];render();})
     .catch(()=>{$("list").innerHTML='<div class="state">❌ לא הצלחתי לטעון קרוואנים.<br><button id="retry" class="secondary">נסה שוב</button></div>';$("retry").onclick=load;});
