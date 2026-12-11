@@ -641,7 +641,7 @@ async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if context.user_data.get("summary_edit") == "dates":
             await _show_booking_confirm(update, context)
             return ConversationHandler.END
-        await update.message.reply_text(f"✅ פנוי לבדיקה!\n{len(days)} לילות\nבסיס: {r['base']} ₪\nהנחה {r['discount_pct']}%: -{r['discount_amount']} ₪\nסה\"כ: {r['total']} ₪\n\nכמה נוסעים? שלח מספר: 2 / 4 / 6")
+        await update.message.reply_text(f"✅ פנוי לבדיקה!\n{len(days)} לילות\nבסיס: {r['base']} ₪\nהנחת אורך שהייה {r['discount_pct']}% ({len(days)} לילות): -{r['discount_amount']} ₪\nסה\"כ: {r['total']} ₪\n\nכמה נוסעים? שלח מספר: 2 / 4 / 6")
         return PEOPLE
     except Exception:
         await update.message.reply_text("פורמט לא תקין. שלח כך: 12.06-15.06"); return DATES
@@ -1058,13 +1058,15 @@ def _fmt_booking_dates(dates):
             dates = [dates]
         if not isinstance(dates, (list, tuple)) or not dates:
             return str(dates) if dates is not None else "?"
+        from datetime import timedelta as _td
         parsed = sorted(_dt.strptime(str(d), "%Y-%m-%d") for d in dates)
         first, last = parsed[0], parsed[-1]
-        if len(parsed) == 1:
-            return first.strftime("%d.%m.%Y")
-        if first.year == last.year and first.month == last.month:
-            return first.strftime("%d.%m") + "-" + last.strftime("%d.%m.%Y")
-        return first.strftime("%d.%m.%Y") + " - " + last.strftime("%d.%m.%Y")
+        checkout = last + _td(days=1)
+        nights = len(parsed)
+        suffix = f" ({nights} לילות)"
+        if first.year == checkout.year and first.month == checkout.month:
+            return first.strftime("%d.%m") + "-" + checkout.strftime("%d.%m.%Y") + suffix
+        return first.strftime("%d.%m.%Y") + " - " + checkout.strftime("%d.%m.%Y") + suffix
     except Exception:
         return str(dates)
 
