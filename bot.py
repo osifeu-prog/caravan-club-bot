@@ -1751,6 +1751,24 @@ async def _decide_booking(
         except Exception as _le:
             print(f"LOYALTY_AWARD_FAILED bid={bid}: {type(_le).__name__}: {_le}")
 
+    try:
+        _dtxt = f"Booking #{bid} {'APPROVED' if is_approve else 'REJECTED'} by {actor_id}"
+        for _aid in _owner_admin_ids():
+            if int(_aid or 0) == int(actor_id or 0):
+                continue
+            try:
+                await context.bot.send_message(chat_id=int(_aid), text=_dtxt)
+            except Exception:
+                pass
+        _oid2 = found.get("caravan_id") or found.get("owner_id")
+        if _oid2 and str(_oid2).isdigit() and int(_oid2) != int(actor_id or 0):
+            try:
+                await context.bot.send_message(chat_id=int(_oid2), text=_dtxt)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
     _cid = found.get("customer_id") or found.get("user_id")
     if _cid:
         try:
@@ -3846,6 +3864,18 @@ def _owner_admin_ids() -> list[int]:
                 ids.append(int(s))
     return ids
 
+async def _fanout_admins(context, text=None, reply_markup=None, photo=None, document=None, caption=None):
+    for aid in _owner_admin_ids():
+        try:
+            if document:
+                await context.bot.send_document(aid, document, caption=caption or "")
+            elif photo:
+                await context.bot.send_photo(aid, photo, caption=caption or "")
+            elif text is not None:
+                await context.bot.send_message(chat_id=aid, text=text, reply_markup=reply_markup)
+        except Exception as _e:
+            print(f"FANOUT_ADMIN_FAILED aid={aid}: {type(_e).__name__}: {_e}")
+
 def _is_owner_public(o: dict) -> bool:
     if not isinstance(o, dict):
         return False
@@ -5127,9 +5157,9 @@ async def _save_booking_and_notify_owner(update, context, status="PENDING_APPROV
         print(f"OWNER_LOOKUP_FAILED nid={_nid} {type(_oe).__name__}: {_oe}")
     if _oid is None:
         print(f"NO_NOTIFY_TARGET nid={_nid} raw={_oid_raw!r} - booking saved, owner NOT notified")
-        if ADMIN_ID:
+        if _owner_admin_ids():
             try:
-                await context.bot.send_message(chat_id=int(ADMIN_ID), text=f"⚠️ הזמנה #{_nid} נשמרה אך הבעלים (id={_oid_raw!r}) לא נמצא ב-owners.json. בדוק ידנית.")
+                await _fanout_admins(context, text=f"⚠️ הזמנה #{_nid} נשמרה אך הבעלים (id={_oid_raw!r}) לא נמצא ב-owners.json. בדוק ידנית.")
             except Exception as _ae:
                 print(f"ADMIN_FALLBACK_NOTIFY_FAILED nid={_nid} {type(_ae).__name__}: {_ae}")
         return _nid
@@ -5140,12 +5170,12 @@ async def _save_booking_and_notify_owner(update, context, status="PENDING_APPROV
         await context.bot.send_message(chat_id=_oid, text=_txt2, reply_markup=_kb2)
     except Exception as _se:
         print(f"OWNER_NOTIFY_FAILED nid={_nid} oid={_oid} {type(_se).__name__}: {_se}")
-    if ADMIN_ID and _ud.get("payment_proof_photo"):
+    if _owner_admin_ids() and _ud.get("payment_proof_photo"):
         try:
             if _ud.get("payment_proof_type") == "document":
-                await context.bot.send_document(ADMIN_ID, _ud["payment_proof_photo"], caption=f"🧾 קבלה להזמנה #{_nid}")
+                await _fanout_admins(context, document=_ud["payment_proof_photo"], caption=f"🧾 קבלה להזמנה #{_nid}")
             else:
-                await context.bot.send_photo(ADMIN_ID, _ud["payment_proof_photo"], caption=f"🧾 קבלה להזמנה #{_nid}")
+                await _fanout_admins(context, photo=_ud["payment_proof_photo"], caption=f"🧾 קבלה להזמנה #{_nid}")
         except Exception as _pe:
             print(f"RECEIPT_FORWARD_FAILED nid={_nid} {type(_pe).__name__}: {_pe}")
     return _nid
