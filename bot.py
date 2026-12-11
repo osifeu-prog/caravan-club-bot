@@ -2272,14 +2272,23 @@ async def managers_cmd(update, context):
 async def ga_status_cmd(update, context):
     if not is_admin(update.effective_user.id):
         await update.message.reply_text("רק בעל המערכת."); return
+    # Fail-closed: any read error -> UNKNOWN, never READY
+    bks = None
+    read_err = None
     try:
-        bks = []
-        if os.path.exists(DP("bookings.json")):
+        if not os.path.exists(DP("bookings.json")):
+            read_err = "bookings.json missing"
+        else:
             bks = json.load(open(DP("bookings.json"), encoding="utf-8"))
-    except Exception:
-        bks = []
+            if not isinstance(bks, list):
+                read_err = "bookings.json not a list"
+    except Exception as e:
+        read_err = f"{type(e).__name__}: {e}"
     owners = load_owners()
-    total = len(bks) if isinstance(bks, list) else 0
+    if read_err:
+        await update.message.reply_text(f" GA STATUS\nGA: BLOCKED / UNKNOWN\nסיבה: קריאת bookings.json נכשלה: {read_err}\nלא לאשר GA עד לתיקון.")
+        return
+    total = len(bks)
     txt = (
         " GA STATUS\n"
         "P0-1 Fanout: \n"
@@ -2289,7 +2298,7 @@ async def ga_status_cmd(update, context):
         "P0-5 נעילה:  דחוי אחרי GA (אין await בין load ל-save)\n"
         f"P0-6 גיבוי:  מקומי מאומת\n"
         f"הזמנות: {total} | בעלים: {len(owners)}\n"
-        f"GA: {'READY - Smoke חי 1' if total == 0 else 'NO-GO - יש הזמנות'}"
+        f"GA: {'READY - PENDING live Smoke (NOT RUN)' if total == 0 else 'NO-GO - יש הזמנות'}"
     )
     await update.message.reply_text(txt)
 
