@@ -2178,15 +2178,106 @@ async def suggest_cmd(update, context):
     atomic_write_json(DP("suggestions.json"), s)
     await update.message.reply_text("✅ תודה! ההצעה נשמרה ותיבדק. זה בדיוק איך המערכת משתפרת.")
 async def coowner_cmd(update, context):
+    await add_manager_cmd(update, context)
+
+async def add_manager_cmd(update, context):
     o = get_owner(update.effective_user.id)
-    if not o: await update.message.reply_text("אתה עוד לא בעלים. /join קודם."); return
-    if not context.args: await update.message.reply_text("שימוש: /coowner <ID של השותף>\nהשותף צריך לשלוח /whoami קודם ולתת לך את ה-ID שלו."); return
+    if not o:
+        await update.message.reply_text("אתה עוד לא בעלים. /join קודם."); return
+    if not context.args:
+        await update.message.reply_text("שימוש: /add_manager <ID של המנהל>"); return
     try: pid = int(context.args[0])
     except: await update.message.reply_text("ID חייב להיות מספר."); return
-    co = o.setdefault("coowners", [])
-    if pid not in co: co.append(pid)
-    save_owners(load_owners())
-    await update.message.reply_text(f"✅ שותף {pid} נוסף לקרוואן {o['name']}. עכשיו גם הוא יכול לנהל אותו.")
+    if pid == int(update.effective_user.id):
+        await update.message.reply_text("אי אפשר להוסיף את עצמך כמנהל."); return
+    owners = load_owners()
+    oid = str(update.effective_user.id)
+    rec = owners.get(oid, {})
+    managers = [int(x) for x in (rec.get("managers") or [])]
+    pending = [int(x) for x in (rec.get("managers_pending") or [])]
+    if pid in managers:
+        await update.message.reply_text("מנהל כבר מאושר לקרוואן הזה."); return
+    if pid in pending:
+        await update.message.reply_text("הזמנה כבר ממתינה לאישור. המנהל צריך לשלוח /manager_accept"); return
+    pending.append(pid)
+    rec["managers_pending"] = pending
+    owners[oid] = rec
+    save_owners(owners)
+    await update.message.reply_text("הזמנה נשלחה למנהל - ממתין לאישור שלו.")
+    try:
+        await context.bot.send_message(chat_id=pid, text="הוזמנת לנהל קרוואן. אשר: /manager_accept " + oid + " | דחה: /manager_decline " + oid)
+    except Exception: pass
+
+async def remove_manager_cmd(update, context):
+    o = get_owner(update.effective_user.id)
+    if not o:
+        await update.message.reply_text("אתה עוד לא בעלים. /join קודם."); return
+    if not context.args:
+        await update.message.reply_text("שימוש: /remove_manager <ID>"); return
+    try: pid = int(context.args[0])
+    except: await update.message.reply_text("ID חייב להיות מספר."); return
+    owners = load_owners()
+    oid = str(update.effective_user.id)
+    rec = owners.get(oid, {})
+    for key in ("managers", "managers_pending"):
+        lst = [int(x) for x in (rec.get(key) or [])]
+        if pid in lst: lst.remove(pid)
+        rec[key] = lst
+    owners[oid] = rec
+    save_owners(owners)
+    await update.message.reply_text("מנהל הוסר מהקרוואן.")
+
+async def managers_cmd(update, context):
+    o = get_owner(update.effective_user.id)
+    if not o:
+        await update.message.reply_text("אתה עוד לא בעלים. /join קודם."); return
+    rec = load_owners().get(str(update.effective_user.id), {})
+    await update.message.reply_text("מנהלים לקרוואן: מאושרים: " + str(rec.get("managers") or "אין") + " | ממתינים: " + str(rec.get("managers_pending") or "אין"))
+
+async def manager_accept_cmd(update, context):
+    if not context.args:
+        await update.message.reply_text("שימוש: /manager_accept <ID בעלים>"); return
+    try: oid = str(int(context.args[0]))
+    except: await update.message.reply_text("ID חייב להיות מספר."); return
+    uid = int(update.effective_user.id)
+    owners = load_owners()
+    rec = owners.get(oid)
+    if not rec:
+        await update.message.reply_text("בעלים לא נמצא."); return
+    pending = [int(x) for x in (rec.get("managers_pending") or [])]
+    if uid not in pending:
+        await update.message.reply_text("אין לך הזמנה ממתינה לקרוואן הזה."); return
+    pending.remove(uid)
+    rec["managers_pending"] = pending
+    mgr = [int(x) for x in (rec.get("managers") or [])]
+    if uid not in mgr: mgr.append(uid)
+    rec["managers"] = mgr
+    owners[oid] = rec
+    save_owners(owners)
+    await update.message.reply_text("אושרת כמנהל. עכשיו /my_caravan יראה לך את הקרוואן.")
+    try:
+        await context.bot.send_message(chat_id=int(oid), text="מנהל אישר ניהול לקרוואן.")
+    except Exception: pass
+
+async def manager_decline_cmd(update, context):
+    if not context.args:
+        await update.message.reply_text("שימוש: /manager_decline <ID בעלים>"); return
+    try: oid = str(int(context.args[0]))
+    except: await update.message.reply_text("ID חייב להיות מספר."); return
+    uid = int(update.effective_user.id)
+    owners = load_owners()
+    rec = owners.get(oid)
+    if not rec:
+        await update.message.reply_text("בעלים לא נמצא."); return
+    pending = [int(x) for x in (rec.get("managers_pending") or [])]
+    if uid in pending: pending.remove(uid)
+    rec["managers_pending"] = pending
+    owners[oid] = rec
+    save_owners(owners)
+    await update.message.reply_text("דחית את ההזמנה לניהול.")
+    try:
+        await context.bot.send_message(chat_id=int(oid), text="מנהל דחה ניהול לקרוואן.")
+    except Exception: pass
 async def admin_panel_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     class _FakeMsg:
@@ -2935,6 +3026,9 @@ def _my_oid(uid):
     owners = load_owners()
     if str(uid) in owners:
         return str(uid)
+    for _oid,_o in owners.items():
+        if isinstance(_o,dict) and int(uid or 0) in [int(x) for x in (_o.get('managers') or [])]:
+            return _oid
     if is_admin(uid):
         # אדמין מנהל את הקרוואן של אליהו זהר (7757102350)
         if "7757102350" in owners:
@@ -5371,6 +5465,12 @@ def main():
         # תפריט המבורגר - פקודות שמופיעות ב- /
     app.add_handler(CommandHandler("reviews", reviews_cmd))
     app.add_handler(CommandHandler("my_caravan", my_caravan_cmd))
+    app.add_handler(CommandHandler("add_manager", add_manager_cmd))
+    app.add_handler(CommandHandler("coowner", coowner_cmd))
+    app.add_handler(CommandHandler("remove_manager", remove_manager_cmd))
+    app.add_handler(CommandHandler("managers", managers_cmd))
+    app.add_handler(CommandHandler("manager_accept", manager_accept_cmd))
+    app.add_handler(CommandHandler("manager_decline", manager_decline_cmd))
     app.add_handler(CallbackQueryHandler(my_caravan_cb, pattern="^owner_panel_btn$"))
     app.add_handler(ConversationHandler(entry_points=[CallbackQueryHandler(edit_start, pattern="^edit_")], states={EDIT_VALUE: [MessageHandler(filters.TEXT & ~filters.COMMAND, edit_save_text)], EDIT_CONFIRM: [CallbackQueryHandler(confirm_edit_cb, pattern="^confirm_edit$"), CallbackQueryHandler(cancel_edit_cb, pattern="^cancel_edit$")], EDIT_PHOTO: [MessageHandler(filters.PHOTO, edit_save_photo), MessageHandler(filters.TEXT & ~filters.COMMAND, edit_photo_text_hint), CommandHandler("done", edit_done)]}, fallbacks=[CommandHandler("cancel", cancel), CommandHandler("done", edit_done)], per_chat=True, per_user=True, per_message=False))
     app.add_handler(CallbackQueryHandler(review_stars_cb, pattern="^review_stars_"))
