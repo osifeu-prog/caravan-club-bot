@@ -1036,6 +1036,10 @@ CANCEL_RULES = "📋 חוקי ביטול:\n• עד 14 יום לפני האיס�
 
 
 async def diag_menu_cmd(update, context):
+    _dm_uid = getattr(getattr(update, "effective_user", None), "id", 0)
+    if _dm_uid not in _owner_admin_ids() and not is_admin(_dm_uid):
+        await update.effective_message.reply_text("רק בעל המערכת.")
+        return
     import re
     # בודק את ה-Regex של התפריט מתוך הקוד החי
     src = pathlib.Path("bot.py").read_text(encoding="utf-8") if False else ""
@@ -1215,9 +1219,12 @@ def get_main_kb(uid):
 
 async def diagkb_cmd(update, context):
     uid = update.effective_user.id if getattr(update, "effective_user", None) else 0
+    if uid not in _owner_admin_ids() and not is_admin(uid):
+        await update.effective_message.reply_text("רק בעל המערכת.")
+        return
     kb = get_main_kb(uid)
     labels = [[b.text for b in row] for row in kb.keyboard]
-    await update.message.reply_text(f"🔍 DIAG KB\nADMIN_ID env: {ADMIN_ID}\nuid: {uid}\nis_admin: {is_admin(uid)}\nis_owner: {_my_oid(uid) is not None}\nkeyboard rows: {len(labels)}\n{labels}")
+    await update.effective_message.reply_text(f"DIAG KB\nuid: {uid}\nkeyboard rows: {len(labels)}\n{labels}")
 
 async def continue_cmd(update, context):
 
@@ -3717,7 +3724,7 @@ async def wiz_desc(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 def _owner_admin_ids() -> list[int]:
     ids: list[int] = []
-    for raw in (os.getenv("ADMIN_IDS", ""), os.getenv("ADMIN_ID", ""), str(globals().get("ADMIN_ID", "")), "7757102350"):
+    for raw in (os.getenv("ADMIN_IDS", ""), os.getenv("ADMIN_ID", ""), str(globals().get("ADMIN_ID", ""))):
         for part in str(raw).split(","):
             s = part.strip()
             if s.isdigit() and int(s) not in ids:
@@ -3870,7 +3877,7 @@ async def whereami_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def trail_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     _uid = update.effective_user.id if update.effective_user else None
-    if _uid not in (7757102350,):
+    if _uid not in _owner_admin_ids() and not is_admin(_uid or 0):
         await update.message.reply_text("🧭 איפה אני? /whereami • /start • /continue • /cancel")
         return
     msg = getattr(update, "effective_message", None)
