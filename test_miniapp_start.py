@@ -17,4 +17,4 @@ def test_wired():
     import pathlib
     bt = pathlib.Path("bot.py").read_text(encoding="utf-8")
     assert bt.count("_BC('miniapp'") == 2
-    assert "chooseCaravan" in pathlib.Path("webapp/index.html").read_text(encoding="utf-8")
+    assert "openTelegramLink" in pathlib.Path("webapp/index.html").read_text(encoding="utf-8")
