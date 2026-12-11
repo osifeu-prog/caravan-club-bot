@@ -2291,6 +2291,13 @@ async def admin_panel_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def cleanup_cmd(update, context):
     if not is_admin(update.effective_user.id):
         return
+    if len(context.args) < 1 or str(context.args[0]).lower() != "confirm":
+        await update.message.reply_text("שימוש בטוח: /cleanup_data confirm - מוחק רק הזמנות טסט עם Placeholder, אחרי גיבוי אוטומטי.")
+        return
+    try:
+        backup_data_dir()
+    except Exception:
+        pass
     # מחיקת הזמנות טסט עם Placeholder
     try:
         import os as _os, json as _json
@@ -2326,6 +2333,18 @@ async def cleanup_cmd(update, context):
         print(f"CLEANED {oid}: keys={list(o.keys())}")
     save_owners(owners)
     await update.message.reply_text("✅ ניקוי נתונים בוצע - בדוק עם /my_caravan")
+
+async def admins_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("אין גישה."); return
+    primary = int(ADMIN_ID or 0)
+    ids = _owner_admin_ids()
+    lines = ["מנהלי מערכת:"]
+    for aid in ids:
+        role = "ראשי" if aid == primary else "שני"
+        lines.append(f"- {aid} ({role}) - הרשאות: /health /admin /bookings /users /owners /cleanup_data /user_reset /managers")
+    lines.append("הוספת אדמין: Railway Variables ADMIN_IDS=... + אישור /whoami מהחשבון החדש")
+    await update.message.reply_text("\n".join(lines))
 
 async def admin_cmd(update, context):
     if not is_admin(update.effective_user.id):
@@ -5493,6 +5512,7 @@ def main():
     app.add_handler(CommandHandler("delbooking", delbooking_cmd))
     app.add_handler(CallbackQueryHandler(delbooking_callback, pattern="^delb_(ok|no):"))
     app.add_handler(CommandHandler("admin", admin_cmd))
+    app.add_handler(CommandHandler("admins", admins_cmd))
     app.add_handler(CommandHandler("cleanup_data", cleanup_cmd))
     app.add_handler(CallbackQueryHandler(admin_panel_cb, pattern="^admin_panel_btn$"))
     app.add_handler(CommandHandler("bookings", bookings_cmd))
