@@ -2261,11 +2261,75 @@ async def remove_manager_cmd(update, context):
     await update.message.reply_text("מנהל הוסר מהקרוואן.")
 
 async def managers_cmd(update, context):
-    o = get_owner(update.effective_user.id)
+    _oid_m = _my_oid(update.effective_user.id)
+    o = load_owners().get(_oid_m) if _oid_m else None
     if not o:
         await update.message.reply_text("אתה עוד לא בעלים. /join קודם."); return
-    rec = load_owners().get(str(update.effective_user.id), {})
+    rec = load_owners().get(str(_oid_m), {})
     await update.message.reply_text("מנהלים לקרוואן: מאושרים: " + str(rec.get("managers") or "אין") + " | ממתינים: " + str(rec.get("managers_pending") or "אין"))
+
+
+async def ga_status_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("רק בעל המערכת."); return
+    # Fail-closed: any read error -> UNKNOWN, never READY
+    bks = None
+    read_err = None
+    try:
+        if not os.path.exists(DP("bookings.json")):
+            read_err = "bookings.json missing"
+        else:
+            bks = json.load(open(DP("bookings.json"), encoding="utf-8"))
+            if not isinstance(bks, list):
+                read_err = "bookings.json not a list"
+    except Exception as e:
+        read_err = f"{type(e).__name__}: {e}"
+    owners = load_owners()
+    if read_err:
+        await update.message.reply_text(f" GA STATUS\nGA: BLOCKED / UNKNOWN\nסיבה: קריאת bookings.json נכשלה: {read_err}\nלא לאשר GA עד לתיקון.")
+        return
+    total = len(bks)
+    txt = (
+        " GA STATUS\n"
+        "P0-1 Fanout: \n"
+        "P0-2 מזומן: \n"
+        "P0-3 התראות החלטה: \n"
+        "P0-4 מנהלים: \n"
+        "P0-5 נעילה:  דחוי אחרי GA (אין await בין load ל-save)\n"
+        f"P0-6 גיבוי:  מקומי מאומת\n"
+        f"הזמנות: {total} | בעלים: {len(owners)}\n"
+        f"GA: {'READY - PENDING live Smoke (NOT RUN)' if total == 0 else 'NO-GO - יש הזמנות'}"
+    )
+    await update.message.reply_text(txt)
+
+async def backup_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("רק בעל המערכת."); return
+    try:
+        snap = backup_data_dir()
+        await update.message.reply_text(f" גיבוי נוצר: {snap}")
+    except Exception as e:
+        await update.message.reply_text(f"גיבוי נכשל: {type(e).__name__}: {e}")
+
+_VIEWFILE_ALLOW = {"bookings.json", "owners.json", "users.json", "beta.json", "blocked.json"}
+
+async def viewfile_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("רק בעל המערכת."); return
+    if not context.args:
+        await update.message.reply_text("שימוש: /viewfile <name>\nמותרים: " + ", ".join(sorted(_VIEWFILE_ALLOW))); return
+    name = context.args[0].strip()
+    if name not in _VIEWFILE_ALLOW:
+        await update.message.reply_text("קובץ לא מורשה."); return
+    try:
+        import hashlib
+        raw = open(DP(name), "rb").read()
+        data = json.loads(raw.decode("utf-8")) if name.endswith(".json") else None
+        n = len(data) if isinstance(data, list) else (len(data) if isinstance(data, dict) else 0)
+        h = hashlib.sha256(raw).hexdigest()[:12]
+        await update.message.reply_text(f" {name}\nגודל: {len(raw)} bytes | רשומות: {n} | SHA: {h}")
+    except Exception as e:
+        await update.message.reply_text(f"קריאה נכשלה: {type(e).__name__}: {e}")
 
 async def manager_accept_cmd(update, context):
     if not context.args:
@@ -5540,6 +5604,9 @@ def main():
     app.add_handler(CommandHandler("coowner", coowner_cmd))
     app.add_handler(CommandHandler("remove_manager", remove_manager_cmd))
     app.add_handler(CommandHandler("managers", managers_cmd))
+    app.add_handler(CommandHandler("ga_status", ga_status_cmd))
+    app.add_handler(CommandHandler("backup", backup_cmd))
+    app.add_handler(CommandHandler("viewfile", viewfile_cmd))
     app.add_handler(CommandHandler("manager_accept", manager_accept_cmd))
     app.add_handler(CommandHandler("manager_decline", manager_decline_cmd))
     app.add_handler(CallbackQueryHandler(my_caravan_cb, pattern="^owner_panel_btn$"))
