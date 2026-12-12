@@ -705,25 +705,16 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         register_user(update.effective_user)
     except Exception:
         pass
+    # מבנה אחד נקי: Inline = רק מיני-אפ + בחירת קרוואן. השאר - במקלדת הקבועה למטה בלבד, בלי כפולים
+    from telegram import WebAppInfo as _W2
     kb = [
+        [InlineKeyboardButton("🌐 פתח מיני-אפ", web_app=_W2(url="https://caravan.slh-nft.com/webapp/"))],
         [InlineKeyboardButton("🚐 בחר קרוואן - רשימה", callback_data="back_to_list")],
-        [InlineKeyboardButton("📅 בדיקת זמינות", callback_data="check")],
-        [InlineKeyboardButton("🔍 חיפוש וסינון", callback_data="search_menu")],
-        [InlineKeyboardButton("💰 מחירון", callback_data="price")],
-        [InlineKeyboardButton("📸 תמונות", callback_data="photos")],
-        [InlineKeyboardButton("✨ תוספות", callback_data="addons")],
-        [InlineKeyboardButton("👥 הקהילות שלנו", callback_data="community_btn")],
-        [InlineKeyboardButton("🏕 קבוצת בעלים", callback_data="owners_group_btn")],
-        [InlineKeyboardButton("➕ בעל קרוואן", callback_data="join_hint")],
     ]
     try:
         _oid = _my_oid(update.effective_user.id)
     except Exception:
         _oid = None
-    if _oid:
-        kb.insert(1, [InlineKeyboardButton("🏠 הפרופיל שלי כבעל קרוואן", callback_data="owner_panel_btn")])
-    if is_admin(update.effective_user.id):
-        kb.insert(0, [InlineKeyboardButton("🛠️ פאנל אדמין", callback_data="admin_panel_btn")])
     await update.message.reply_text(start_text() + "\n\n🚐 בחר קרוואן כדי להתחיל:", reply_markup=InlineKeyboardMarkup(kb))
     # מקלדת קבועה - הודעה שנייה, נשארת למטה תמיד
     try:
