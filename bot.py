@@ -121,17 +121,13 @@ async def community_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         _is_admin = is_admin(uid)
     except Exception:
         _is_admin = False
-    # רשום = בעלים או אדמין או יש לו פרופיל/הזמנה - בודקים דרך _my_oid או profile
+    # רשום = סיים אונבורדינג (completed_onboarding=True) או בעלים/אדמין
+    # מי שרק עשה /start הוא visitor עם completed_onboarding=False - לא רשום
     _registered = _is_owner or _is_admin
     try:
-        # אם יש פונקציית פרופיל - השתמש בה, אחרת נחשב רשום רק אם יש הזמנה/פרופיל
         if not _registered:
-            for _fn in ("_get_profile", "get_profile", "_load_user", "_get_user"):
-                if _fn in globals() and callable(globals()[_fn]):
-                    try:
-                        _prof = globals()[_fn](uid)
-                        if _prof: _registered = True; break
-                    except Exception: pass
+            _u = load_users().get(str(uid), {})
+            _registered = bool(_u.get("completed_onboarding")) or _u.get("role") in ("traveler", "owner", "member", "traveller") or bool(_u.get("phone"))
     except Exception:
         pass
     async def _send(txt, kb=None):
