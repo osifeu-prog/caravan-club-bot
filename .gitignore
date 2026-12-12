@@ -50,3 +50,5 @@ PROGRESS.md
 licenses.json
 bridge/result.txt
 bridge/task.txt
+.env
+agent.py
