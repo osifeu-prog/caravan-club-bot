@@ -111,12 +111,47 @@ async def owners_group_btn_cb(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 async def community_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
-    kb = _M([[_B("👥 הצטרף לקהילת המטיילים", url=GROUP_TRAVELERS)], [_B("🏕 קבוצת בעלים (לבעלים בלבד)", url=GROUP_OWNERS)], [_B("🏠 חזרה לתפריט", callback_data="back_to_menu")]])
-    txt = f"👥 הקהילות שלנו\n\n🚐 {GROUP_TRAVELERS_NAME}\nשאלות, טיפים, תמונות מהשטח - כולם מוזמנים.\n\n🏕 {GROUP_OWNERS_NAME}\nרק בעלי קרוואנים - מחירים, תחזוקה, שיתופי פעולה.\n\n💡 הצטרפת? ספר לנו מאיפה אתה מטייל!"
-    if update.callback_query:
-        await update.callback_query.message.reply_text(txt, reply_markup=kb)
-    else:
-        await update.message.reply_text(txt, reply_markup=kb)
+    uid = update.effective_user.id if update.effective_user else 0
+    # בדיקת הרשמה: פרופיל קיים / בעלים / אדמין
+    try:
+        _is_owner = _my_oid(uid) is not None
+    except Exception:
+        _is_owner = False
+    try:
+        _is_admin = is_admin(uid)
+    except Exception:
+        _is_admin = False
+    # רשום = בעלים או אדמין או יש לו פרופיל/הזמנה - בודקים דרך _my_oid או profile
+    _registered = _is_owner or _is_admin
+    try:
+        # אם יש פונקציית פרופיל - השתמש בה, אחרת נחשב רשום רק אם יש הזמנה/פרופיל
+        if not _registered:
+            for _fn in ("_get_profile", "get_profile", "_load_user", "_get_user"):
+                if _fn in globals() and callable(globals()[_fn]):
+                    try:
+                        _prof = globals()[_fn](uid)
+                        if _prof: _registered = True; break
+                    except Exception: pass
+    except Exception:
+        pass
+    async def _send(txt, kb=None):
+        if update.callback_query:
+            await update.callback_query.message.reply_text(txt, reply_markup=kb)
+        else:
+            await update.message.reply_text(txt, reply_markup=kb)
+    # לא רשום - חסום, שלח להרשמה
+    if not _registered:
+        kb = _M([[_B("📝 הרשמה", callback_data="back_to_menu")], [_B("➕ בעל קרוואן", callback_data="join_hint")]])
+        await _send("👥 הקהילה פתוחה רק לחברים רשומים.\n\nקודם תירשם - זה לוקח דקה, ואז תקבל גישה לקהילת המטיילים.\n\nבעל קרוואן? הירשם כבעלים, ואחרי אישור תקבל גם גישה לקבוצת הבעלים.", kb)
+        return
+    # רשום אבל לא בעלים - רק קהילת מטיילים, בלי קישור בעלים
+    if not (_is_owner or _is_admin):
+        kb = _M([[_B("👥 כניסה לקהילת המטיילים", url=GROUP_TRAVELERS)], [_B("➕ הצטרף כבעלים (דורש אישור)", callback_data="join_hint")], [_B("🏠 חזרה לתפריט", callback_data="back_to_menu")]])
+        await _send(f"👥 הקהילות שלנו\n\n🚐 {GROUP_TRAVELERS_NAME}\nשאלות, טיפים, תמונות מהשטח.\n\n🏕 {GROUP_OWNERS_NAME}\nרק לבעלי קרוואנים מאושרים - הצטרף כבעלים וחכה לאישור.", kb)
+        return
+    # בעלים מאושר / אדמין - שתי הקבוצות
+    kb = _M([[_B("👥 כניסה לקהילת המטיילים", url=GROUP_TRAVELERS)], [_B("🏕 כניסה לקבוצת בעלים", url=GROUP_OWNERS)], [_B("🏠 חזרה לתפריט", callback_data="back_to_menu")]])
+    await _send(f"👥 הקהילות שלנו\n\n🚐 {GROUP_TRAVELERS_NAME}\n🏕 {GROUP_OWNERS_NAME}\n\nברוך הבא!", kb)
 
 async def owners_group_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
