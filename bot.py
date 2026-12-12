@@ -145,7 +145,7 @@ UNIFIED_MENU = [
     ("my_bookings", "📅 ההזמנות שלי", "traveler"),
     ("community", "👥 קהילה", "traveler"),
     ("profile", "👤 הפרופיל שלי", "traveler"),
-    ("buy", "🛒 קנה Bridge", "traveler"),
+    
     ("walletguide", "⭐ מדריך ארנק", "traveler"),
     ("points", "⭐ נקודות", "traveler"),
     ("my_caravan", "🏠 הקרוואן שלי", "owner"),
@@ -5747,10 +5747,7 @@ async def buy_stars_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         prices=[LabeledPrice("Caravan Bridge", BUY_PRICE_STARS)])
 async def buy_precheckout(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.pre_checkout_query
-    if q.invoice_payload == "bridge_stars":
-        await q.answer(ok=True)
-    else:
-        await q.answer(ok=False, error_message="תשלום לא מוכר")
+    await q.answer(ok=False, error_message="המוצר אינו זמין כרגע")
 async def buy_success(update: Update, context: ContextTypes.DEFAULT_TYPE):
     msg = update.message
     if not msg or not msg.successful_payment: return
@@ -5820,8 +5817,6 @@ def main():
     app.add_handler(CommandHandler("audit", audit_cmd))
     app.add_handler(CallbackQueryHandler(exec_cb, pattern="^exec_"))
     app.add_handler(CommandHandler("help", help_cmd))
-    app.add_handler(CommandHandler("buy", buy_cmd))
-    app.add_handler(CallbackQueryHandler(buy_stars_cb, pattern="^buy_stars$"))
     app.add_handler(PreCheckoutQueryHandler(buy_precheckout))
     app.add_handler(MessageHandler(filters.SUCCESSFUL_PAYMENT, buy_success))
     app.add_handler(CommandHandler("my_bookings", my_bookings_cmd))
