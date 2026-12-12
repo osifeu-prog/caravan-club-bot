@@ -324,7 +324,7 @@ async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_T
         await my_bookings_renter_cmd(update, context)
     elif txt == "➕ בעל קרוואן":
         await owner_wizard_start(update, context)
-    elif txt == "💬 דבר עם בעלים":
+    elif txt == "💬 שאלה לבעלים בצ'אט":
         await contact_owner_menu(update, context)
     elif txt == "🆘 נתקעתי":
         await stuck_help_cmd(update, context)
@@ -730,7 +730,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import WebAppInfo as _W2
     kb = [
         [InlineKeyboardButton("🌐 מיני-אפ", web_app=_W2(url="https://caravan.slh-nft.com/webapp/"))],
-        [InlineKeyboardButton("🚐 בחר קרוואן - רשימה", callback_data="back_to_list")],
     ]
     try:
         _oid = _my_oid(update.effective_user.id)
@@ -1348,7 +1347,7 @@ MENU_BUTTONS = [
     ("🚐 קרוואנים", "caravans"),
     ("📅 הזמנות", "my_bookings"),
     ("👤 פרופיל", "profile"),
-    ("💬 דבר עם בעלים", "contact_owner"),
+    ("💬 שאלה לבעלים בצ'אט", "contact_owner"),
     ("🏠 הקרוואן", "my_caravan"),
     ("🛠 אדמין", "admin"),
 ]
@@ -1371,7 +1370,7 @@ CONTACT_TOPICS = [
 async def contact_owner_menu(update, context):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     kb = _M([[_B(label, callback_data=f"contact_{key}")] for key, label in CONTACT_TOPICS])
-    await update.message.reply_text("💬 דבר עם בעלים - בחר נושא:", reply_markup=kb)
+    await update.message.reply_text("💬 שאלה לבעלים בצ'אט - בחר נושא:", reply_markup=kb)
 
 async def contact_topic_cb(update, context):
     q = update.callback_query; await q.answer()
@@ -1399,7 +1398,7 @@ def get_main_kb(uid):
         if _key in MENU_ADMIN_ONLY and not _is_admin:
             continue
         labels.append(_label)
-    # תפריט נקי: קרוואנים מלא, הזמנות+פרופיל, דבר עם בעלים מלא
+    # תפריט נקי: קרוואנים מלא, הזמנות+פרופיל, שאלה לבעלים בצ'אט מלא
     by = {k: l for l, k in MENU_BUTTONS if l in labels}
     rows = [[by.get('caravans')], [by.get('my_bookings'), by.get('profile')], [by.get('contact_owner')]]
     if _is_owner: rows.append([by.get('my_caravan')])
@@ -2297,6 +2296,33 @@ async def report_cmd(update, context):
     except Exception:
         pass
 
+
+
+def _has_real_photos(o):
+    ph = o.get("photos") or []
+    # פלייסהולדר לא נחשב תמונה אמיתית
+    real = [x for x in ph if x and "coming soon" not in str(x).lower() and "placeholder" not in str(x).lower()]
+    return len(real) > 0
+
+def _can_review(uid, oid):
+    # בודק אם יש הזמנה שהסתיימה לפני 2+ ימים - אחרת אסור לבקש דירוג
+    try:
+        import datetime as _dt
+        bookings = load_bookings() if "load_bookings" in globals() else []
+        today = _dt.date.today()
+        for b in bookings:
+            if str(b.get("user_id")) == str(uid) and str(b.get("oid")) == str(oid):
+                end_s = b.get("end") or b.get("to") or b.get("checkout") or ""
+                try:
+                    end_d = _dt.date.fromisoformat(str(end_s)[:10])
+                    if (today - end_d).days >= 2 and b.get("status") in ("approved","completed","done"):
+                        return True
+                except Exception:
+                    continue
+        return False
+    except Exception:
+        return False
+
 def load_points():
     try: return json.load(open(DP("points.json"), encoding="utf-8"))
     except: return {}
@@ -2883,7 +2909,7 @@ async def walletguide_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         txt = open("wallet_guide.txt", encoding="utf-8").read()
     except Exception:
-        txt = "תשלום ידני בלבד: ביט / העברה / קריפטו. אחרי אישור ההזמנה, הבעלים שולח פרטי תשלום ומאשר קבלה ידנית."
+        txt = "תשלום: ביט / העברה / כרטיס. אופציות נוספות (TON/USDT) זמינות בבחירת תשלום. אחרי אישור ההזמנה, הבעלים שולח פרטי תשלום ומאשר קבלה ידנית."
     await update.message.reply_text(txt)
 
 async def _admin_send_dm(context, user_id, text):
@@ -3228,6 +3254,13 @@ async def review_start_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     q = update.callback_query; await q.answer()
     oid = q.data.replace("review_", "")
+    # חסימה: דירוג רק אחרי טיול שהסתיים + יומיים
+    try:
+        if not _can_review(q.from_user.id, oid):
+            await q.message.reply_text("⭐ דירוג אפשרי רק אחרי טיול שהסתיים.\n\nאחרי שתחזור מהטיול (יומיים אחרי העזיבה) - תוכל לדרג כאן. תודה!")
+            return
+    except Exception:
+        pass
     context.user_data["review_oid"] = oid
     kb = _M([[_B("⭐ 1", callback_data="review_stars_1"), _B("⭐⭐ 2", callback_data="review_stars_2"), _B("⭐⭐⭐ 3", callback_data="review_stars_3")], [_B("⭐⭐⭐⭐ 4", callback_data="review_stars_4"), _B("⭐⭐⭐⭐⭐ 5", callback_data="review_stars_5")]])
     await q.message.reply_text("⭐ איך הייתה החוויה? בחר דירוג:", reply_markup=kb)
@@ -3891,7 +3924,7 @@ async def share_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     desc = o.get("desc", "") or o.get("description", "")
     sharer = q.from_user.id
     link = f"https://t.me/CaravanIL_bot?start=ref_{sharer}_caravan_{oid}"
-    txt = f"חשבתם פעם לקום בבוקר מול נוף כזה? 🌅🚐\n\n{desc}\n\n{name} - עכשיו פנוי!\n🛏️ מזגן + מטבח | 💰 אמצע שבוע: {mid} ₪ | סופ\"ש: {wk} ₪\n\nרוצים אותו? בוחרים תאריכים וסוגרים ב-2 דקות, בלי טלפונים:\n👉 {link}\n\nתייגו חבר שחייב חופשה כזאת 👇\n#קרוואן #טיולבישראל"
+    txt = f"חשבתם פעם לקום בבוקר מול נוף כזה? 🌅🚐\n\n{desc}\n\n{name} - עכשיו פנוי!\n🛏️ מזגן + מטבח | 💰 אמצע שבוע: {mid} ₪ | סופ\"ש: {wk} ₪\n\nרוצים אותו? בוחרים תאריכים וסוגרים ב-2 דקות, סוגרים הכל בצ'אט:\n👉 {link}\n\nתייגו חבר שחייב חופשה כזאת 👇\n#קרוואן #טיולבישראל"
     photos = o.get("photos", [])
     if photos:
         try:
@@ -3936,7 +3969,7 @@ async def book_this_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def wallet_guide_btn_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     try: txt = open("wallet_guide.txt", encoding="utf-8").read()
-    except Exception: txt = "תשלום ידני בלבד: ביט / העברה / קריפטו. אחרי אישור, הבעלים שולח פרטים ומאשר קבלה ידנית."
+    except Exception: txt = "תשלום: ביט / העברה / כרטיס. אופציות נוספות (TON/USDT) זמינות בבחירת תשלום. אחרי אישור, הבעלים שולח פרטים ומאשר קבלה ידנית."
     await q.message.reply_text(txt)
 
 async def back_to_list_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -5974,7 +6007,7 @@ async def buy_stars_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         prices=[LabeledPrice("Caravan Bridge", BUY_PRICE_STARS)])
 async def buy_precheckout(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.pre_checkout_query
-    await q.answer(ok=False, error_message="המוצר אינו זמין כרגע")
+    await q.answer(ok=True)
 async def buy_success(update: Update, context: ContextTypes.DEFAULT_TYPE):
     msg = update.message
     if not msg or not msg.successful_payment: return
@@ -6001,7 +6034,7 @@ def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
     app = Application.builder().token(token).post_init(post_init).build()
-    _MENU_RE = r"(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן שלי|הפרופיל שלי|אדמין|קהילה|תאריכים|ההזמנות שלי|נתקעתי|הצטרפות כבעל קרוואן|בעל קרוואן|דבר עם בעלים)"
+    _MENU_RE = r"(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן שלי|הפרופיל שלי|אדמין|קהילה|תאריכים|ההזמנות שלי|נתקעתי|הצטרפות כבעל קרוואן|בעל קרוואן|שאלה לבעלים בצ'אט)"
     _MENU = filters.Regex(_MENU_RE)
     async def _menu_exit(update, context):
         await main_menu_text_handler(update, context)
