@@ -46,8 +46,8 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, Labeled
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, filters, ContextTypes, ConversationHandler, PreCheckoutQueryHandler
 # --- תפריט קבוע ---
 from telegram import ReplyKeyboardMarkup as _RKB
-GROUP_TRAVELERS = "hthttps://t.me/+0Y_cjM0ZqygwYTI0"
-GROUP_OWNERS = "hthttps://t.me/+nLH_e0XTXo0zMTg0"
+GROUP_TRAVELERS = "https://t.me/+0Y_cjM0ZqygwYTI0"
+GROUP_OWNERS = "https://t.me/+nLH_e0XTXo0zMTg0"
 GROUP_TRAVELERS_NAME = "קרוואן בישראל - מטיילים ושואלים"
 GROUP_OWNERS_NAME = "מועדון בעלי הקרוואנים - Caravan Club"
 async def show_main_menu(update, text="🏠 תפריט ראשי - מה עושים?"):
@@ -723,7 +723,13 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception:
         pass
     try:
+        _is_new = str(update.effective_user.id) not in load_users()
         register_user(update.effective_user)
+        if _is_new:
+            try:
+                add_points(str(update.effective_user.id), 20, "welcome_bonus")
+            except Exception:
+                pass
     except Exception:
         pass
     # מבנה אחד נקי: Inline = רק מיני-אפ + בחירת קרוואן. השאר - במקלדת הקבועה למטה בלבד, בלי כפולים
@@ -2120,12 +2126,12 @@ async def mypoints_cmd(update, context):
             total = sum(x.get("delta",0) for x in data if str(x.get("uid"))==uid)
     except Exception:
         pass
-    await update.message.reply_text(f"⭐ הנקודות שלך: {total}\n\n5 נקודות = Beta\n10 נקודות = חבר מביא חבר\n1% קאשבק = על כל הזמנה")
+    await update.message.reply_text(f"⭐ הנקודות שלך: {total}\n\n🎁 הרשמה: 20 נקודות\n👥 חבר מביא חבר: 10 נקודות לחבר\n📅 הזמנה ראשונה: 50 נקודות\n🏷️ 100 ראשונים: 20 נקודות\n💰 1% קאשבק על כל הזמנה\n🏆 500 = Regular | 1500 = VIP")
 
 async def myshare_cmd(update, context):
     uid = update.effective_user.id
     me = await context.bot.get_me()
-    link = f"hthttps://t.me/{me.username}?start=ref_{uid}"
+    link = f"https://t.me/{me.username}?start=ref_{uid}"
     await update.message.reply_text(f"🔗 השיתוף שלך:\n{link}\n\nכל חבר שנכנס דרכך = 10 נקודות לך!")
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -2463,7 +2469,7 @@ async def points_cmd(update, context):
     text = (f"🏆 מועדון נקודות\n\nהנקודות שלך: {bal}\nדרגה: {tiers.get(_loy.tier_for(bal), '-')}\n\n"
             "איך צוברים:\n• כל לילה בהזמנה שאושרה = 10 נקודות\n"
             "• חבר שהצטרף דרך הקישור שלך והזמנתו הראשונה אושרה = 100 נקודות\n\n"
-            f"🔗 הקישור האישי שלך:\nhthttps://t.me/{botname}?start=ref_{uid}")
+            f"🔗 הקישור האישי שלך:\nhttps://t.me/{botname}?start=ref_{uid}")
     if hist:
         text += "\n\nפעולות אחרונות:\n" + "\n".join(
             f"{'+' if e['delta'] > 0 else ''}{e['delta']}  {names.get(e['reason'], e['reason'])}" for e in hist)
@@ -3926,7 +3932,7 @@ async def share_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     wk = o.get("price_weekend", "-")
     desc = o.get("desc", "") or o.get("description", "")
     sharer = q.from_user.id
-    link = f"hthttps://t.me/CaravanIL_bot?start=ref_{sharer}_caravan_{oid}"
+    link = f"https://t.me/CaravanIL_bot?start=ref_{sharer}_caravan_{oid}"
     txt = f"חשבתם פעם לקום בבוקר מול נוף כזה? 🌅🚐\n\n{desc}\n\n{name} - עכשיו פנוי!\n🛏️ מזגן + מטבח | 💰 אמצע שבוע: {mid} ₪ | סופ\"ש: {wk} ₪\n\nרוצים אותו? בוחרים תאריכים וסוגרים ב-2 דקות, סוגרים הכל בצ'אט:\n👉 {link}\n\nתייגו חבר שחייב חופשה כזאת 👇\n#קרוואן #טיולבישראל"
     photos = o.get("photos", [])
     if photos:
@@ -4665,7 +4671,7 @@ async def wiz_skip_pay(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def invite_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     botname = (await context.bot.get_me()).username
-    await update.message.reply_text(f"🔗 לינק הזמנה לחברים בעלי קרוואנים:\n\nhthttps://t.me/{botname}?start=owner\n\nשלח להם את זה בווטסאפ. הם ילחצו, יירשמו ב-60 שניות, ואתה תראה אותם ב-/owners")
+    await update.message.reply_text(f"🔗 לינק הזמנה לחברים בעלי קרוואנים:\n\nhttps://t.me/{botname}?start=owner\n\nשלח להם את זה בווטסאפ. הם ילחצו, יירשמו ב-60 שניות, ואתה תראה אותם ב-/owners")
 
 async def health_cmd(update, context):
     if not is_admin(update.effective_user.id):
