@@ -77,7 +77,7 @@ def build_public_caravans(owners, is_public, blocked_for, today):
     for oid, o in (owners or {}).items():
         if not isinstance(o, dict) or o.get("demo") or not is_public(o):
             continue
-        item = {"id": str(oid)}
+        item = {"id": str(oid), "public_id": f"caravan-{len(out)+1:03d}"}
         for k in PUBLIC_FIELDS:
             item[k] = o.get(k)
         if item["wallet_discount"] is None:
