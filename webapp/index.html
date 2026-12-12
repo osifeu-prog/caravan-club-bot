@@ -99,8 +99,8 @@ function openCal(id){
     if(hit){err.textContent="⛔ הטווח כולל תאריך חסום - בחר תאריכים אחרים";return;}
     const dates = from+" עד "+to;
     const payload = JSON.stringify({action:'book', id:_calId, name:_calName, dates:dates, phone:phone});
-    if(tg&&tg.sendData){ tg.sendData(payload); alert('בקשת ההזמנה נשלחה! הבוט יחזור אליך לאישור.'); document.getElementById("calModal").remove(); }
-    else { const url="https://t.me/"+BOT+"?start=caravan_"+encodeURIComponent(_calId); window.open(url,"_blank"); }
+    const url="https://t.me/"+BOT+"?start=caravan_"+encodeURIComponent(_calId);
+    if(tg&&tg.initData&&tg.openTelegramLink){ tg.openTelegramLink(url); tg.close(); } else { window.open(url,"_blank"); }
   };
 }
 function choose(id){ openCal(id); }

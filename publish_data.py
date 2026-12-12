@@ -35,7 +35,8 @@ def _fid_to_public_url(fid, token, data_token, repo, http=None):
         # העלה ל-Data repo כ-photos/<fid>.jpg
         import base64 as _b64
         b64 = _b64.b64encode(data).decode()
-        path = f"photos/{fid}.jpg"
+        import hashlib
+        path = "photos/%s.jpg" % hashlib.sha256(fid.encode()).hexdigest()[:16]
         # בדוק אם כבר קיים - אם כן, אל תעלה שוב
         get_req = urllib.request.Request(API.format(repo=repo, path=path), headers=_headers(data_token))
         try:
@@ -87,6 +88,10 @@ def build_public_caravans(owners, is_public, blocked_for, today):
         _data_repo = os.environ.get("GH_DATA_REPO") or "osifeu-prog/caravan-club-data"
         # רק ספירה - לעולם לא מפרסמים file_id של טלגרם (סוד)
         item["photos"] = len(list(o.get("photos") or []))
+        for fid in list(o.get("photos") or [])[:1]:
+            url = _fid_to_public_url(str(fid), _bot_tok, _data_tok, _data_repo)
+            if url.startswith("https://"):
+                item["photo"] = url
         # Source-data errors must propagate; never publish partial dates.
         item["blocked"] = filter_blocked_dates(blocked_for(str(oid)), today)
         out.append(item)
