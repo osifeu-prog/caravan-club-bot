@@ -2457,7 +2457,12 @@ async def delphotos_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # --- Calendar: block / unblock ---
 async def block_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_admin(update.effective_user.id): return
+    _is_own = False
+    try:
+        _is_own = _my_oid(update.effective_user.id) is not None
+    except Exception:
+        pass
+    if not (is_admin(update.effective_user.id) or _is_own): return
     if not context.args:
         await update.message.reply_text("שימוש: /block 12.06-15.06\nלחסימת תאריכים תפוסים"); return
     import json as _j, os as _o
@@ -2466,8 +2471,8 @@ async def block_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         _raw = str(context.args[0]).replace("–", "-").replace("—", "-").replace("−", "-")
         a,b = _raw.split("-")
-        d1 = _d(2026, int(a.split(".")[1]), int(a.split(".")[0]))
-        d2 = _d(2026, int(b.split(".")[1]), int(b.split(".")[0]))
+        d1 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(a.split(".")[1]), int(a.split(".")[0]))
+        d2 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(b.split(".")[1]), int(b.split(".")[0]))
         days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
         for d in days:
             if d not in blocked: blocked.append(d)
@@ -2485,8 +2490,8 @@ async def unblock_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     blocked = _j.load(open(DP("blocked.json"), encoding="utf-8")) if _o.path.exists(DP("blocked.json")) else []
     try:
         a,b = context.args[0].split("-")
-        d1 = _d(2026, int(a.split(".")[1]), int(a.split(".")[0]))
-        d2 = _d(2026, int(b.split(".")[1]), int(b.split(".")[0]))
+        d1 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(a.split(".")[1]), int(a.split(".")[0]))
+        d2 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(b.split(".")[1]), int(b.split(".")[0]))
         days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
         blocked = [d for d in blocked if d not in days]
         atomic_write_json(DP("blocked.json"), blocked)
@@ -2602,13 +2607,20 @@ async def mycalendar_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     o = get_owner(update.effective_user.id)
     await update.message.reply_text("📅 חסומים שלך:\n" + ("\n".join(o.get("blocked", [])) if o.get("blocked") else "הכל פנוי") + "\n\nחסימה: /myblock 20.06-23.06\nשחרור: /myunblock 20.06-23.06")
 
+async def block_dates_help_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    oid = _my_oid(update.effective_user.id)
+    o = load_owners().get(oid, {}) if oid else {}
+    _bl = o.get("blocked", [])
+    await q.message.reply_text(f"📅 חסימת תאריכים\n\nחסומים שלך:\n" + ("\n".join(sorted(_bl)) if _bl else "הכל פנוי") + "\n\nלחסימה, שלח:\n/myblock 20.06-23.06\n\nלשחרור, שלח:\n/myunblock 20.06-23.06")
+
 async def myblock_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_owner(update.effective_user.id): return
     if not context.args: await update.message.reply_text("דוגמה: /myblock 20.06-23.06"); return
     from datetime import date as _d, timedelta as _td
     try:
         a,b = context.args[0].split("-")
-        d1 = _d(2026, int(a.split(".")[1]), int(a.split(".")[0])); d2 = _d(2026, int(b.split(".")[1]), int(b.split(".")[0]))
+        d1 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(a.split(".")[1]), int(a.split(".")[0])); d2 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(b.split(".")[1]), int(b.split(".")[0]))
         days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
         owners = load_owners(); o = owners[str(update.effective_user.id)]
         for d in days:
@@ -2622,7 +2634,7 @@ async def myunblock_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from datetime import date as _d, timedelta as _td
     try:
         a,b = context.args[0].split("-")
-        d1 = _d(2026, int(a.split(".")[1]), int(a.split(".")[0])); d2 = _d(2026, int(b.split(".")[1]), int(b.split(".")[0]))
+        d1 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(a.split(".")[1]), int(a.split(".")[0])); d2 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(b.split(".")[1]), int(b.split(".")[0]))
         days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
         owners = load_owners(); o = owners[str(update.effective_user.id)]; o["blocked"] = [d for d in o["blocked"] if d not in days]; save_owners(owners)
         await update.message.reply_text(f"✅ שחררת {context.args[0]}")
@@ -3740,7 +3752,7 @@ async def my_caravan_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     _pay_lines = [f"💳 {PAY_LABELS.get(_k, _k)}: {_v}" for _k, _v in (pay or {}).items() if str(_v or '').strip()] or ["💳 תשלום: - לא הוגדר -"]
     _pay_txt = "\n".join(_pay_lines)
     txt = f"🏠 הקרוואן שלי - {o.get('name','')}{_dash}{_extra2}\n\n👤 תמונת פרופיל בעלים: {_op}\n📸 תמונות: {len(o.get('photos', []))}\n📞 טלפון: {o.get('phone','- לא הוגדר -')}\n{_pay_txt}\n💰 אמצע שבוע: {o.get('price_mid')} ₪ | סופש: {o.get('price_weekend')} ₪\n👥 נוסעים: {o.get('passengers','-')} | 🛏️ מיטות: {o.get('beds','-')} | 📏 גודל: {o.get('size','-')}\n📝 תיאור: {o.get('desc','- לא הוגדר -')[:120]}"
-    kb = _M([[_B("👤 תמונת פרופיל בעלים", callback_data="edit_owner_photo")], [_B("📸 הוסף תמונות", callback_data="edit_photos")], [_B("📞 טלפון", callback_data="edit_phone"), _B("💳 ביט", callback_data="edit_bit")], [_B("💳 ארנק טלגרם", callback_data="edit_wallet"), _B("💳 TON", callback_data="edit_ton")], [_B("💰 מחיר אמצע שבוע", callback_data="edit_price_mid"), _B("💰 מחיר סופש", callback_data="edit_price_weekend")], [_B("👥 נוסעים", callback_data="edit_passengers"), _B("🛏️ מיטות", callback_data="edit_beds"), _B("📏 גודל", callback_data="edit_size")], [_B("🏦 חשבון בנק", callback_data="edit_bank")], [_B("📝 תיאור", callback_data="edit_desc")], [_B("🎁 מבצע", callback_data="edit_promo"), _B("📅 השכרה ארוכה", callback_data="edit_long_term")], [_B("👁️ תצוגה מקדימה כלקוח", callback_data=f"choose_{oid}")]])
+    kb = _M([[_B("👤 תמונת פרופיל בעלים", callback_data="edit_owner_photo")], [_B("📸 הוסף תמונות", callback_data="edit_photos")], [_B("📞 טלפון", callback_data="edit_phone"), _B("💳 ביט", callback_data="edit_bit")], [_B("💳 ארנק טלגרם", callback_data="edit_wallet"), _B("💳 TON", callback_data="edit_ton")], [_B("💰 מחיר אמצע שבוע", callback_data="edit_price_mid"), _B("💰 מחיר סופש", callback_data="edit_price_weekend")], [_B("👥 נוסעים", callback_data="edit_passengers"), _B("🛏️ מיטות", callback_data="edit_beds"), _B("📏 גודל", callback_data="edit_size")], [_B("🏦 חשבון בנק", callback_data="edit_bank")], [_B("📝 תיאור", callback_data="edit_desc")], [_B("🎁 מבצע", callback_data="edit_promo"), _B("📅 השכרה ארוכה", callback_data="edit_long_term")], [_B("📅 חסימת תאריכים", callback_data="block_dates_help")], [_B("👁️ תצוגה מקדימה כלקוח", callback_data=f"choose_{oid}")]])
     await update.message.reply_text(txt, reply_markup=kb)
 
 async def edit_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -6271,6 +6283,7 @@ def main():
     app.add_handler(CommandHandler("invite", invite_cmd))
     app.add_handler(ConversationHandler(entry_points=[CommandHandler("join", owner_wizard_start), CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$"), CallbackQueryHandler(wiz_replace_entry, pattern="^wiz_replace_entry$")], states={200: [CallbackQueryHandler(wiz_name_btn, pattern="^wiz_start$")], 201: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_name)], 202: [CallbackQueryHandler(wiz_price_btn, pattern="^wiz_p"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_202)], 203: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_pay), CallbackQueryHandler(wiz_pay_toggle, pattern="^wiz_paym_"), CallbackQueryHandler(wiz_pay_done, pattern="^wiz_pay_done$"), CallbackQueryHandler(wiz_skip_pay, pattern="^wiz_skip_pay$")], 204: [CallbackQueryHandler(wiz_pass_btn, pattern="^wiz_pass"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_204)], 205: [CallbackQueryHandler(wiz_bed_btn, pattern="^wiz_bed"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_205)], 206: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_size)], 207: [CallbackQueryHandler(wiz_am_btn, pattern="^wiz_am"), MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_nudge_207)], 208: [MessageHandler(filters.TEXT & ~filters.COMMAND, wiz_desc)], 209: [CallbackQueryHandler(wiz_replace_entry, pattern="^wiz_replace_entry$"), CallbackQueryHandler(wiz_replace_confirm, pattern="^wiz_replace_confirm$"), CallbackQueryHandler(wiz_replace_cancel, pattern="^wiz_replace_cancel$"), CallbackQueryHandler(wiz_panel_and_end, pattern="^owner_panel_btn$")]}, fallbacks=[CommandHandler("cancel", cancel)], per_chat=True, per_user=True, per_message=False), group=-1)
     app.add_handler(CallbackQueryHandler(choose_caravan_cb, pattern="^choose_"))
+    app.add_handler(CallbackQueryHandler(block_dates_help_cb, pattern="^block_dates_help$"))
     
     app.add_handler(CallbackQueryHandler(wallet_guide_btn_cb, pattern="^wallet_guide_btn$"))
     app.add_handler(CallbackQueryHandler(back_to_list_cb, pattern="^back_to_list$"))
