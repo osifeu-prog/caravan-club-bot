@@ -717,7 +717,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if _linked:
                 _ref_id = str(context.args[0])[4:].strip()
                 try:
-                    await context.bot.send_message(chat_id=int(_ref_id), text="🎉 חבר חדש הצטרף דרך הקישור שלך!\nכשההזמנה הראשונה שלו תאושר — תקבל 100 ₪ תמלוג.")
+                    await context.bot.send_message(chat_id=int(_ref_id), text="🎉 חבר חדש הצטרף דרך הקישור שלך!\nכשהחבר ישלים הזמנה ראשונה - תקבל 10 נקודות!")
                 except Exception:
                     pass
     except Exception:
