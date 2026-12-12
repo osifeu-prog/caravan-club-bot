@@ -6024,9 +6024,20 @@ async def buy_success(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await msg.reply_text(
         f"🎉 **התשלום אושר!**\n\n"
         f"הרישיון שלך: `{lic}`\n\n"
-        f"שמור אותו.\n"
-        f"שלב הבא: הרץ precheck בטלפון שלך, ואז install.\n"
-        f"מדריך מלא יישלח בהמשך.",
+        f"שמור אותו.\n\n"
+        f"📲 התקנה ב-Termux (3 פקודות):\n\n"
+        f"```\n"
+        f"pkg install git python -y\n"
+        f"git clone https://github.com/osifeu-prog/caravan-club-bot.git\n"
+        f"cd caravan-club-bot\n"
+        f"bash bridge/agent.sh status\n"
+        f"```\n\n"
+        f"🔑 הרישיון שלך: `{lic}`\n"
+        f"הכנס אותו ב-`bridge/agent.sh` כשתתבקש.\n\n"
+        f"פקודות הסוכן:\n"
+        f"• `bash bridge/agent.sh check` - בדיקת קוד\n"
+        f"• `bash bridge/agent.sh live` - בדיקת אתר חי\n"
+        f"• `bash bridge/agent.sh sync` - דחיפת שינויים\n",
         parse_mode="Markdown")
 
 def main():
@@ -6034,7 +6045,7 @@ def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
     app = Application.builder().token(token).post_init(post_init).build()
-    _MENU_RE = r"(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן שלי|הפרופיל שלי|אדמין|קהילה|תאריכים|ההזמנות שלי|נתקעתי|הצטרפות כבעל קרוואן|בעל קרוואן|שאלה לבעלים בצ'אט)"
+    _MENU_RE = r"(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן|פרופיל|אדמין|קהילה|תאריכים|הזמנות|נתקעתי|בעל קרוואן|הקרוואן שלי|הפרופיל שלי|ההזמנות שלי|שאלה לבעלים בצ'אט)"
     _MENU = filters.Regex(_MENU_RE)
     async def _menu_exit(update, context):
         await main_menu_text_handler(update, context)
