@@ -132,6 +132,69 @@ async def show_faq_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         callback_query = None
     await faq_cmd(_FakeUpd(), context)
 
+# ===== מקור אמת אחד לתפריטים - תפריט חכם =====
+# כל פקודה עם תפקיד מינימלי. תפריט נבנה מאותה רשימה - אי אפשר לשכוח פקודה.
+UNIFIED_MENU = [
+    ("caravans", "🚐 קרוואנים", "visitor"),
+    ("search", "🔍 חיפוש", "visitor"),
+    ("miniapp", "🌐 מיני-אפ", "visitor"),
+    ("help", "ℹ️ עזרה", "visitor"),
+    ("faq", "❓ שאלות נפוצות", "visitor"),
+    ("privacy", "🔒 פרטיות", "visitor"),
+    ("favorites", "❤️ מועדפים", "traveler"),
+    ("my_bookings", "📅 ההזמנות שלי", "traveler"),
+    ("community", "👥 קהילה", "traveler"),
+    ("profile", "👤 הפרופיל שלי", "traveler"),
+    ("buy", "🛒 קנה Bridge", "traveler"),
+    ("walletguide", "⭐ מדריך ארנק", "traveler"),
+    ("points", "⭐ נקודות", "traveler"),
+    ("my_caravan", "🏠 הקרוואן שלי", "owner"),
+    ("mycalendar", "📅 יומן בעלים", "owner"),
+    ("myprice", "💰 מחיר", "owner"),
+    ("photos", "📸 תמונות", "owner"),
+    ("owners_group", "🏕 קבוצת בעלים", "owner"),
+    ("admin", "🛠 פאנל אדמין", "admin"),
+    ("users", "👥 משתמשים", "admin"),
+    ("bookings", "📅 כל ההזמנות", "admin"),
+    ("approve", "✅ אישור", "admin"),
+    ("health", "🩺 בריאות", "admin"),
+    ("debug_community", "🔍 בדיקת קהילה", "admin"),
+]
+_ROLE_RANK = {"visitor": 0, "traveler": 1, "owner": 2, "admin": 3}
+def unified_role_for(uid):
+    try:
+        if is_admin(uid): return "admin"
+    except Exception: pass
+    try:
+        if _my_oid(uid) is not None: return "owner"
+    except Exception: pass
+    try:
+        _u = load_users().get(str(uid), {})
+        if bool(_u.get("completed_onboarding")) or _u.get("role") in ("traveler","owner","member","traveller") or bool(_u.get("phone")): return "traveler"
+    except Exception: pass
+    return "visitor"
+def unified_menu_for(uid):
+    role = unified_role_for(uid)
+    rank = _ROLE_RANK[role]
+    return [(cmd, label) for (cmd, label, need) in UNIFIED_MENU if _ROLE_RANK[need] <= rank]
+
+async def privacy_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    txt = ("🔒 מדיניות פרטיות - Caravan Club Israel\n\n"
+           "מה אנחנו שומרים:\n"
+           "• Telegram ID ושם - לזיהוי בחשבון שלך\n"
+           "• טלפון - רק אם מסרת, ליצירת קשר על הזמנה\n"
+           "• היסטוריית הזמנות וביקורות שלך\n\n"
+           "מה אנחנו לא עושים:\n"
+           "• לא מוכרים / לא משתפים את הפרטים שלך\n"
+           "• לא שולחים הודעות שיווקיות בלי הסכמה\n"
+           "• לא שומרים פרטי תשלום - תשלום עובר ישירות דרך טלגרם / Bit\n\n"
+           "מחיקה: שלח /profile ובקש מחיקה, או פנה לאדמין.\n"
+           "שאלות? /help")
+    if update.callback_query:
+        await update.callback_query.message.reply_text(txt)
+    else:
+        await update.message.reply_text(txt)
+
 async def community_btn_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     # משתמש ב-community_cmd עם Fake update - כמו owners_group_btn_cb
@@ -5773,6 +5836,7 @@ def main():
     app.add_handler(CallbackQueryHandler(back_to_menu_cb, pattern="^back_to_menu$"))
     app.add_handler(CommandHandler("debug_community", debug_community_cmd))
     app.add_handler(CommandHandler("community", community_cmd))
+    app.add_handler(CommandHandler("privacy", privacy_cmd))
     app.add_handler(CommandHandler("owners_group", owners_group_cmd))
     app.add_handler(CallbackQueryHandler(owners_group_btn_cb, pattern="^owners_group_btn$"))
     app.add_handler(CallbackQueryHandler(community_btn_cb, pattern="^community_btn$"))
