@@ -5211,8 +5211,8 @@ async def codemap_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def eod_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id):
         await update.message.reply_text("אין גישה."); return
-    import glob
-    files = sorted(glob.glob("docs/EOD-*.md"))
+    import glob, re
+    files = sorted([f for f in glob.glob("docs/EOD-*.md") if re.search(r"EOD-\d{4}-\d{2}-\d{2}\.md$", f)])
     if not files:
         await update.message.reply_text("אין עדיין דוח EOD."); return
     txt = open(files[-1], encoding="utf-8").read()[:3500]
@@ -5221,8 +5221,8 @@ async def eod_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def sod_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id):
         await update.message.reply_text("אין גישה."); return
-    import glob
-    files = sorted(glob.glob("docs/EOD-*.md"))
+    import glob, re
+    files = sorted([f for f in glob.glob("docs/EOD-*.md") if re.search(r"EOD-\d{4}-\d{2}-\d{2}\.md$", f)])
     last_goal = ""
     if files:
         txt = open(files[-1], encoding="utf-8").read()
