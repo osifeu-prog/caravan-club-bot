@@ -89,7 +89,7 @@ async def my_profile_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception:
         _my_revs = 0
     role = "👑 אדמין" if _is_admin else ("🏠 בעל קרוואן" if _oid else "🚐 מטייל")
-    txt = f"👤 הפרופיל שלי\n\n👋 {u.first_name or ''} (@{u.username or 'אין'})\n🆔 ID: {uid}\n🎭 {role}\n\n📅 הזמנות שלי: {len(_mine)}\n❤️ מועדפים: {_fav_n}\n⭐ ביקורות שכתבתי: {_my_revs}\n\n💡 שלח את ה-ID לבעלים כדי שימצא את ההזמנה שלך."
+    txt = f"👤 פרופיל\n\n👋 {u.first_name or ''} (@{u.username or 'אין'})\n🆔 ID: {uid}\n🎭 {role}\n\n📅 הזמנות שלי: {len(_mine)}\n❤️ מועדפים: {_fav_n}\n⭐ ביקורות שכתבתי: {_my_revs}\n\n💡 שלח את ה-ID לבעלים כדי שימצא את ההזמנה שלך."
     if update.callback_query:
         await update.callback_query.message.reply_text(txt)
     else:
@@ -142,23 +142,23 @@ UNIFIED_MENU = [
     ("faq", "❓ שאלות נפוצות", "visitor"),
     ("privacy", "🔒 פרטיות", "visitor"),
     ("favorites", "❤️ מועדפים", "traveler"),
-    ("my_bookings", "📅 ההזמנות שלי", "traveler"),
+    ("my_bookings", "📅 הזמנות", "traveler"),
     ("community", "👥 קהילה", "traveler"),
-    ("profile", "👤 הפרופיל שלי", "traveler"),
+    ("profile", "👤 פרופיל", "traveler"),
     
     ("walletguide", "⭐ מדריך ארנק", "traveler"),
     ("points", "⭐ נקודות", "traveler"),
-    ("mypoints", "⭐ הנקודות שלי", "traveler"),
+    ("mypoints", "⭐ נקודות", "traveler"),
     ("myshare", "🔗 השיתוף שלי", "traveler"),
     ("airdrop", "🎁 Airdrop", "traveler"),
-    ("owner", "🚐 אני בעל קרוואן", "visitor"),
+    ("owner", "🚐 בעל קרוואן", "visitor"),
     ("paymethods", "💳 אמצעי תשלום", "owner"),
-    ("my_caravan", "🏠 הקרוואן שלי", "owner"),
+    ("my_caravan", "🏠 הקרוואן", "owner"),
     ("mycalendar", "📅 יומן בעלים", "owner"),
     ("myprice", "💰 מחיר", "owner"),
     ("photos", "📸 תמונות", "owner"),
     ("owners_group", "🏕 קבוצת בעלים", "owner"),
-    ("admin", "🛠 פאנל אדמין", "admin"),
+    ("admin", "🛠 אדמין", "admin"),
     ("users", "👥 משתמשים", "admin"),
     ("bookings", "📅 כל ההזמנות", "admin"),
     ("approve", "✅ אישור", "admin"),
@@ -310,17 +310,17 @@ async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_T
         await favorites_cmd(update, context)
     elif txt == "⭐ ביקורות":
         await reviews_cmd(update, context)
-    elif txt == "🏠 הקרוואן שלי":
+    elif txt == "🏠 הקרוואן":
         await my_caravan_cmd(update, context)
     elif txt == "🛠 אדמין":
         await admin_cmd(update, context)
-    elif txt == "👤 הפרופיל שלי":
+    elif txt == "👤 פרופיל":
         await my_profile_cmd(update, context)
     elif txt == "👥 קהילה":
         await community_cmd(update, context)
     elif txt in ("🏕 קבוצת בעלים", "🏕️ קבוצת בעלים"):
         await owners_group_cmd(update, context)
-    elif txt == "📅 ההזמנות שלי":
+    elif txt == "📅 הזמנות":
         await my_bookings_renter_cmd(update, context)
     elif txt == "➕ בעל קרוואן":
         await owner_wizard_start(update, context)
@@ -645,7 +645,7 @@ def _parse_caravan_start_arg(arg):
 def _caravan_full_kb(oid):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     from telegram import WebAppInfo as _W
-    return _M([[ _B("🌐 פתח מיני-אפ", web_app=_W(url="https://caravan.slh-nft.com/webapp/?v=3b68830")) ], [ _B("📅 בדוק זמינות והזמן", callback_data="book_this") ], [ _B("🗓 יומן פנויות 14 יום", callback_data=f"cal_{oid}") ], [ _B("❤️ שמור למועדפים", callback_data=f"fav_{oid}") ], [ _B("⭐️ כתוב ביקורת", callback_data=f"review_{oid}") ], [ _B("⭐️ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn") ], [ _B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0") ], [ _B("📤 שתף את הקרוואן", callback_data=f"share_{oid}") ], [ _B("📸 תמונות גולשים", callback_data=f"guest_gallery_{oid}_0"), _B("⭐️ ביקורות", callback_data=f"reviews_{oid}") ], [ _B("⬅️ חזרה לרשימה", callback_data="back_to_list") ]])
+    return _M([[ _B("🌐 מיני-אפ", web_app=_W(url="https://caravan.slh-nft.com/webapp/?v=3b68830")) ], [ _B("📅 בדוק זמינות", callback_data="book_this") ], [ _B("🗓 יומן פנויות", callback_data=f"cal_{oid}") ], [ _B("❤️ שמור למועדפים", callback_data=f"fav_{oid}") ], [ _B("⭐️ כתוב ביקורת", callback_data=f"review_{oid}") ], [ _B("⭐ איך משלמים?", callback_data="wallet_guide_btn") ], [ _B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0") ], [ _B("📤 שתף את הקרוואן", callback_data=f"share_{oid}") ], [ _B("📸 תמונות גולשים", callback_data=f"guest_gallery_{oid}_0"), _B("⭐️ ביקורות", callback_data=f"reviews_{oid}") ], [ _B("⬅️ חזרה לרשימה", callback_data="back_to_list") ]])
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
@@ -729,7 +729,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # מבנה אחד נקי: Inline = רק מיני-אפ + בחירת קרוואן. השאר - במקלדת הקבועה למטה בלבד, בלי כפולים
     from telegram import WebAppInfo as _W2
     kb = [
-        [InlineKeyboardButton("🌐 פתח מיני-אפ", web_app=_W2(url="https://caravan.slh-nft.com/webapp/"))],
+        [InlineKeyboardButton("🌐 מיני-אפ", web_app=_W2(url="https://caravan.slh-nft.com/webapp/"))],
         [InlineKeyboardButton("🚐 בחר קרוואן - רשימה", callback_data="back_to_list")],
     ]
     try:
@@ -1212,8 +1212,8 @@ async def diag_menu_cmd(update, context):
     import re
     # בודק את ה-Regex של התפריט מתוך הקוד החי
     src = pathlib.Path("bot.py").read_text(encoding="utf-8") if False else ""
-    tests = ["🚐 קרוואנים","🔍 חיפוש","❤ מועדפים","⭐ ביקורות","🏠 הקרוואן שלי","👤 הפרופיל שלי","🛠 אדמין","👥 קהילה","🏕 קבוצת בעלים"]
-    pat = r"^(🚐 קרוואנים|🔍 חיפוש|❤ מועדפים|⭐ ביקורות|🏠 הקרוואן שלי|👤 הפרופיל שלי|🛠 אדמין|👥 קהילה|🏕 קבוצת בעלים)$"
+    tests = ["🚐 קרוואנים","🔍 חיפוש","❤ מועדפים","⭐ ביקורות","🏠 הקרוואן","👤 פרופיל","🛠 אדמין","👥 קהילה","🏕 קבוצת בעלים"]
+    pat = r"^(🚐 קרוואנים|🔍 חיפוש|❤ מועדפים|⭐ ביקורות|🏠 הקרוואן|👤 פרופיל|🛠 אדמין|👥 קהילה|🏕 קבוצת בעלים)$"
     ok = sum(1 for s in tests if re.match(pat, s))
     stuck = []
     for k in ["review_oid","review_awaiting_photos","edit_field","payment","calc"]:
@@ -1346,10 +1346,10 @@ async def my_bookings_cmd(update, context):
 # --- MENU: מקור אמת אחד לכל התפריטים ---
 MENU_BUTTONS = [
     ("🚐 קרוואנים", "caravans"),
-    ("📅 ההזמנות שלי", "my_bookings"),
-    ("👤 הפרופיל שלי", "profile"),
+    ("📅 הזמנות", "my_bookings"),
+    ("👤 פרופיל", "profile"),
     ("💬 דבר עם בעלים", "contact_owner"),
-    ("🏠 הקרוואן שלי", "my_caravan"),
+    ("🏠 הקרוואן", "my_caravan"),
     ("🛠 אדמין", "admin"),
 ]
 MENU_LABELS = [label for label, _key in MENU_BUTTONS]
@@ -2790,7 +2790,7 @@ async def admin_cmd(update, context):
     kb = InlineKeyboardMarkup([
         [InlineKeyboardButton("👥 משתמשים", callback_data="admin_users"), InlineKeyboardButton("🚐 קרוואנים", callback_data="admin_owners")],
         [InlineKeyboardButton("📅 הזמנות", callback_data="admin_bookings"), InlineKeyboardButton("⭐ ביקורות", callback_data="admin_reviews")],
-        [InlineKeyboardButton("🏥 בריאות מערכת", callback_data="admin_health"), InlineKeyboardButton("👤 הפרופיל שלי", callback_data="admin_myprofile")],
+        [InlineKeyboardButton("🏥 בריאות מערכת", callback_data="admin_health"), InlineKeyboardButton("👤 פרופיל", callback_data="admin_myprofile")],
         [InlineKeyboardButton("🎛️ מרכז פקודות - בדיקה ידנית", callback_data="admincc_home")],
     ])
     txt = f"👑 פרופיל אדמין\n\n👋 {u.first_name or ''} (@{u.username or 'אין'})\n🆔 ID: {u.id}\n\n📊 סטטיסטיקה חיה:\n👥 משתמשים: {_n_users} | 🚐 קרוואנים: {_n_caravans}\n📅 הזמנות: {_n_book} (מאושרות: {_n_approved}) | ⭐ ביקורות: {_n_revs}\n\nבחר מה לנהל:"
@@ -3117,7 +3117,7 @@ async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["caravan_id"] = oid
     context.user_data["caravan_name"] = o["name"]
     txt = format_caravan_card(o, oid)
-    kb = _M([[_B("🌐 פתח מיני-אפ", web_app=__import__("telegram").WebAppInfo(url="https://caravan.slh-nft.com/webapp/?v=3b68830"))], [_B("📅 בדוק זמינות והזמן", callback_data="book_this")], [_B("🗓️ יומן פנויות 14 יום", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים בארנק? - מדריך", callback_data="wallet_guide_btn")], [_B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0")], [_B("📤 שתף את הקרוואן", callback_data=f"share_{oid}")], [_B("📸 תמונות גולשים", callback_data=f"guest_gallery_{oid}_0"), _B("⭐ ביקורות", callback_data=f"reviews_{oid}")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
+    kb = _M([[_B("🌐 מיני-אפ", web_app=__import__("telegram").WebAppInfo(url="https://caravan.slh-nft.com/webapp/?v=3b68830"))], [_B("📅 בדוק זמינות", callback_data="book_this")], [_B("🗓 יומן פנויות", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים?", callback_data="wallet_guide_btn")], [_B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0")], [_B("📤 שתף את הקרוואן", callback_data=f"share_{oid}")], [_B("📸 תמונות גולשים", callback_data=f"guest_gallery_{oid}_0"), _B("⭐ ביקורות", callback_data=f"reviews_{oid}")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")]])
     _owner_photo = o.get("owner_photo")
     if _owner_photo:
         try:
@@ -3347,7 +3347,7 @@ async def calendar_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         mark = "❌ תפוס" if str(d) in blocked else "✅ פנוי"
         lines.append(f"{d.strftime('%d.%m')} ({days_he[d.weekday()]}) - {mark}")
     lines.append("")
-    lines.append("כדי להזמין - לחץ 📅 בדוק זמינות והזמן ושלח תאריכים.")
+    lines.append("כדי להזמין - לחץ 📅 בדוק זמינות ושלח תאריכים.")
     _rows = []
     if offset > 0:
         _rows.append([_B("\u2b05 14 \u05d9\u05d5\u05dd \u05d0\u05d7\u05d5\u05e8\u05d4", callback_data=f"cal_{oid}_{offset-14}")])
@@ -4415,10 +4415,10 @@ async def whereami_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         elif st == "pending_approval" or not o.get("approved"):
             lines.append(f"🚐 הקרוואן שלך \"{o.get('name','-')}\" ממתין לאישור אדמין.")
             lines.append(f"📸 תמונות: {len(o.get('photos') or [])} — להשלמה: ערוך תמונות מהפרופיל /my_caravan")
-            kb_rows.append([_B("🏠 הקרוואן שלי", callback_data="owner_panel_btn")])
+            kb_rows.append([_B("🏠 הקרוואן", callback_data="owner_panel_btn")])
         else:
             lines.append(f"✅ בעלים מאושר — \"{o.get('name','-')}\" באוויר.")
-            kb_rows.append([_B("🏠 הקרוואן שלי", callback_data="owner_panel_btn")])
+            kb_rows.append([_B("🏠 הקרוואן", callback_data="owner_panel_btn")])
     else:
         lines.append("🚐 עוד לא נרשמת כבעל קרוואן — מכפתור 'בעל קרוואן' - 60 שניות.")
         kb_rows.append([_B("➕ בעל קרוואן", callback_data="join_hint")])
@@ -4645,12 +4645,12 @@ async def broadcast_test_cmd(update, context):
 
 async def post_init(app):
     from telegram import BotCommand as _BC
-    await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('miniapp', '🌐 פתח מיני-אפ'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_bookings', '📅 ההזמנות שלי'), _BC('profile', '👤 הפרופיל שלי'), _BC('community', '👥 קהילה'), _BC('help', 'ℹ️ עזרה'), _BC('buy', '🛒 קנה Bridge'), _BC('cancel', '❌ ביטול')])
+    await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('miniapp', '🌐 מיני-אפ'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_bookings', '📅 הזמנות'), _BC('profile', '👤 פרופיל'), _BC('community', '👥 קהילה'), _BC('help', 'ℹ️ עזרה'), _BC('buy', '🛒 קנה Bridge'), _BC('cancel', '❌ ביטול')])
     try:
         from telegram import BotCommandScopeChat
         _aid = os.getenv('ADMIN_ID', '').strip()
         if _aid.isdigit():
-            await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('miniapp', '🌐 פתח מיני-אפ'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_bookings', '📅 ההזמנות שלי'), _BC('profile', '👤 הפרופיל שלי'), _BC('community', '👥 קהילה'), _BC('help', 'ℹ️ עזרה'), _BC('cancel', '❌ ביטול'), _BC('admin', '🛠 פאנל אדמין'), _BC('health', '🩺 בריאות'), _BC('funnel', '📊 משפך'), _BC('events', '🖱 אירועים'), _BC('map', '🗺 מפת מערכת')], scope=BotCommandScopeChat(chat_id=int(_aid)))
+            await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('miniapp', '🌐 מיני-אפ'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_bookings', '📅 הזמנות'), _BC('profile', '👤 פרופיל'), _BC('community', '👥 קהילה'), _BC('help', 'ℹ️ עזרה'), _BC('cancel', '❌ ביטול'), _BC('admin', '🛠 אדמין'), _BC('health', '🩺 בריאות'), _BC('funnel', '📊 משפך'), _BC('events', '🖱 אירועים'), _BC('map', '🗺 מפת מערכת')], scope=BotCommandScopeChat(chat_id=int(_aid)))
     except Exception:
         pass
     print('BOT COMMANDS SET')
@@ -4789,14 +4789,14 @@ MENU_BUTTON_TEXTS = {
     "⭐ ביקורות",
     "❤️ מועדפים",
     "❤ מועדפים",
-    "👤 הפרופיל שלי",
-    "🏠 הקרוואן שלי",
+    "👤 פרופיל",
+    "🏠 הקרוואן",
     "🛠️ אדמין",
     "👥 קהילה",
     "🏕️ קבוצת בעלים",
     "📅 תאריכים",
     "➕ בעל קרוואן",
-    "📅 ההזמנות שלי",
+    "📅 הזמנות",
     "🆘 נתקעתי",
 }
 
@@ -4813,8 +4813,8 @@ def _is_menu_button_text(text: str | None) -> bool:
         "⭐ ביקורות",
         "❤️ מועדפים",
         "❤ מועדפים",
-        "👤 הפרופיל שלי",
-        "🏠 הקרוואן שלי",
+        "👤 פרופיל",
+        "🏠 הקרוואן",
         "🛠️ אדמין",
         "👥 קהילה",
         "🏕️ קבוצת בעלים",
@@ -5213,7 +5213,7 @@ async def _log_all_messages(update, context):
 def build_newcomer_help_guide() -> str:
     return (
         "🤝 איך אפשר לעזור ולתרום ל-Caravan Club Israel ישירות דרך הבוט:\n"
-        "• 🚐 בעלי קרוואנים: הוסיפו קרוואן, מחירים, תמונות ויומן זמינות דרך /join או 🏠 הקרוואן שלי.\n"
+        "• 🚐 בעלי קרוואנים: הוסיפו קרוואן, מחירים, תמונות ויומן זמינות דרך /join או 🏠 הקרוואן.\n"
         "• ⭐ מטיילים: שתפו ביקורות אמיתיות ודירוגים אחרי טיול דרך ⭐ ביקורות כדי לעזור למטיילים הבאים.\n"
         "• 👥 קהילה ושיתוף: הצטרפו לקהילה (/community) או לקבוצת הבעלים (/owners_group) והזמינו חברים.\n"
         "• 💡 שיפור המערכת: שלחו הצעות, רעיונות או דיווח על באגים דרך /suggest או /faq."
@@ -5328,7 +5328,7 @@ ADMIN_COMMANDS = [
     ("diag", "funnel2", "📊 משפך 2", "דוח משפך מפורט", "funnel2_cmd", True),
     ("diag", "events", "🖱 אירועים", "יומן אירועים אחרונים", "events_cmd", True),
     ("bookings", "bookings", "📅 כל ההזמנות", "רשימת הזמנות (אדמין)", "bookings_cmd", True),
-    ("bookings", "my_bookings", "📅 ההזמנות שלי", "ההזמנות שלך כמשתמש", "my_bookings_cmd", True),
+    ("bookings", "my_bookings", "📅 הזמנות", "ההזמנות שלך כמשתמש", "my_bookings_cmd", True),
     ("bookings", "delbooking", "🗑 מחיקת הזמנה", "/delbooking <ID> - מחיקה אחרי אישור", "delbooking_cmd", False),
     ("bookings", "cancel_policy", "📜 מדיניות ביטול", "טקסט מדיניות הביטול", "cancel_policy_cmd", True),
     ("users", "users", "👥 משתמשים", "20 המשתמשים האחרונים", "users_cmd", True),
@@ -5914,7 +5914,7 @@ async def webapp_data_handler(update, context):
 async def miniapp_cmd(update, context):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     from telegram import WebAppInfo as _WAI
-    kb = _M([[_B("🌐 פתח מיני-אפ", web_app=_WAI(url="https://caravan.slh-nft.com/webapp/?v=3b68830"))]])
+    kb = _M([[_B("🌐 מיני-אפ", web_app=_WAI(url="https://caravan.slh-nft.com/webapp/?v=3b68830"))]])
     await update.message.reply_text("🚐 Caravan Club Israel - מיני-אפ", reply_markup=kb)
 
 # --- /buy - Caravan Bridge - Stars + רישיון ---
