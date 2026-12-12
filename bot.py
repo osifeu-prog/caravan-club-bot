@@ -1355,6 +1355,7 @@ MENU_BUTTONS = [
     ("👤 פרופיל", "profile"),
     ("💬 שאלה לבעלים בצ'אט", "contact_owner"),
     ("🏠 הקרוואן", "my_caravan"),
+    ("➕ בעל קרוואן", "join_owner"),
     ("🛠 אדמין", "admin"),
 ]
 MENU_LABELS = [label for label, _key in MENU_BUTTONS]
@@ -1408,6 +1409,7 @@ def get_main_kb(uid):
     by = {k: l for l, k in MENU_BUTTONS if l in labels}
     rows = [[by.get('caravans')], [by.get('my_bookings'), by.get('profile')], [by.get('contact_owner')]]
     if _is_owner: rows.append([by.get('my_caravan')])
+    else: rows.append([by.get('join_owner')])
     if _is_admin: rows.append([by.get('admin')])
     rows = [[x for x in r if x] for r in rows if r]
     rows = [r for r in rows if r]
