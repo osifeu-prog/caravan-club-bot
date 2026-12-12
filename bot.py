@@ -463,7 +463,9 @@ def clear_draft(user_id):
         pass
 
 def _link_ref_from_start(uid, arg):
-    """Link a brand-new user to the referrer in /start ref_<id>. Returns True if linked."""
+    """Link referrer. Supports ref_<id> and ref_<id>_caravan_<oid>."""
+    if "_caravan_" in arg:
+        arg = arg.split("_caravan_")[0]
     try:
         arg = str(arg or "")
         if not (arg.startswith("ref_") and arg[4:].isdigit()):
@@ -4473,6 +4475,43 @@ async def health_cmd(update, context):
     return await _ops_health_cmd(update, context)
 
 
+async def broadcast_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("רק מנהל יכול לשלוח Broadcast.")
+        return
+    if not context.args:
+        await update.message.reply_text("שימוש: /broadcast <הודעה>\nבדיקה לעצמך: /broadcast_test <הודעה>")
+        return
+    text = " ".join(context.args)
+    users = load_users() if "load_users" in dir() else {}
+    # גם מ-points / bookings - כל מי שהיה בבוט
+    try:
+        import json as _j
+        for _f in ["users.json", "data/users.json"]:
+            try:
+                _d = _j.load(open(_f, encoding="utf-8"))
+                if isinstance(_d, dict):
+                    for k in _d.keys():
+                        users[str(k)] = users.get(str(k), {})
+            except: pass
+    except: pass
+    if not users:
+        await update.message.reply_text("אין משתמשים בקובץ - המשתמשים על Railway, לא פה. שלח /broadcast_test לבדיקה.")
+        return
+    ok = fail = 0
+    for uid in list(users.keys()):
+        try:
+            await context.bot.send_message(chat_id=int(uid), text=f"📣 Caravan Club:\n\n{text}")
+            ok += 1
+        except: fail += 1
+    await update.message.reply_text(f"✅ Broadcast נשלח: {ok} הצליחו, {fail} נכשלו.")
+
+async def broadcast_test_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        return
+    text = " ".join(context.args) if context.args else "בדיקת Broadcast - אם אתה רואה את זה, זה עובד ✅"
+    await update.message.reply_text(f"📣 [בדיקה - רק לך]:\n\n{text}")
+
 async def post_init(app):
     from telegram import BotCommand as _BC
     await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('miniapp', '🌐 פתח מיני-אפ'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_bookings', '📅 ההזמנות שלי'), _BC('profile', '👤 הפרופיל שלי'), _BC('community', '👥 קהילה'), _BC('help', 'ℹ️ עזרה'), _BC('buy', '🛒 קנה Bridge'), _BC('cancel', '❌ ביטול')])
@@ -5945,7 +5984,7 @@ def main():
     app.add_handler(CommandHandler("mypay", mypay_cmd))
     app.add_handler(CommandHandler("why", why_cmd))
     app.add_handler(CommandHandler("users", users_cmd))
-    import crm; crm.register(app, is_admin, load_users, save_users, DP("bookings.json"))
+    import crm; crm.register(app, is_admin, load_users, save_users, DP("bookings.json"))\n    from telegram.ext import CommandHandler as _CH; app.add_handler(_CH("broadcast", broadcast_cmd)); app.add_handler(_CH("broadcast_test", broadcast_test_cmd))
     from telegram.ext import CallbackQueryHandler as _CQH; app.add_handler(_CQH(contact_topic_cb, pattern="^contact_"))
     app.add_handler(CommandHandler("iam", iam_cmd))
     app.add_handler(CallbackQueryHandler(role_cb, pattern="^role_"))

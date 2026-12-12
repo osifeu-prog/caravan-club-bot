@@ -3,7 +3,7 @@ import json, os, threading, uuid
 from datetime import datetime, timezone
 
 POINTS_PER_NIGHT = 10
-REFERRAL_BONUS = 20  # 20 נקודות לחבר שהביא הזמנה - לא 100
+REFERRAL_BONUS = 10  # 20 נקודות לחבר שהביא הזמנה - לא 100
 TIERS = [(3000, "partner"), (1500, "vip"), (500, "regular"), (0, "new")]
 _lock = threading.RLock()
 
