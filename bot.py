@@ -557,7 +557,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("✨ תוספות", callback_data="addons")],
         [InlineKeyboardButton("👥 קהילת המטיילים", url=GROUP_TRAVELERS)],
         [InlineKeyboardButton("🏕 קבוצת בעלים", callback_data="owners_group_btn")],
-        [InlineKeyboardButton("➕ הצטרף כבעל קרוואן - /join", callback_data="join_hint")],
+        [InlineKeyboardButton("➕ הצטרף כבעל קרוואן", callback_data="join_hint")],
     ]
     try:
         _oid = _my_oid(update.effective_user.id)
@@ -4093,7 +4093,7 @@ async def whereami_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         st = str(o.get("status") or ("approved" if o.get("approved") else "pending_approval"))
         if st == "rejected":
             lines.append(f"🚐 \"{o.get('name','-')}\" נדחה — עדכן פרטים/תמונות ושלח שוב דרך /join.")
-            kb_rows.append([_B("🔁 הרשמה מחדש /join", callback_data="join_hint")])
+            kb_rows.append([_B("🔁 הרשמה מחדש", callback_data="join_hint")])
         elif st == "pending_approval" or not o.get("approved"):
             lines.append(f"🚐 הקרוואן שלך \"{o.get('name','-')}\" ממתין לאישור אדמין.")
             lines.append(f"📸 תמונות: {len(o.get('photos') or [])} — להשלמה: ערוך תמונות מהפרופיל /my_caravan")
@@ -4103,7 +4103,7 @@ async def whereami_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
             kb_rows.append([_B("🏠 הקרוואן שלי", callback_data="owner_panel_btn")])
     else:
         lines.append("🚐 עוד לא נרשמת כבעל קרוואן — /join לוקח 60 שניות.")
-        kb_rows.append([_B("🚐 הצטרף כבעל קרוואן /join", callback_data="join_hint")])
+        kb_rows.append([_B("🚐 הצטרף כבעל קרוואן", callback_data="join_hint")])
     try:
         d = load_draft(update.effective_user.id)
         if d and d.get("data"):
