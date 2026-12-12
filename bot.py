@@ -109,6 +109,18 @@ async def owners_group_btn_cb(update: Update, context: ContextTypes.DEFAULT_TYPE
         callback_query = None
     await owners_group_cmd(_FakeUpd(), context)
 
+async def community_btn_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    # משתמש ב-community_cmd עם Fake update - כמו owners_group_btn_cb
+    class _FakeMsg:
+        async def reply_text(self, txt, reply_markup=None, parse_mode=None, **kwargs):
+            await q.message.reply_text(txt, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
+    class _FakeUpd:
+        effective_user = update.effective_user
+        message = _FakeMsg()
+        callback_query = None
+    await community_cmd(_FakeUpd(), context)
+
 async def community_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     uid = update.effective_user.id if update.effective_user else 0
@@ -612,7 +624,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("💰 מחירון", callback_data="price")],
         [InlineKeyboardButton("📸 תמונות", callback_data="photos")],
         [InlineKeyboardButton("✨ תוספות", callback_data="addons")],
-        [InlineKeyboardButton("👥 קהילת המטיילים", url=GROUP_TRAVELERS)],
+        [InlineKeyboardButton("👥 הקהילות שלנו", callback_data="community_btn")],
         [InlineKeyboardButton("🏕 קבוצת בעלים", callback_data="owners_group_btn")],
         [InlineKeyboardButton("➕ בעל קרוואן", callback_data="join_hint")],
     ]
@@ -5738,6 +5750,7 @@ def main():
     app.add_handler(CommandHandler("community", community_cmd))
     app.add_handler(CommandHandler("owners_group", owners_group_cmd))
     app.add_handler(CallbackQueryHandler(owners_group_btn_cb, pattern="^owners_group_btn$"))
+    app.add_handler(CallbackQueryHandler(community_btn_cb, pattern="^community_btn$"))
         # תפריט המבורגר - פקודות שמופיעות ב- /
     app.add_handler(CommandHandler("reviews", reviews_cmd))
     app.add_handler(CommandHandler("my_caravan", my_caravan_cmd))
