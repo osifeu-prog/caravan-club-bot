@@ -5185,11 +5185,32 @@ async def funnel_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         await update.message.reply_text("\n".join(lines))
 
 
+async def sos_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    # SOS = alias גלוי למנגנון התקועים הקיים - לא בונים מנגנון חדש
+    await update.message.reply_text("🆘 נתקעת? אני פה.\n\nשלח לי במשפט אחד מה ניסית לעשות ומה הבוט ענה - ואדמין יחזור אליך.\n\nאפשר גם לשלוח צילום מסך.")
+    # שולחים לאדמין דרך אותו מנגנון stuck הקיים אם קיים
+    try:
+        await stuck_cmd(update, context)
+    except Exception:
+        pass
+
+async def codemap_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("אין גישה."); return
+    try:
+        import subprocess
+        out = subprocess.run(["python3", "scripts/codemap.py"], capture_output=True, text=True, timeout=10)
+        txt = (out.stdout or out.stderr or "אין פלט")[:3500]
+        await update.message.reply_text(f"🗺️ CODEMAP:\n\n{txt}")
+    except Exception as e:
+        await update.message.reply_text(f"שגיאת codemap: {e}")
+
 async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not getattr(update, "message", None):
         return
     lines = [
         "ℹ️ עזרה - Caravan Club Israel",
+        "🆘 נתקעת? שלח /sos - אדמין יחזור אליך",
         "• /start - תפריט ראשי והתחלת חיפוש או הזמנה",
         "• /search - חיפוש קרוואנים לפי תאריכים ונוסעים",
         "• /favorites - צפייה בקרוואנים המועדפים שלך",
@@ -5527,6 +5548,8 @@ ADMIN_COMMANDS = [
     ("caravans", "myprice_weekend", "💰 מחיר סופש", "/myprice_weekend <מחיר>", "myprice_weekend_cmd", False),
     ("caravans", "mycalendar", "📅 היומן שלי", "יומן בעל הקרוואן", "mycalendar_cmd", True),
     ("caravans", "myblock", "🚫 חסימת תאריכים", "/myblock <תאריכים>", "myblock_cmd", False),
+    ("caravans", "myunblock", "✅ שחרור חסימה", "/myunblock <תאריכים>", "myunblock_cmd", False),
+    ("system", "codemap", "🗺️ מפת קוד", "/codemap - מפת הקוד (אדמין)", "codemap_cmd", False),
     ("pay", "setdeposit", "💰 פיקדון", "/setdeposit <סכום> - קביעת פיקדון", "setdeposit_cmd", False),
     ("pay", "payinfo", "💳 פרטי תשלום", "פרטי תשלום (בעלים)", "payinfo_cmd", True),
     ("pay", "setpay", "💳 הגדרת תשלום", "/setpay <סוג> <פרטים>", "setpay_cmd", False),
@@ -5535,6 +5558,7 @@ ADMIN_COMMANDS = [
     ("pay", "walletguide", "👛 מדריך ארנק", "מדריך ארנק טלגרם", "walletguide_cmd", True),
     ("pay", "points", "⭐ נקודות", "נקודות / נאמנות", "points_cmd", True),
     ("stuck", "stuck", "🆘 תקועים (אדמין)", "תור התקועים + מענה", "stuck_cmd", True),
+    ("stuck", "sos", "🆘 SOS - נתקעתי", "/sos - אני תקוע, עזרה מהירה", "sos_cmd", True),
     ("stuck", "help", "ℹ עזרה", "מדריך למצטרף חדש", "help_cmd", True),
     ("stuck", "faq", "❓ שאלות נפוצות", "שאלות ותשובות", "faq_cmd", True),
     ("stuck", "qa", "❓ שאלות ותשובות", "שאלות ותשובות מורחב", "qa_cmd", True),
@@ -6322,6 +6346,8 @@ def main():
     app.add_handler(CommandHandler("mycalendar", mycalendar_cmd))
     app.add_handler(CommandHandler("myblock", myblock_cmd))
     app.add_handler(CommandHandler("myunblock", myunblock_cmd))
+    app.add_handler(CommandHandler("sos", sos_cmd))
+    app.add_handler(CommandHandler("codemap", codemap_cmd))
     app.add_handler(CommandHandler("mypay", mypay_cmd))
     app.add_handler(CommandHandler("why", why_cmd))
     app.add_handler(CommandHandler("users", users_cmd))
