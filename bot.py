@@ -250,6 +250,8 @@ async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_T
         await my_profile_cmd(update, context)
     elif txt == "👥 קהילה":
         await community_cmd(update, context)
+    elif txt in ("🏕 קבוצת בעלים", "🏕️ קבוצת בעלים"):
+        await owners_group_cmd(update, context)
     elif txt == "📅 ההזמנות שלי":
         await my_bookings_renter_cmd(update, context)
     elif txt == "➕ בעל קרוואן":
