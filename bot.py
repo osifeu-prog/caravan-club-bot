@@ -319,6 +319,8 @@ async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_T
         await my_bookings_renter_cmd(update, context)
     elif txt == "➕ בעל קרוואן":
         await owner_wizard_start(update, context)
+    elif txt == "💬 דבר עם בעלים":
+        await contact_owner_menu(update, context)
     elif txt == "🆘 נתקעתי":
         await stuck_help_cmd(update, context)
     else:
@@ -1337,14 +1339,9 @@ async def my_bookings_cmd(update, context):
 # --- MENU: מקור אמת אחד לכל התפריטים ---
 MENU_BUTTONS = [
     ("🚐 קרוואנים", "caravans"),
-    ("🔍 חיפוש", "search"),
-    ("❤ מועדפים", "favorites"),
-    ("⭐ ביקורות", "reviews"),
-    ("👤 הפרופיל שלי", "profile"),
     ("📅 ההזמנות שלי", "my_bookings"),
-    ("👥 קהילה", "community"),
-    ("🆘 נתקעתי", "stuck"),
-    ("➕ בעל קרוואן", "join_owner"),
+    ("👤 הפרופיל שלי", "profile"),
+    ("💬 דבר עם בעלים", "contact_owner"),
     ("🏠 הקרוואן שלי", "my_caravan"),
     ("🛠 אדמין", "admin"),
 ]
@@ -1352,6 +1349,29 @@ MENU_LABELS = [label for label, _key in MENU_BUTTONS]
 MENU_OWNER_ONLY = {"my_caravan"}
 MENU_NON_OWNER_ONLY = {"join_owner"}
 MENU_ADMIN_ONLY = {"admin"}
+
+CONTACT_TOPICS = [
+    ("booking", "🗓 שאלה על הזמנה קיימת"),
+    ("caravan", "🚐 שאלה על קרוואן / זמינות"),
+    ("payment", "💰 מחירים / תשלום / הנחה"),
+    ("stuck", "🛠 תקלה / נתקעתי"),
+    ("ads", "📢 רוצה לפרסם אצלנו - מודעה / באנר"),
+    ("app", "💡 רוצה אפליקציה כזו לעסק שלי"),
+    ("crm", "📇 רוצה CRM כזה לעסק שלי"),
+    ("other", "✍️ אחר - כתוב חופשי"),
+]
+
+async def contact_owner_menu(update, context):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    kb = _M([[_B(label, callback_data=f"contact_{key}")] for key, label in CONTACT_TOPICS])
+    await update.message.reply_text("💬 דבר עם בעלים - בחר נושא:", reply_markup=kb)
+
+async def contact_topic_cb(update, context):
+    q = update.callback_query; await q.answer()
+    topic = (q.data or "").replace("contact_", "", 1)
+    label = dict(CONTACT_TOPICS).get(topic, "פנייה")
+    context.user_data["contact_topic"] = topic
+    await q.message.reply_text(f"בחרת: {label}\n\nכתוב עכשיו את ההודעה שלך, והיא תגיע לבעלים עם הנושא.")
 
 def get_main_kb(uid):
     from telegram import ReplyKeyboardMarkup as _RKB
@@ -1372,8 +1392,12 @@ def get_main_kb(uid):
         if _key in MENU_ADMIN_ONLY and not _is_admin:
             continue
         labels.append(_label)
-    # Step 1.5: 4 שורות בלבד - 3x2 + שורה אחרונה עם כל השאר
-    rows = [labels[0:2], labels[2:4], labels[4:6], labels[6:]]
+    # תפריט נקי: קרוואנים מלא, הזמנות+פרופיל, דבר עם בעלים מלא
+    by = {k: l for l, k in MENU_BUTTONS if l in labels}
+    rows = [[by.get('caravans')], [by.get('my_bookings'), by.get('profile')], [by.get('contact_owner')]]
+    if _is_owner: rows.append([by.get('my_caravan')])
+    if _is_admin: rows.append([by.get('admin')])
+    rows = [[x for x in r if x] for r in rows if r]
     rows = [r for r in rows if r]
     return _RKB(rows, resize_keyboard=True, is_persistent=True)
 
@@ -5774,7 +5798,7 @@ def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
     app = Application.builder().token(token).post_init(post_init).build()
-    _MENU_RE = r"(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן שלי|הפרופיל שלי|אדמין|קהילה|תאריכים|ההזמנות שלי|נתקעתי|הצטרפות כבעל קרוואן|בעל קרוואן)"
+    _MENU_RE = r"(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן שלי|הפרופיל שלי|אדמין|קהילה|תאריכים|ההזמנות שלי|נתקעתי|הצטרפות כבעל קרוואן|בעל קרוואן|דבר עם בעלים)"
     _MENU = filters.Regex(_MENU_RE)
     async def _menu_exit(update, context):
         await main_menu_text_handler(update, context)
@@ -5921,6 +5945,7 @@ def main():
     app.add_handler(CommandHandler("why", why_cmd))
     app.add_handler(CommandHandler("users", users_cmd))
     import crm; crm.register(app, is_admin, load_users, save_users, DP("bookings.json"))
+    from telegram.ext import CallbackQueryHandler as _CQH; app.add_handler(_CQH(contact_topic_cb, pattern="^contact_"))
     app.add_handler(CommandHandler("iam", iam_cmd))
     app.add_handler(CallbackQueryHandler(role_cb, pattern="^role_"))
     app.add_handler(CallbackQueryHandler(owner_review_cb, pattern="^owner_(approve|reject|photos)_"))
