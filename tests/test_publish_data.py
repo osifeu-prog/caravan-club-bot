@@ -32,7 +32,14 @@ def _build(blocked=lambda oid: set()):
 
 
 def test_only_public_owners():
-    assert [i["id"] for i in _build()] == ["1"]
+    assert [i["id"] for i in _build()] == [pd.public_id("1")]
+
+
+def test_public_id_hides_owner_and_resolves():
+    pid = pd.public_id("7757102350")
+    assert "7757102350" not in pid
+    assert pd.resolve_public_id(pid, {"7757102350": {}}) == "7757102350"
+    assert pd.resolve_public_id("7757102350", {"7757102350": {}}) == "7757102350"
 
 
 def test_no_secrets_and_only_allowed_keys():
@@ -40,7 +47,7 @@ def test_no_secrets_and_only_allowed_keys():
     blob = json.dumps(items, ensure_ascii=False)
     for s in SECRETS:
         assert s not in blob
-    assert set(items[0]) == {"id", "public_id", "blocked", "photos", *pd.PUBLIC_FIELDS}
+    assert set(items[0]) == {"id", "blocked", "photos", *pd.PUBLIC_FIELDS}
     assert items[0]["photos"] == 2
 
 

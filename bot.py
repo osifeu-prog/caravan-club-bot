@@ -618,6 +618,16 @@ async def beta_join_cmd(update, context):
 
 
 
+def _resolve_public_id(v):
+    # public_id caravan-001 -> oid פנימי, לפי אותו סדר כמו ב-publish_data.py
+    try:
+        if not v or not str(v).startswith("caravan-"): return v
+        owners = _load_owners() if '_load_owners' in globals() else {}
+        oids = sorted([str(k) for k in (owners or {}).keys()])
+        idx = int(str(v).split("-")[1]) - 1
+        return oids[idx] if 0 <= idx < len(oids) else v
+    except Exception: return v
+
 def _parse_caravan_start_arg(arg):
     if not arg: return None
     s = str(arg).strip()
@@ -673,6 +683,8 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         _cid0 = _parse_caravan_start_arg((context.args or [None])[0])
         if _cid0:
+            from publish_data import resolve_public_id
+            _cid0 = resolve_public_id(_cid0, load_owners())
             for _k in ("booking_saved", "deposit_handled", "pending_confirm", "_pay_msg_sent", "payment_proof_photo", "payment_proof_type", "payment", "payment_proof", "deposit"):
                 context.user_data.pop(_k, None)
             _oo0 = load_owners().get(str(_cid0))

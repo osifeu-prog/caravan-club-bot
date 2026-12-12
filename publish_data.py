@@ -2,6 +2,8 @@
 public GitHub data repo so the mini app can read live data.
 Inert unless GH_DATA_TOKEN is set. Never raises into the bot."""
 import base64
+import hashlib
+import hmac
 import json
 import os
 import threading
@@ -55,6 +57,18 @@ def _fid_to_public_url(fid, token, data_token, repo, http=None):
         return fid
 
 
+def public_id(oid):
+    """Stable opaque listing id, keyed by the bot token so it can't be reversed."""
+    key = os.environ.get("BOT_TOKEN") or os.environ.get("TELEGRAM_TOKEN") or ""
+    return "c" + hmac.new(key.encode(), str(oid).encode(), hashlib.sha256).hexdigest()[:12]
+
+def resolve_public_id(value, oids):
+    """Public id -> owner id. Anything else (old links) is returned unchanged."""
+    for oid in oids or ():
+        if public_id(oid) == value:
+            return str(oid)
+    return value
+
 def filter_blocked_dates(values, today):
     """Return unique ISO dates within the same public 400-day window."""
     if hasattr(today, "hour"):
@@ -77,7 +91,7 @@ def build_public_caravans(owners, is_public, blocked_for, today):
     for oid, o in (owners or {}).items():
         if not isinstance(o, dict) or o.get("demo") or not is_public(o):
             continue
-        item = {"id": str(oid), "public_id": f"caravan-{len(out)+1:03d}"}
+        item = {"id": public_id(oid)}
         for k in PUBLIC_FIELDS:
             item[k] = o.get(k)
         if item["wallet_discount"] is None:
