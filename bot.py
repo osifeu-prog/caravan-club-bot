@@ -5920,6 +5920,7 @@ def main():
     app.add_handler(CommandHandler("mypay", mypay_cmd))
     app.add_handler(CommandHandler("why", why_cmd))
     app.add_handler(CommandHandler("users", users_cmd))
+    import crm; crm.register(app, is_admin, load_users, save_users, DP("bookings.json"))
     app.add_handler(CommandHandler("iam", iam_cmd))
     app.add_handler(CallbackQueryHandler(role_cb, pattern="^role_"))
     app.add_handler(CallbackQueryHandler(owner_review_cb, pattern="^owner_(approve|reject|photos)_"))
