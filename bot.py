@@ -148,6 +148,11 @@ UNIFIED_MENU = [
     
     ("walletguide", "⭐ מדריך ארנק", "traveler"),
     ("points", "⭐ נקודות", "traveler"),
+    ("mypoints", "⭐ הנקודות שלי", "traveler"),
+    ("myshare", "🔗 השיתוף שלי", "traveler"),
+    ("airdrop", "🎁 Airdrop", "traveler"),
+    ("owner", "🚐 אני בעל קרוואן", "visitor"),
+    ("paymethods", "💳 אמצעי תשלום", "owner"),
     ("my_caravan", "🏠 הקרוואן שלי", "owner"),
     ("mycalendar", "📅 יומן בעלים", "owner"),
     ("myprice", "💰 מחיר", "owner"),
@@ -2158,6 +2163,104 @@ def set_user_phone(uid, phone):
 def set_user_stage(uid, stage):
     u = load_users()
     if str(uid) in u: u[str(uid)]["stage"] = stage; save_users(u)
+
+# --- PAY: מחיר בסיס אחד + עמלה אוטומטית + Override לבעלים ---
+PAY_FEES = {
+    "cash": {"label": "מזומן", "pct": 0.0, "fixed": 0},
+    "bank": {"label": "העברה בנקאית", "pct": 0.0, "fixed": 0},
+    "bit": {"label": "Bit", "pct": 0.0, "fixed": 0},
+    "paypal": {"label": "PayPal", "pct": 0.035, "fixed": 1.2},
+    "usdt_binance": {"label": "USDT Binance", "pct": 0.005, "fixed": 0},
+    "usdt_bybit": {"label": "USDT Bybit", "pct": 0.01, "fixed": 0},
+    "ton": {"label": "TON", "pct": 0.01, "fixed": 0},
+    "metamask": {"label": "MetaMask ETH/USDC", "pct": 0.02, "fixed": 0},
+}
+def price_for_method(base, method, override=None):
+    if override is not None:
+        try: return float(override)
+        except Exception: pass
+    f = PAY_FEES.get(str(method).lower(), {"pct": 0, "fixed": 0})
+    return round(float(base) * (1 + f["pct"]) + f["fixed"], 2)
+
+async def paymethods_cmd(update, context):
+    uid = str(update.effective_user.id)
+    try:
+        owners = load_owners()
+    except Exception:
+        owners = {}
+    o = owners.get(uid, {})
+    pay = o.get("pay") or {}
+    methods = o.get("pay_methods") or list(pay.keys())
+    base = o.get("price_mid", 0)
+    overrides = o.get("pay_overrides") or {}
+    lines = ["💳 אמצעי התשלום שלך:"]
+    if not methods:
+        lines.append("אין אמצעים מוגדרים. הוסף: /setpay paypal you@mail.com")
+    for m in methods:
+        label = PAY_FEES.get(m, {}).get("label", m)
+        val = pay.get(m, "-")
+        price = price_for_method(base, m, overrides.get(m))
+        ov = " (ידני)" if m in overrides else " (אוטומטי)"
+        lines.append(f"• {label} ({m}): {val} | מחיר ללקוח: {price} ₪ על בסיס {base} ₪{ov}")
+    lines.append("")
+    lines.append("הוספה: /setpay <שיטה> <כתובת>")
+    lines.append("הסרה: /delpay <שיטה> - לדוגמה: /delpay bit")
+    lines.append("מחיר ידני: /setpayprice <שיטה> <מחיר> - לדוגמה: /setpayprice paypal 850")
+    lines.append("איפוס למחיר אוטומטי: /delpayprice <שיטה>")
+    lines.append("")
+    lines.append("שיטות: cash, bank, bit, paypal, usdt_binance, usdt_bybit, ton, metamask")
+    await update.message.reply_text("\n".join(lines))
+
+async def delpay_cmd(update, context):
+    if not context.args:
+        await update.message.reply_text("שימוש: /delpay <שיטה> - לדוגמה: /delpay bit")
+        return
+    key = context.args[0].lower()
+    uid = str(update.effective_user.id)
+    owners = load_owners()
+    o = owners.get(uid, {})
+    if "pay" in o and key in o["pay"]:
+        del o["pay"][key]
+    if "pay_methods" in o and key in o["pay_methods"]:
+        o["pay_methods"].remove(key)
+    if "pay_overrides" in o and key in o["pay_overrides"]:
+        del o["pay_overrides"][key]
+    owners[uid] = o
+    save_owners(owners)
+    await update.message.reply_text(f"✅ {key} הוסר מאמצעי התשלום שלך. בדוק: /paymethods")
+
+async def setpayprice_cmd(update, context):
+    if len(context.args) < 2:
+        await update.message.reply_text("שימוש: /setpayprice <שיטה> <מחיר> - לדוגמה: /setpayprice paypal 850")
+        return
+    key = context.args[0].lower()
+    try: price = float(context.args[1])
+    except Exception:
+        await update.message.reply_text("מחיר חייב להיות מספר, לדוגמה: /setpayprice paypal 850")
+        return
+    uid = str(update.effective_user.id)
+    owners = load_owners()
+    o = owners.get(uid, {})
+    o.setdefault("pay_overrides", {})[key] = price
+    owners[uid] = o
+    save_owners(owners)
+    await update.message.reply_text(f"✅ מחיר ידני ל-{key}: {price} ₪. חזרה לאוטומטי: /delpayprice {key}")
+
+async def delpayprice_cmd(update, context):
+    if not context.args:
+        await update.message.reply_text("שימוש: /delpayprice <שיטה>")
+        return
+    key = context.args[0].lower()
+    uid = str(update.effective_user.id)
+    owners = load_owners()
+    o = owners.get(uid, {})
+    if "pay_overrides" in o and key in o["pay_overrides"]:
+        del o["pay_overrides"][key]
+    owners[uid] = o
+    save_owners(owners)
+    auto = price_for_method(o.get("price_mid", 0), key, None)
+    await update.message.reply_text(f"✅ {key} חזר למחיר אוטומטי: {auto} ₪")
+
 def load_points():
     try: return json.load(open(DP("points.json"), encoding="utf-8"))
     except: return {}
@@ -5999,6 +6102,10 @@ def main():
     app.add_handler(CommandHandler("mywalletoffer", mywalletoffer_cmd))
     app.add_handler(CommandHandler("airdrop", airdrop_cmd))
     app.add_handler(CommandHandler("mypoints", mypoints_cmd))
+    app.add_handler(CommandHandler("delpayprice", delpayprice_cmd))
+    app.add_handler(CommandHandler("setpayprice", setpayprice_cmd))
+    app.add_handler(CommandHandler("delpay", delpay_cmd))
+    app.add_handler(CommandHandler("paymethods", paymethods_cmd))
     app.add_handler(CommandHandler("myshare", myshare_cmd))
     app.add_handler(CommandHandler("owner", owner_cmd))
     app.add_handler(CommandHandler("mycaravan", mycaravan_cmd))
