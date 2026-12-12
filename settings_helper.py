@@ -11,4 +11,6 @@ def save_settings(s):
 def get_name():
     return load_settings().get("bot_name", "הקראוון של אליהו זהר")
 def start_text():
-    return f"ברוכים הבאים ל-Caravan Club Israel 🌿\n\nמועדון הקרוואנים של ישראל - כל הקרוואנים במקום אחד.\nבודקים זמינות, רואים מחיר סופי, וסוגרים ב-2 דקות. בלי טלפונים, בלי לחכות."
+    # מקור אמת אחד: texts.py - כדי ששינויי START (כמו הלוגו) באמת יופיעו
+    from texts import START
+    return START
