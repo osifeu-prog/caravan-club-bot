@@ -2098,6 +2098,29 @@ async def rotate_new(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(f"✅ טוקן חדש נשמר לבוט @{botname}\nעצור את הבוט (Ctrl+C) והפעל מחדש כדי שיעלה עם הטוקן החדש.")
     return ConversationHandler.END
 
+
+async def airdrop_cmd(update, context):
+    await update.message.reply_text("🎁 Airdrop Caravan Club\n\nבודקים (50 נקודות) - למי שהשלים הזמנה ראשונה\nהשקה (20 נקודות) - ל-100 הראשונים\nתג Explorer - למי ששיתף 3 חברים\n\nהנקודות שלך: /mypoints\nהשיתוף שלך: /myshare")
+
+async def mypoints_cmd(update, context):
+    uid = str(update.effective_user.id)
+    total = 0
+    try:
+        import json, os
+        lp = os.path.join(os.getenv("DATA_DIR", "/data" if os.path.exists("/data") else "."), "points_ledger.json")
+        if os.path.exists(lp):
+            data = json.load(open(lp, encoding="utf-8"))
+            total = sum(x.get("delta",0) for x in data if str(x.get("uid"))==uid)
+    except Exception:
+        pass
+    await update.message.reply_text(f"⭐ הנקודות שלך: {total}\n\n5 נקודות = Beta\n10 נקודות = חבר מביא חבר\n1% קאשבק = על כל הזמנה")
+
+async def myshare_cmd(update, context):
+    uid = update.effective_user.id
+    me = await context.bot.get_me()
+    link = f"https://t.me/{me.username}?start=ref_{uid}"
+    await update.message.reply_text(f"🔗 השיתוף שלך:\n{link}\n\nכל חבר שנכנס דרכך = 10 נקודות לך!")
+
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     import time as _time
     _now = _time.time()
@@ -4689,7 +4712,7 @@ def _is_menu_button_text(text: str | None) -> bool:
         "🏕️ קבוצת בעלים",
         "➕ בעל קרוואן",
     )
-    if any(k in t for k in ("חיפוש", "קרוואנים", "מועדפים", "ביקורות", "הקרוואן שלי", "הפרופיל שלי", "אדמין", "קהילה", "קבוצת בעלים", "תאריכים", "הצטרפות כבעל קרוואן", "ההזמנות שלי", "נתקעתי")):
+    if any(k in t for k in ("חיפוש", "קרוואנים", "מועדפים", "ביקורות", "הקרוואן שלי", "הפרופיל שלי", "הנקודות שלי", "השיתוף שלי", "אדמין", "קהילה", "קבוצת בעלים", "תאריכים", "הצטרפות כבעל קרוואן", "ההזמנות שלי", "נתקעתי")):
         return True
     return any(t.startswith(pfx) for pfx in prefixes)
 
@@ -5974,6 +5997,9 @@ def main():
     app.add_handler(CommandHandler("msg", msg_cmd))
     app.add_handler(CommandHandler("morning", morning_cmd))
     app.add_handler(CommandHandler("mywalletoffer", mywalletoffer_cmd))
+    app.add_handler(CommandHandler("airdrop", airdrop_cmd))
+    app.add_handler(CommandHandler("mypoints", mypoints_cmd))
+    app.add_handler(CommandHandler("myshare", myshare_cmd))
     app.add_handler(CommandHandler("owner", owner_cmd))
     app.add_handler(CommandHandler("mycaravan", mycaravan_cmd))
     app.add_handler(CommandHandler("myprice", myprice_cmd))
