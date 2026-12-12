@@ -2104,6 +2104,9 @@ async def rotate_new(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def airdrop_cmd(update, context):
+    if globals().get("HIDE_BRIDGE_NFT", True) and not is_admin(update.effective_user.id):
+        await update.message.reply_text("🎁 Airdrop עדיין לא נפתח לציבור.\n\nנודיע כשזה יהיה מוכן - בינתיים צברו נקודות דרך שיתוף: /myshare")
+        return
     await update.message.reply_text("🎁 Airdrop Caravan Club\n\nבודקים (50 נקודות) - למי שהשלים הזמנה ראשונה\nהשקה (20 נקודות) - ל-100 הראשונים\nתג Explorer - למי ששיתף 3 חברים\n\nהנקודות שלך: /mypoints\nהשיתוף שלך: /myshare")
 
 async def mypoints_cmd(update, context):
@@ -5985,9 +5988,13 @@ async def miniapp_cmd(update, context):
 # --- /buy - Caravan Bridge - Stars + רישיון ---
 import json as _buy_json, secrets as _buy_secrets, os as _buy_os
 BUY_PRICE_STARS = 3300  # 3300 Stars ~ 299₪
+HIDE_BRIDGE_NFT = True  # True = מוסתר מהמשתמשים עד שמוכן, False = גלוי
 BUY_TITLE = "Caravan Bridge"
 BUY_DESC = "תוסף שמחבר טרמוקס + בוט + מיני-אפ + Deploy אוטומטי. כולל precheck, agent, מדריך התקנה ועדכונים."
 async def buy_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if globals().get("HIDE_BRIDGE_NFT", True) and not is_admin(update.effective_user.id):
+        await update.message.reply_text("🚧 מוצר זה עדיין לא זמין לציבור.\n\nאנחנו עובדים עליו - נודיע כשהוא ייפתח.")
+        return
     kb = InlineKeyboardMarkup([[InlineKeyboardButton("⭐ קנה ב-Stars - 3300 ⭐", callback_data="buy_stars")]])
     await update.message.reply_text(
         "🛒 **Caravan Bridge**\n\n"
@@ -6027,7 +6034,7 @@ async def buy_success(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"שמור אותו.\n\n"
         f"📲 התקנה ב-Termux (3 פקודות):\n\n"
         f"```\n"
-        f"pkg install git python -y\n"
+        f"הורדת Termux (מומלץ F-Droid, לא Play Store): https://f-droid.org/packages/com.termux/\n\n(pkg install git python -y\n"
         f"git clone https://github.com/osifeu-prog/caravan-club-bot.git\n"
         f"cd caravan-club-bot\n"
         f"bash bridge/agent.sh status\n"
