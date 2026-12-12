@@ -5208,6 +5208,29 @@ async def codemap_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         await update.message.reply_text(f"שגיאת codemap: {e}")
 
+async def eod_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("אין גישה."); return
+    import glob
+    files = sorted(glob.glob("docs/EOD-*.md"))
+    if not files:
+        await update.message.reply_text("אין עדיין דוח EOD."); return
+    txt = open(files[-1], encoding="utf-8").read()[:3500]
+    await update.message.reply_text(f"📋 דוח אחרון:\n\n{txt}")
+
+async def sod_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("אין גישה."); return
+    import glob
+    files = sorted(glob.glob("docs/EOD-*.md"))
+    last_goal = ""
+    if files:
+        txt = open(files[-1], encoding="utf-8").read()
+        if "המשימה הראשונה מחר" in txt:
+            parts = txt.split("המשימה הראשונה מחר")[1].split("\n")[1:3]
+            last_goal = "\n".join([l.strip() for l in parts if l.strip()])
+    await update.message.reply_text(f"🌅 בוקר טוב - תחילת יום\n\n🎯 מהדוח האחרון, המשימה הראשונה היום:\n{last_goal or 'לא הוגדרה - מה המטרה להיום?'}")
+
 async def help_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not getattr(update, "message", None):
         return
@@ -6351,6 +6374,8 @@ def main():
     app.add_handler(CommandHandler("myunblock", myunblock_cmd))
     app.add_handler(CommandHandler("sos", sos_cmd))
     app.add_handler(CommandHandler("codemap", codemap_cmd))
+    app.add_handler(CommandHandler("eod", eod_cmd))
+    app.add_handler(CommandHandler("sod", sod_cmd))
     app.add_handler(CommandHandler("mypay", mypay_cmd))
     app.add_handler(CommandHandler("why", why_cmd))
     app.add_handler(CommandHandler("users", users_cmd))
