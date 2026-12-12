@@ -2183,12 +2183,13 @@ def price_for_method(base, method, override=None):
     return round(float(base) * (1 + f["pct"]) + f["fixed"], 2)
 
 async def paymethods_cmd(update, context):
-    uid = str(update.effective_user.id)
+    _oid = _my_oid(update.effective_user.id)
+    uid = str(_oid) if _oid else str(update.effective_user.id)
     try:
         owners = load_owners()
     except Exception:
         owners = {}
-    o = owners.get(uid, {})
+    o = owners.get(str(_oid) if _oid else uid, {})
     pay = o.get("pay") or {}
     methods = o.get("pay_methods") or list(pay.keys())
     base = o.get("price_mid", 0)
@@ -2216,16 +2217,17 @@ async def delpay_cmd(update, context):
         await update.message.reply_text("שימוש: /delpay <שיטה> - לדוגמה: /delpay bit")
         return
     key = context.args[0].lower()
-    uid = str(update.effective_user.id)
+    _oid = _my_oid(update.effective_user.id)
+    uid = str(_oid) if _oid else str(update.effective_user.id)
     owners = load_owners()
-    o = owners.get(uid, {})
+    o = owners.get(str(_oid) if _oid else uid, {})
     if "pay" in o and key in o["pay"]:
         del o["pay"][key]
     if "pay_methods" in o and key in o["pay_methods"]:
         o["pay_methods"].remove(key)
     if "pay_overrides" in o and key in o["pay_overrides"]:
         del o["pay_overrides"][key]
-    owners[uid] = o
+    owners[str(_oid) if _oid else uid] = o
     save_owners(owners)
     await update.message.reply_text(f"✅ {key} הוסר מאמצעי התשלום שלך. בדוק: /paymethods")
 
@@ -2238,11 +2240,12 @@ async def setpayprice_cmd(update, context):
     except Exception:
         await update.message.reply_text("מחיר חייב להיות מספר, לדוגמה: /setpayprice paypal 850")
         return
-    uid = str(update.effective_user.id)
+    _oid = _my_oid(update.effective_user.id)
+    uid = str(_oid) if _oid else str(update.effective_user.id)
     owners = load_owners()
-    o = owners.get(uid, {})
+    o = owners.get(str(_oid) if _oid else uid, {})
     o.setdefault("pay_overrides", {})[key] = price
-    owners[uid] = o
+    owners[str(_oid) if _oid else uid] = o
     save_owners(owners)
     await update.message.reply_text(f"✅ מחיר ידני ל-{key}: {price} ₪. חזרה לאוטומטי: /delpayprice {key}")
 
@@ -2251,12 +2254,13 @@ async def delpayprice_cmd(update, context):
         await update.message.reply_text("שימוש: /delpayprice <שיטה>")
         return
     key = context.args[0].lower()
-    uid = str(update.effective_user.id)
+    _oid = _my_oid(update.effective_user.id)
+    uid = str(_oid) if _oid else str(update.effective_user.id)
     owners = load_owners()
-    o = owners.get(uid, {})
+    o = owners.get(str(_oid) if _oid else uid, {})
     if "pay_overrides" in o and key in o["pay_overrides"]:
         del o["pay_overrides"][key]
-    owners[uid] = o
+    owners[str(_oid) if _oid else uid] = o
     save_owners(owners)
     auto = price_for_method(o.get("price_mid", 0), key, None)
     await update.message.reply_text(f"✅ {key} חזר למחיר אוטומטי: {auto} ₪")
