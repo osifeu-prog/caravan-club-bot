@@ -326,6 +326,8 @@ async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_T
         await owner_wizard_start(update, context)
     elif txt == "💬 שאלה לבעלים בצ'אט":
         await contact_owner_menu(update, context)
+    elif txt in ("🏠 בעלי קרוואנים", "🏠 הקרוואן", "🏠 הקרוואן שלי"):
+        await my_caravan_cmd(update, context)
     elif txt == "🆘 נתקעתי":
         await stuck_help_cmd(update, context)
     else:
@@ -1354,7 +1356,8 @@ MENU_BUTTONS = [
     ("📅 הזמנות", "my_bookings"),
     ("👤 פרופיל", "profile"),
     ("💬 שאלה לבעלים בצ'אט", "contact_owner"),
-    ("🏠 הקרוואן", "my_caravan"),
+    ("🏠 בעלי קרוואנים", "my_caravan"),
+    ("🆘 נתקעתי", "stuck_help"),
     ("➕ בעל קרוואן", "join_owner"),
     ("🛠 אדמין", "admin"),
 ]
@@ -1407,7 +1410,7 @@ def get_main_kb(uid):
         labels.append(_label)
     # תפריט נקי: קרוואנים מלא, הזמנות+פרופיל, שאלה לבעלים בצ'אט מלא
     by = {k: l for l, k in MENU_BUTTONS if l in labels}
-    rows = [[by.get('caravans')], [by.get('my_bookings'), by.get('profile')], [by.get('contact_owner')]]
+    rows = [[by.get('caravans')], [by.get('my_bookings'), by.get('profile')], [by.get('contact_owner'), by.get('stuck_help')]]
     if _is_owner: rows.append([by.get('my_caravan')])
     else: rows.append([by.get('join_owner')])
     if _is_admin: rows.append([by.get('admin')])
@@ -6190,7 +6193,7 @@ def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
     app = Application.builder().token(token).post_init(post_init).build()
-    _MENU_RE = r"(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן|פרופיל|אדמין|קהילה|תאריכים|הזמנות|נתקעתי|בעל קרוואן|הקרוואן שלי|הפרופיל שלי|ההזמנות שלי|שאלה לבעלים בצ'אט)"
+    _MENU_RE = r"(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן|בעלי קרוואנים|פרופיל|אדמין|קהילה|תאריכים|הזמנות|נתקעתי|בעל קרוואן|הקרוואן שלי|הפרופיל שלי|ההזמנות שלי|שאלה לבעלים בצ'אט)"
     _MENU = filters.Regex(_MENU_RE)
     async def _menu_exit(update, context):
         await main_menu_text_handler(update, context)
