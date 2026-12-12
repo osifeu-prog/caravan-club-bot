@@ -149,6 +149,32 @@ async def community_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     kb = _M([[_B("👥 כניסה לקהילת המטיילים", url=GROUP_TRAVELERS)], [_B("🏕 כניסה לקבוצת בעלים", url=GROUP_OWNERS)], [_B("🏠 חזרה לתפריט", callback_data="back_to_menu")]])
     await _send(f"👥 הקהילות שלנו\n\n🚐 {GROUP_TRAVELERS_NAME}\n🏕 {GROUP_OWNERS_NAME}\n\nברוך הבא!", kb)
 
+async def debug_community_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    uid = update.effective_user.id if update.effective_user else 0
+    try:
+        _is_owner = _my_oid(uid) is not None
+    except Exception:
+        _is_owner = False
+    try:
+        _is_admin = is_admin(uid)
+    except Exception:
+        _is_admin = False
+    try:
+        _u = load_users().get(str(uid), {})
+    except Exception:
+        _u = {}
+    _reg = _is_owner or _is_admin or bool(_u.get("completed_onboarding")) or _u.get("role") in ("traveler","owner","member","traveller") or bool(_u.get("phone"))
+    if not _u:
+        _res = "❌ לא קיים ב-DB - /community יחסום אותך"
+    elif not _reg:
+        _res = "❌ VISITOR (רק /start) - /community יחסום אותך"
+    elif _is_owner or _is_admin:
+        _res = "✅ בעלים/אדמין - /community יתן 2 קבוצות"
+    else:
+        _res = "✅ מטייל רשום - /community יתן רק קהילת מטיילים"
+    txt = f"🔍 בדיקת קהילה\n\nID: {uid}\nשם: {_u.get('name','-')}\nrole: {_u.get('role','-')}\nonboarding: {_u.get('completed_onboarding')}\nphone: {'כן' if _u.get('phone') else 'לא'}\nowner: {_is_owner} | admin: {_is_admin}\n\n{_res}"
+    await update.message.reply_text(txt)
+
 async def owners_group_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     # רק בעלים / אדמין מקבלים לינק ישיר - אחרים מקבלים הסבר
@@ -5708,6 +5734,7 @@ def main():
     app.add_handler(CallbackQueryHandler(share_cb, pattern="^share_"))
     app.add_handler(CallbackQueryHandler(guest_gallery_cb, pattern="^guest_gallery_"))
     app.add_handler(CallbackQueryHandler(back_to_menu_cb, pattern="^back_to_menu$"))
+    app.add_handler(CommandHandler("debug_community", debug_community_cmd))
     app.add_handler(CommandHandler("community", community_cmd))
     app.add_handler(CommandHandler("owners_group", owners_group_cmd))
     app.add_handler(CallbackQueryHandler(owners_group_btn_cb, pattern="^owners_group_btn$"))
