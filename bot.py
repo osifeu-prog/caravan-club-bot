@@ -2615,14 +2615,17 @@ async def block_dates_help_cb(update: Update, context: ContextTypes.DEFAULT_TYPE
     await q.message.reply_text(f"📅 חסימת תאריכים\n\nחסומים שלך:\n" + ("\n".join(sorted(_bl)) if _bl else "הכל פנוי") + "\n\nלחסימה, שלח:\n/myblock 20.06-23.06\n\nלשחרור, שלח:\n/myunblock 20.06-23.06")
 
 async def myblock_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_owner(update.effective_user.id): return
+    _oid = _my_oid(update.effective_user.id)
+    if not _oid:
+        await update.message.reply_text("❌ אין לך קרוואן רשום. פנה למנהל.")
+        return
     if not context.args: await update.message.reply_text("דוגמה: /myblock 20.06-23.06"); return
     from datetime import date as _d, timedelta as _td
     try:
         a,b = context.args[0].split("-")
         d1 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(a.split(".")[1]), int(a.split(".")[0])); d2 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(b.split(".")[1]), int(b.split(".")[0]))
         days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
-        owners = load_owners(); o = owners[str(update.effective_user.id)]
+        owners = load_owners(); o = owners[str(_oid)]
         for d in days:
             if d not in o["blocked"]: o["blocked"].append(d)
         save_owners(owners)
@@ -2630,13 +2633,16 @@ async def myblock_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception: await update.message.reply_text("פורמט: /myblock 20.06-23.06")
 
 async def myunblock_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_owner(update.effective_user.id): return
+    _oid = _my_oid(update.effective_user.id)
+    if not _oid:
+        await update.message.reply_text("❌ אין לך קרוואן רשום. פנה למנהל.")
+        return
     from datetime import date as _d, timedelta as _td
     try:
         a,b = context.args[0].split("-")
         d1 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(a.split(".")[1]), int(a.split(".")[0])); d2 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(b.split(".")[1]), int(b.split(".")[0]))
         days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
-        owners = load_owners(); o = owners[str(update.effective_user.id)]; o["blocked"] = [d for d in o["blocked"] if d not in days]; save_owners(owners)
+        owners = load_owners(); o = owners[str(_oid)]; o["blocked"] = [d for d in o["blocked"] if d not in days]; save_owners(owners)
         await update.message.reply_text(f"✅ שחררת {context.args[0]}")
     except Exception: await update.message.reply_text("פורמט: /myunblock 20.06-23.06")
 
