@@ -2128,11 +2128,54 @@ async def mypoints_cmd(update, context):
         pass
     await update.message.reply_text(f"⭐ הנקודות שלך: {total}\n\n🎁 הרשמה: 20 נקודות\n👥 חבר מביא חבר: 10 נקודות לחבר\n📅 הזמנה ראשונה: 50 נקודות\n🏷️ 100 ראשונים: 20 נקודות\n💰 1% קאשבק על כל הזמנה\n🏆 500 = Regular | 1500 = VIP")
 
+
+async def myphoto_cmd(update, context):
+    await update.message.reply_text("📸 שלח תמונת פרופיל - שלח תמונה אחת עכשיו, והיא תופיע בפרופיל ובשיתופים שלך.")
+    context.user_data["awaiting_photo"] = "profile"
+
+async def myphoto_save(update, context):
+    if context.user_data.get("awaiting_photo") != "profile":
+        return
+    if not update.message or not update.message.photo:
+        return
+    fid = update.message.photo[-1].file_id
+    uid = str(update.effective_user.id)
+    users = load_users()
+    if uid not in users: users[uid] = {}
+    users[uid]["profile_photo"] = fid
+    save_users(users)
+    context.user_data.pop("awaiting_photo", None)
+    await update.message.reply_text("✅ תמונת הפרופיל נשמרה! רואה אותה ב-/profile וב-/myshare")
+
+
+async def share_photo_cb(update, context):
+    q = update.callback_query; await q.answer()
+    uid = str(update.effective_user.id)
+    users = load_users()
+    me = await context.bot.get_me()
+    link = f"https://t.me/{me.username}?start=ref_{uid}"
+    caption = f"🚐 בוא לטייל איתי!\nהצטרף ל-Caravan Club Israel וקבל 20 נקודות מתנה 🎁\n\n👉 {link}"
+    if q.data == "share_myphoto":
+        fid = users.get(uid, {}).get("profile_photo")
+        if fid:
+            await q.message.reply_photo(photo=fid, caption=caption)
+        else:
+            await q.message.reply_text("אין לך תמונת פרופיל עדיין. שלח /myphoto והעלה תמונה, ואז תוכל לשתף איתה.\n\n" + caption)
+    elif q.data == "share_fav":
+        favs = users.get(uid, {}).get("favorites", [])
+        if favs:
+            await q.message.reply_text(caption + f"\n\n❤️ הקרוואן האהוב עליך: {favs[0]}")
+        else:
+            await q.message.reply_text(caption + "\n\n💡 שמור קרוואן במועדפים ותוכל לשתף אותו.")
+    else:
+        await q.message.reply_text(caption)
+
 async def myshare_cmd(update, context):
     uid = update.effective_user.id
     me = await context.bot.get_me()
     link = f"https://t.me/{me.username}?start=ref_{uid}"
-    await update.message.reply_text(f"🔗 השיתוף שלך:\n{link}\n\nכל חבר שנכנס דרכך = 10 נקודות לך!")
+    kb = InlineKeyboardMarkup([[InlineKeyboardButton("📸 שתף עם התמונה שלי", callback_data="share_myphoto")], [InlineKeyboardButton("🚐 שתף עם קרוואן מועדף", callback_data="share_fav")], [InlineKeyboardButton("🔗 רק קישור", callback_data="share_link")]])
+    await update.message.reply_text(f"🔗 השיתוף שלך:\n{link}\n\nכל חבר שנכנס דרכך = 10 נקודות לך!\n\nאיך לשתף?", reply_markup=kb)
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     import time as _time
@@ -6164,6 +6207,7 @@ def main():
     app.add_handler(CallbackQueryHandler(review_stars_cb, pattern="^review_stars_"))
     app.add_handler(CallbackQueryHandler(review_start_cb, pattern="^review_[0-9]+$"))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, review_text_msg))
+    app.add_handler(MessageHandler(filters.PHOTO, myphoto_save))
     app.add_handler(MessageHandler(filters.PHOTO, review_photo_msg))
     app.add_handler(CommandHandler("done", review_finish_cmd))
     app.add_handler(CommandHandler("skip_photos", review_skip_photos_cmd))
@@ -6222,6 +6266,8 @@ def main():
     app.add_handler(CommandHandler("paymethods", paymethods_cmd))
     app.add_handler(CommandHandler("report", report_cmd))
     app.add_handler(CommandHandler("verify", verify_cmd))
+    app.add_handler(CallbackQueryHandler(share_photo_cb, pattern="^share_"))
+    app.add_handler(CommandHandler("myphoto", myphoto_cmd))
     app.add_handler(CommandHandler("myshare", myshare_cmd))
     app.add_handler(CommandHandler("owner", owner_cmd))
     app.add_handler(CommandHandler("mycaravan", mycaravan_cmd))
