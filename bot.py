@@ -2265,6 +2265,38 @@ async def delpayprice_cmd(update, context):
     auto = price_for_method(o.get("price_mid", 0), key, None)
     await update.message.reply_text(f"✅ {key} חזר למחיר אוטומטי: {auto} ₪")
 
+
+async def verify_cmd(update, context):
+    _oid = _my_oid(update.effective_user.id)
+    owners = load_owners()
+    o = owners.get(str(_oid)) if _oid else None
+    if not o:
+        await update.message.reply_text("אין לך קרוואן. /join כדי להירשם."); return
+    def ck(v, label, val):
+        return f"{'✅' if v else '❌'} {label}: {val}"
+    lines = ["🔍 אימות הקרוואן שלך:\n",
+        ck(o.get("name"), "שם", o.get("name") or "חסר"),
+        ck(o.get("price_mid"), "מחיר אמצע שבוע", o.get("price_mid") or "חסר"),
+        ck(o.get("price_weekend"), "מחיר סופש", o.get("price_weekend") or "חסר"),
+        ck(o.get("photos"), "תמונות", f"{len(o.get('photos') or [])} תמונות"),
+        ck(o.get("pay"), "אמצעי תשלום", ", ".join((o.get("pay") or {}).keys()) or "חסר"),
+        ck(o.get("phone"), "טלפון", o.get("phone") or "חסר"),
+        ck(True, "אישור", "מאושר" if o.get("approved") else "ממתין לאישור"),
+        "", "משהו לא נכון? /report <מה הבעיה>", "לדוגמה: /report הביט לא שלי", "לתיקון תשלומים: /paymethods"]
+    await update.message.reply_text("\n".join(lines))
+
+async def report_cmd(update, context):
+    if not context.args:
+        await update.message.reply_text("שימוש: /report <מה הבעיה>\nלדוגמה: /report הביט לא שלי"); return
+    text = " ".join(context.args)
+    uid = update.effective_user.id
+    await update.message.reply_text(f"✅ דיווח נשלח!\n\n'{text}'\n\nנבדוק ונחזור אליך.")
+    try:
+        for aid in [224223270]:
+            await context.bot.send_message(chat_id=aid, text=f"🚨 דיווח חדש\nמאת: {uid}\n{text}")
+    except Exception:
+        pass
+
 def load_points():
     try: return json.load(open(DP("points.json"), encoding="utf-8"))
     except: return {}
@@ -6111,6 +6143,8 @@ def main():
     app.add_handler(CommandHandler("setpayprice", setpayprice_cmd))
     app.add_handler(CommandHandler("delpay", delpay_cmd))
     app.add_handler(CommandHandler("paymethods", paymethods_cmd))
+    app.add_handler(CommandHandler("report", report_cmd))
+    app.add_handler(CommandHandler("verify", verify_cmd))
     app.add_handler(CommandHandler("myshare", myshare_cmd))
     app.add_handler(CommandHandler("owner", owner_cmd))
     app.add_handler(CommandHandler("mycaravan", mycaravan_cmd))
