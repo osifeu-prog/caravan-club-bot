@@ -4682,7 +4682,27 @@ async def broadcast_cmd(update, context):
         await update.message.reply_text("שימוש: /broadcast <הודעה>\nבדיקה לעצמך: /broadcast_test <הודעה>")
         return
     text = " ".join(context.args)
-    users = load_users() if "load_users" in dir() else {}
+    users = {}
+    try:
+        users = load_users()
+    except Exception:
+        users = {}
+    try:
+        import json as _j2
+        for _f in [DP("users.json"), DP("points.json"), DP("owners.json")]:
+            try:
+                _d = _j2.load(open(_f, encoding="utf-8"))
+                if isinstance(_d, dict):
+                    for _k in _d.keys():
+                        if str(_k).isdigit(): users[str(_k)] = _d[_k]
+                elif isinstance(_d, list):
+                    for _it in _d:
+                        _uid = str(_it.get("user_id") or _it.get("uid") or "")
+                        if _uid.isdigit(): users[_uid] = _it
+            except Exception:
+                pass
+    except Exception:
+        pass
     # גם מ-points / bookings - כל מי שהיה בבוט
     try:
         import json as _j
@@ -4695,7 +4715,7 @@ async def broadcast_cmd(update, context):
             except: pass
     except: pass
     if not users:
-        await update.message.reply_text("אין משתמשים בקובץ - המשתמשים על Railway, לא פה. שלח /broadcast_test לבדיקה.")
+        await update.message.reply_text("לא נמצאו משתמשים. נסה שוב בעוד דקה.")
         return
     ok = fail = 0
     for uid in list(users.keys()):
