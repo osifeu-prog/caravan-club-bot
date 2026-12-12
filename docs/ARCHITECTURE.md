@@ -1,30 +1,20 @@
-﻿# ARCHITECTURE - איך הפרויקט בנוי
+# Caravan Club - ארכיטקטורה
 
-## עקרון: הפרדה
-- bot.py = כניסה בלבד: טוען טוקן, רושם handlers, מריץ polling. לא לוגיקה עסקית.
-- core = לוגיקה טהורה, בלי טלגרם, בלי רשת. אפשר לבדוק אותה בלי בוט.
-    - pricing = מחירים, הנחות, מינימום לילות. כרגע pricing.py בשורש, יעבור ל-core בשלב 2.
-    - calendar = חסימות, זמינות. עתידי.
-    - bookings = הזמנה, מספר הזמנה, סטטוס. עתידי.
-- handlers = כל מה שמדבר עם המשתמש: start, book, admin, join, calendar.
-- services = תשלומים והתראות: Bit, Wallet, TON, SMS, Email. עתידי.
-- integrations = חיבורים חיצוניים: MCP, Wallet API, Railway. לא חובה לריצה.
+## רכיבים
+- **Bot (bot.py)** - טלגרם, פקודות, הזמנות, תשלומים, /buy בעתיד
+- **MiniApp (webapp/index.html)** - נטען מ-https://caravan.slh-nft.com/webapp/
+- **Data (caravan-club-data)** - caravans.json + photos/*.jpg, נטען מ-raw.githubusercontent
+- **Publisher (publish_data.py)** - בוט -> Data repo, ממיר file_id ל-jpg
+- **Bridge (bridge/agent.sh)** - סוכן מקומי בטרמוקס, רק פעולות מאושרות, טוקנים רק על הטלפון
+- **Railway (slh-fastapi)** - שרת בוט + משתני סביבה, אין GH_DATA_TOKEN (לבדוק)
+- **Ollama (llama3.2:1b בלבד)** - סוכן מקומי קטן, לא 3B - חונק את הטלפון
 
-## זרימת הזמנה
-לקוח start - בוחר קרוואן - בוחר תאריכים - core pricing מחשב מחיר סופי
-- בוחר תוספות - פרטים - תשלום - נשמר ב-bookings.json - התראה לאדמין.
-
-## נתונים שלב 1 - קבצי JSON
-- owners.json = בעלים + קרוואנים + תשלומים
-- bookings.json = הזמנות
-- blocked.json = חסימות יומן
-- settings.json = הגדרות כלליות
-
-## שלב 2 עתידי - DB
-כשיש יותר מ-20 בעלים או יותר מ-200 הזמנות בחודש, עוברים ל-Postgres על Railway.
-הקוד ב-core כבר מוכן לזה - מחליפים רק את שכבת הקריאה והכתיבה, לא את הלוגיקה.
+## זרימת נתונים
+בוט -> Publisher -> Data repo -> MiniApp -> משתמש -> Bot (webapp_data)
+טרמוקס -> Bridge -> GitHub -> Railway -> אתר חי
 
 ## כללים
-- handler לעולם לא מחשב מחיר. הוא קורא ל-core.
-- core לעולם לא שולח הודעת טלגרם. הוא מחזיר נתונים.
-- אין סודות בקוד. טוקנים רק במשתני סביבה.
+1. לא שולחים טוקנים בצ'אט
+2. לא מריצים Ollama 3B + דשבורד ביחד
+3. כל שינוי: node --check -> sync -> בדיקת אתר חי
+4. סדר לפני קוד: תיעוד קודם, אחר כך פיצ'ר
