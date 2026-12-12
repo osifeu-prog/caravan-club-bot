@@ -71,17 +71,39 @@ function render(){
   if(!f.length){$("list").innerHTML='<div class="state">😕 אין קרוואנים מתאימים לסינון.</div>';return;}
   $("list").innerHTML=f.map(card).join("");
 }
-function choose(id){
-  const item = (typeof items!=='undefined'?items:[]).find(x=>String(x.id)===String(id));
-  const name = item?item.name:'קרוואן '+id;
-  const dates = prompt('הזמנת: '+name+'\nלאיזה תאריכים? (לדוגמה 20-25/12)');
-  if(!dates) return;
-  const phone = prompt('טלפון לחזרה:');
-  if(!phone) return;
-  const payload = JSON.stringify({action:'book', id:String(id), name:name, dates:dates, phone:phone});
-  if(tg&&tg.sendData){ tg.sendData(payload); alert('בקשת ההזמנה נשלחה! הבוט יחזור אליך לאישור.'); }
-  else { const url="https://t.me/"+BOT+"?start=caravan_"+encodeURIComponent(id); window.open(url,"_blank"); }
+// --- לוח שנה ---
+let _calId=null, _calName="";
+function openCal(id){
+  const item = items.find(x=>String(x.id)===String(id));
+  _calId=String(id); _calName=item?item.name:'קרוואן '+id;
+  const blk = item && Array.isArray(item.blocked) ? item.blocked : [];
+  const today = new Date().toISOString().slice(0,10);
+  let html = '<div id="calModal" style="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99;display:flex;align-items:flex-end;justify-content:center"><div style="background:var(--bg);color:var(--txt);width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:18px;max-height:88vh;overflow:auto">';
+  html += '<h2 style="margin:0 0 4px">📅 '+esc(_calName)+'</h2><p class="muted" style="margin:0 0 12px">בחר תאריכי הגעה ועזיבה</p>';
+  html += '<label class="muted">הגעה</label><input id="calFrom" type="date" min="'+today+'" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--bg);color:var(--txt);margin:4px 0 12px">';
+  html += '<label class="muted">עזיבה</label><input id="calTo" type="date" min="'+today+'" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--bg);color:var(--txt);margin:4px 0 12px">';
+  html += '<label class="muted">טלפון לחזרה</label><input id="calPhone" type="tel" placeholder="05X-XXX-XXXX" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--bg);color:var(--txt);margin:4px 0 12px">';
+  html += blk.length ? '<div class="muted">⛔ תאריכים חסומים: '+blk.map(esc).join(', ')+'</div>' : '<div class="muted">✅ אין חסימות ידועות - הבוט יאשר זמינות סופית</div>';
+  html += '<div id="calErr" style="color:#dc2626;font-size:14px;margin:8px 0;min-height:18px"></div>';
+  html += '<button id="calSend">📩 שלח בקשת הזמנה</button><button class="secondary" id="calClose">ביטול</button></div></div>';
+  document.body.insertAdjacentHTML("beforeend", html);
+  $("calClose").onclick=()=>{document.getElementById("calModal").remove();};
+  $("calSend").onclick=()=>{
+    const from=$("calFrom").value, to=$("calTo").value, phone=$("calPhone").value.trim();
+    const err=$("calErr");
+    if(!from||!to){err.textContent="בחר תאריך הגעה ועזיבה";return;}
+    if(to<=from){err.textContent="עזיבה חייבת להיות אחרי הגעה";return;}
+    if(!phone||phone.replace(/\D/g,"").length<9){err.textContent="הכנס טלפון תקין";return;}
+    // בדיקת חסימה פשוטה - אם תאריך חסום בתוך הטווח
+    const hit = blk.some(d=>d>=from && d<=to);
+    if(hit){err.textContent="⛔ הטווח כולל תאריך חסום - בחר תאריכים אחרים";return;}
+    const dates = from+" עד "+to;
+    const payload = JSON.stringify({action:'book', id:_calId, name:_calName, dates:dates, phone:phone});
+    if(tg&&tg.sendData){ tg.sendData(payload); alert('בקשת ההזמנה נשלחה! הבוט יחזור אליך לאישור.'); document.getElementById("calModal").remove(); }
+    else { const url="https://t.me/"+BOT+"?start=caravan_"+encodeURIComponent(_calId); window.open(url,"_blank"); }
+  };
 }
+function choose(id){ openCal(id); }
 $("list").addEventListener("click",e=>{const b=e.target.closest(".go");if(b)choose(b.dataset.id);});
 $("pax").onchange=render;
 function load(){
