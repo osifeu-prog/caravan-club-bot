@@ -55,7 +55,7 @@ def test_referral_bonus_on_friends_first_approval(botmod, tmp_path):
     assert botmod._link_ref_from_start(42, "ref_7")
     _bookings(tmp_path)
     _decide(botmod, "approve_1301")
-    assert L.balance(tmp_path, 7) == 100 and L.balance(tmp_path, 42) == 30
+    assert L.balance(tmp_path, 7) == 10 and L.balance(tmp_path, 42) == 30  # referral=10, booking=3 לילות*10=30
 
 def test_existing_customer_cannot_be_linked(botmod, tmp_path):
     _bookings(tmp_path)

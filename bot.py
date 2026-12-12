@@ -710,7 +710,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if _linked:
                 _ref_id = str(context.args[0])[4:].strip()
                 try:
-                    await context.bot.send_message(chat_id=int(_ref_id), text="🎉 חבר חדש הצטרף דרך הקישור שלך!\nכשההזמנה הראשונה שלו תאושר — תקבל 100 נקודות.")
+                    await context.bot.send_message(chat_id=int(_ref_id), text="🎉 חבר חדש הצטרף דרך הקישור שלך!\nכשההזמנה הראשונה שלו תאושר — תקבל 100 ₪ תמלוג.")
                 except Exception:
                     pass
     except Exception:
@@ -1941,7 +1941,7 @@ async def _decide_booking(
                 if _referrer and _ref_award:
                     await context.bot.send_message(
                         chat_id=int(_referrer),
-                        text="✅ חבר שהבאת הזמין — קיבלת 100 נקודות!\nבדוק ב-/points."
+                        text="✅ חבר שהבאת הזמין — קיבלת 100 ₪ תמלוג!\nהכסף יועבר אליך בסוף החודש. בדוק ב-/points."
                     )
             except Exception:
                 pass
@@ -3724,8 +3724,9 @@ async def share_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     mid = o.get("price_mid", "-")
     wk = o.get("price_weekend", "-")
     desc = o.get("desc", "") or o.get("description", "")
-    link = f"https://t.me/CaravanIL_bot?start=caravan_{oid}"
-    txt = f"🚐 {name} - Caravan Club Israel 🌿\n\n{desc}\n\n💰 אמצע שבוע: {mid} ₪ | סופש: {wk} ₪\n🏷️ תשלום ידני - ביט / העברה: חסוך 5%\n\n👉 להזמנה ישירה - לחץ כאן:\n{link}\n\n#קרוואן #טיול #ישראל"
+    sharer = q.from_user.id
+    link = f"https://t.me/CaravanIL_bot?start=ref_{sharer}_caravan_{oid}"
+    txt = f"חשבתם פעם לקום בבוקר מול נוף כזה? 🌅🚐\n\n{desc}\n\n{name} - עכשיו פנוי!\n🛏️ מזגן + מטבח | 💰 אמצע שבוע: {mid} ₪ | סופ\"ש: {wk} ₪\n\nרוצים אותו? בוחרים תאריכים וסוגרים ב-2 דקות, בלי טלפונים:\n👉 {link}\n\nתייגו חבר שחייב חופשה כזאת 👇\n#קרוואן #טיולבישראל"
     photos = o.get("photos", [])
     if photos:
         try:
@@ -3734,7 +3735,7 @@ async def share_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await q.message.reply_text(txt)
     else:
         await q.message.reply_text(txt)
-    await q.message.reply_text("✅ העתק את ההודעה למעלה ושלח לסטטוס וואטסאפ / קבוצת פייסבוק / אינסטגרם. כל לחיצה על הלינק מביאה לקוח ישר לקרוואן שלך.")
+    await q.message.reply_text("✅ זה הלינק האישי שלך עם תמלוג!\nכל מי שיזמין דרכו - תקבל 100 ₪ לחשבון.\n\nאיך מפרסמים בפייסבוק נכון:\n1. שמור את התמונה למעלה לגלריה (לחץ ארוך)\n2. פייסבוק > פוסט חדש > תמונה > בחר את התמונה\n3. הדבק את הטקסט למעלה ככיתוב\n\nלא לשלוח רק לינק - פייסבוק לא מראה תמונה מלינק של טלגרם.")
 
 async def gallery_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
