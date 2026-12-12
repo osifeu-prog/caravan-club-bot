@@ -5168,6 +5168,9 @@ ADMIN_COMMANDS = [
     ("system", "community", "👥 קהילה", "קבוצת קהילה", "community_cmd", True),
     ("system", "owners_group", "🏕 קבוצת בעלים", "קבוצת בעלי קרוואנים", "owners_group_cmd", True),
     ("system", "profile", "👤 פרופיל", "הפרופיל שלך", "my_profile_cmd", True),
+    ("system", "privacy", "🔒 פרטיות", "מדיניות פרטיות", "privacy_cmd", True),
+    ("system", "buy", "🛒 קנה Bridge", "קניית Caravan Bridge ב-Stars", "buy_cmd", True),
+    ("system", "miniapp", "🌐 מיני-אפ", "פתיחת המיני-אפ", "miniapp_cmd", True),
 ]
 ADMIN_CATS = [("diag", "🩺 אבחון"), ("bookings", "📅 הזמנות"), ("users", "👥 משתמשים"), ("caravans", "🏕️ קרוואנים"), ("pay", "💰 תשלומים"), ("stuck", "🆘 תקועים / עזרה"), ("system", "⚙️ מערכת")]
 
