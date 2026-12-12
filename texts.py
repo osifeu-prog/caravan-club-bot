@@ -1,10 +1,8 @@
 # === A: TEXTS - All bot messages ===
-START = """```
-✦ ✦ ✦ ✦ ✦ ✦ ✦
+START = """✦ ✦ ✦ ✦ ✦ ✦ ✦
 🚐  SCC  🚐
 SLH CARAVAN CLUB
 ✦ ✦ ✦ ✦ ✦ ✦ ✦
-```
 
 ברוכים הבאים ל-Caravan Club Israel 🌿
 
