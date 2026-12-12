@@ -130,7 +130,7 @@ async def owners_group_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         kb = _M([[_B("🏕 כניסה לקבוצת בעלים", url=GROUP_OWNERS)]])
         await update.message.reply_text(f"🏕 {GROUP_OWNERS_NAME}\n\nברוך הבא, בעלים! לחץ להצטרפות:", reply_markup=kb)
     else:
-        await update.message.reply_text("🏕 קבוצת הבעלים פתוחה רק לבעלי קרוואנים.\n\nיש לך קרוואן? לחץ /join להצטרפות כבעלים, ואז תקבל גישה.\n\nבינתיים - הצטרף לקהילת המטיילים 👥")
+        await update.message.reply_text("🏕 קבוצת הבעלים פתוחה רק לבעלי קרוואנים.\n\nיש לך קרוואן? לחץ על 'בעל קרוואן' להצטרפות, ואז תקבל גישה.\n\nבינתיים - הצטרף לקהילת המטיילים 👥")
 
 async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
@@ -160,7 +160,7 @@ async def main_menu_text_handler(update: Update, context: ContextTypes.DEFAULT_T
         await community_cmd(update, context)
     elif txt == "📅 ההזמנות שלי":
         await my_bookings_renter_cmd(update, context)
-    elif txt == "➕ הצטרפות כבעל קרוואן":
+    elif txt == "➕ בעל קרוואן":
         await owner_wizard_start(update, context)
     elif txt == "🆘 נתקעתי":
         await stuck_help_cmd(update, context)
@@ -557,7 +557,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("✨ תוספות", callback_data="addons")],
         [InlineKeyboardButton("👥 קהילת המטיילים", url=GROUP_TRAVELERS)],
         [InlineKeyboardButton("🏕 קבוצת בעלים", callback_data="owners_group_btn")],
-        [InlineKeyboardButton("➕ הצטרף כבעל קרוואן", callback_data="join_hint")],
+        [InlineKeyboardButton("➕ בעל קרוואן", callback_data="join_hint")],
     ]
     try:
         _oid = _my_oid(update.effective_user.id)
@@ -1184,7 +1184,7 @@ MENU_BUTTONS = [
     ("📅 ההזמנות שלי", "my_bookings"),
     ("👥 קהילה", "community"),
     ("🆘 נתקעתי", "stuck"),
-    ("➕ הצטרפות כבעל קרוואן", "join_owner"),
+    ("➕ בעל קרוואן", "join_owner"),
     ("🏠 הקרוואן שלי", "my_caravan"),
     ("🛠 אדמין", "admin"),
 ]
@@ -1445,7 +1445,7 @@ async def setdeposit_cmd(update, context):
     uid = update.effective_user.id if update.effective_user else 0
     oid = _my_oid(uid)
     if oid is None:
-        await update.message.reply_text("רק בעל קרוואן יכול לקבוע פיקדון. הצטרף עם /join.")
+        await update.message.reply_text("רק בעל קרוואן יכול לקבוע פיקדון. הצטרף מכפתור 'בעל קרוואן'.")
         return
     if not context.args or not context.args[0].isdigit():
         await update.message.reply_text("שלח: /setdeposit 5000\n(סכום בשקלים, לדוגמה 5000)")
@@ -2503,7 +2503,7 @@ async def role_cb(update, context):
     if role == "customer":
         await q.message.reply_text("מעולה! אתה לקוח.\n\n🚐 /caravans - לראות קרוואנים\n📅 שלח תאריכים - לבדוק זמינות\n\nמה תרצה לעשות עכשיו?", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🚐 לראות קרוואנים", callback_data="show_caravans")]]))
     elif role == "owner":
-        await q.message.reply_text("מעולה! אתה בעל קרוואן.\n\n60 שניות ואתה באוויר - /join להתחיל.")
+        await q.message.reply_text("מעולה! אתה בעל קרוואן.\n\n60 שניות ואתה באוויר - מכפתור 'בעל קרוואן' להתחיל.")
     else:
         await q.message.reply_text("מעולה! אתה שותף.\n\nשלח לבעל הקרוואן את ה-ID שלך - הוא יוסיף אותך עם /coowner\n\nה-ID שלך: " + str(q.from_user.id) + "\n\nאו שלח /whoami לראות אותו שוב.")
 async def mypay_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -3264,7 +3264,7 @@ async def my_caravan_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     oid = _my_oid(update.effective_user.id)
     if not oid:
-        await update.message.reply_text("אין לך קרוואן רשום עדיין.\nהצטרף עם /join")
+        await update.message.reply_text("אין לך קרוואן רשום עדיין.\nהצטרף מכפתור 'בעל קרוואן'")
         return
     o = load_owners().get(oid, {})
     pay = o.get("pay", {})
@@ -4102,8 +4102,8 @@ async def whereami_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
             lines.append(f"✅ בעלים מאושר — \"{o.get('name','-')}\" באוויר.")
             kb_rows.append([_B("🏠 הקרוואן שלי", callback_data="owner_panel_btn")])
     else:
-        lines.append("🚐 עוד לא נרשמת כבעל קרוואן — /join לוקח 60 שניות.")
-        kb_rows.append([_B("🚐 הצטרף כבעל קרוואן", callback_data="join_hint")])
+        lines.append("🚐 עוד לא נרשמת כבעל קרוואן — מכפתור 'בעל קרוואן' - 60 שניות.")
+        kb_rows.append([_B("➕ בעל קרוואן", callback_data="join_hint")])
     try:
         d = load_draft(update.effective_user.id)
         if d and d.get("data"):
@@ -4440,7 +4440,7 @@ MENU_BUTTON_TEXTS = {
     "👥 קהילה",
     "🏕️ קבוצת בעלים",
     "📅 תאריכים",
-    "➕ הצטרפות כבעל קרוואן",
+    "➕ בעל קרוואן",
     "📅 ההזמנות שלי",
     "🆘 נתקעתי",
 }
@@ -4463,7 +4463,7 @@ def _is_menu_button_text(text: str | None) -> bool:
         "🛠️ אדמין",
         "👥 קהילה",
         "🏕️ קבוצת בעלים",
-        "➕ הצטרפות כבעל קרוואן",
+        "➕ בעל קרוואן",
     )
     if any(k in t for k in ("חיפוש", "קרוואנים", "מועדפים", "ביקורות", "הקרוואן שלי", "הפרופיל שלי", "אדמין", "קהילה", "קבוצת בעלים", "תאריכים", "הצטרפות כבעל קרוואן", "ההזמנות שלי", "נתקעתי")):
         return True
@@ -5561,11 +5561,11 @@ async def miniapp_cmd(update, context):
 
 # --- /buy - Caravan Bridge - Stars + רישיון ---
 import json as _buy_json, secrets as _buy_secrets, os as _buy_os
-BUY_PRICE_STARS = 1000  # 1000 Stars = מחיר התחלתי, לשנות לפי הצורך
+BUY_PRICE_STARS = 3300  # 1000 Stars = מחיר התחלתי, לשנות לפי הצורך
 BUY_TITLE = "Caravan Bridge"
 BUY_DESC = "תוסף שמחבר טרמוקס + בוט + מיני-אפ + Deploy אוטומטי. כולל precheck, agent, מדריך התקנה ועדכונים."
 async def buy_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    kb = InlineKeyboardMarkup([[InlineKeyboardButton("⭐ קנה ב-Stars - 1000 ⭐", callback_data="buy_stars")]])
+    kb = InlineKeyboardMarkup([[InlineKeyboardButton("⭐ קנה ב-Stars - 3300 ⭐", callback_data="buy_stars")]])
     await update.message.reply_text(
         "🛒 **Caravan Bridge**\n\n"
         "מה אתה מקבל:\n"
@@ -5573,7 +5573,7 @@ async def buy_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "✅ סוכן מקומי בטרמוקס (agent)\n"
         "✅ התקנה בפקודה אחת + מדריך בעברית\n"
         "✅ עדכונים\n\n"
-        "מחיר: 1000 ⭐ Stars\n"
+        "מחיר: 3300 ⭐ Stars (~299₪)\n"
         "אחרי התשלום תקבל רישיון אישי + הוראות התקנה.",
         reply_markup=kb, parse_mode="Markdown")
 async def buy_stars_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
