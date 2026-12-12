@@ -3333,6 +3333,11 @@ async def review_text_msg(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if context.user_data.get("review_awaiting_photos"):
         return
     text = update.message.text.strip()
+    if _is_menu_button_text(text):
+        context.user_data.pop("review_oid", None)
+        context.user_data.pop("review_stars", None)
+        context.user_data.pop("review_text", None)
+        return
     if text == "/skip":
         text = ""
     context.user_data["review_text"] = text
@@ -3708,7 +3713,8 @@ async def my_caravan_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         import json as _jd
         from datetime import date as _dd
-        _today = str(_dd.today())
+        from zoneinfo import ZoneInfo as _ZI
+        _today = str(__import__("datetime").datetime.now(_ZI("Asia/Jerusalem")).date())
         import os as _os
         _bp = DP("bookings.json")
         _bk = _jd.load(open(_bp, encoding="utf-8")) if _os.path.exists(_bp) else []
