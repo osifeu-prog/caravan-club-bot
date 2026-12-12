@@ -14,6 +14,46 @@ HORIZON_DAYS = 400
 API = "https://api.github.com/repos/{repo}/contents/{path}"
 
 
+
+import urllib.request
+
+def _fid_to_public_url(fid, token, data_token, repo, http=None):
+    """file_id (AgAC...) -> https://raw.githubusercontent.../photos/<fid>.jpg"""
+    if not fid or not fid.startswith("AgAC"):
+        return fid
+    if not token or not data_token:
+        return fid
+    try:
+        # getFile מטלגרם
+        import json as _j
+        req = urllib.request.Request(f"https://api.telegram.org/bot{token}/getFile?file_id={fid}")
+        with urllib.request.urlopen(req, timeout=20) as r:
+            fp = _j.loads(r.read().decode())["result"]["file_path"]
+        # הורד את הקובץ
+        with urllib.request.urlopen(f"https://api.telegram.org/file/bot{token}/{fp}", timeout=30) as r:
+            data = r.read()
+        # העלה ל-Data repo כ-photos/<fid>.jpg
+        import base64 as _b64
+        b64 = _b64.b64encode(data).decode()
+        path = f"photos/{fid}.jpg"
+        # בדוק אם כבר קיים - אם כן, אל תעלה שוב
+        get_req = urllib.request.Request(API.format(repo=repo, path=path), headers=_headers(data_token))
+        try:
+            with urllib.request.urlopen(get_req, timeout=15) as r:
+                if r.status == 200:
+                    return f"https://raw.githubusercontent.com/{repo}/main/{path}"
+        except Exception:
+            pass
+        payload = _j.dumps({"message": f"photo {fid}", "content": b64, "branch": "main"}).encode()
+        put_req = urllib.request.Request(API.format(repo=repo, path=path), data=payload, headers=_headers(data_token), method="PUT")
+        with urllib.request.urlopen(put_req, timeout=30) as r:
+            pass
+        return f"https://raw.githubusercontent.com/{repo}/main/{path}"
+    except Exception as e:
+        print(f"photo upload failed for {fid[:10]}: {e}")
+        return fid
+
+
 def filter_blocked_dates(values, today):
     """Return unique ISO dates within the same public 400-day window."""
     if hasattr(today, "hour"):
@@ -41,8 +81,14 @@ def build_public_caravans(owners, is_public, blocked_for, today):
             item[k] = o.get(k)
         if item["wallet_discount"] is None:
             item["wallet_discount"] = 5
-        item["photos"] = list(o.get("photos") or [])[:3]
-        item["photo"] = (o.get("photos") or [""])[0] if (o.get("photos") or []) else ""
+        # המר file_id של טלגרם לקישור jpg ציבורי (אם יש טוקנים)
+        _bot_tok = os.environ.get("BOT_TOKEN") or os.environ.get("TELEGRAM_TOKEN") or ""
+        _data_tok = os.environ.get("GH_DATA_TOKEN") or ""
+        _data_repo = os.environ.get("GH_DATA_REPO") or "osifeu-prog/caravan-club-data"
+        _raw_photos = list(o.get("photos") or [])[:3]
+        _pub_photos = [_fid_to_public_url(x, _bot_tok, _data_tok, _data_repo) if isinstance(x, str) else x for x in _raw_photos]
+        item["photos"] = _pub_photos
+        item["photo"] = _pub_photos[0] if _pub_photos else ""
         # Source-data errors must propagate; never publish partial dates.
         item["blocked"] = filter_blocked_dates(blocked_for(str(oid)), today)
         out.append(item)

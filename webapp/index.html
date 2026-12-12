@@ -50,8 +50,9 @@ function card(o){
   if(num(o.beds))specs.push("🛏️ "+num(o.beds)+" מיטות");
   if(o.size)specs.push("📏 "+esc(o.size));
   if(!specs.length)specs.push("⏳ הבעלים משלים פרטים");
-  const photos=num(o.photos);
-  const photoUrl = ""; // PR23: /photo דורש PORT שני - Railway נותן רק אחד. תמונות אמיתיות בגלריית הבוט.
+  const photos=Array.isArray(o.photos)?o.photos.length:0;
+  const _rawPhoto = o.photo || (Array.isArray(o.photos) && o.photos[0]) || "";
+  const photoUrl = (typeof _rawPhoto==="string" && _rawPhoto.startsWith("http")) ? _rawPhoto : ""; // Publisher מעלה jpg ל-Data repo
   return '<div class="card"><div class="gallery">'+(photoUrl?'<img src="'+photoUrl+'" style="width:100%;height:180px;object-fit:cover;border-radius:10px" />':'<div style="text-align:center"><div style="font-size:38px">CARAVAN</div><div style="font-size:13px;margin-top:6px">'+(photos?(photos+" photos - view in bot"):"photos coming soon")+'</div></div></div>'
    +'<h2>'+esc(o.name||"קרוואן")+'</h2>'
    +(o.desc?'<div>'+esc(o.desc)+'</div>':'<div class="muted">תיאור יתווסף בקרוב</div>')
