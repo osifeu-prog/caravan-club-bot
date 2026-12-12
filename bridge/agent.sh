@@ -23,3 +23,6 @@ case "$CMD" in
     cat bridge/result.txt; rm -f bridge/task.txt; echo "✅ תוצאה ב-bridge/result.txt" ;;
   *) echo "שימוש: bash bridge/agent.sh [status|check|sync <הודעה>|live|run]" ;;
 esac
+
+# --- Bridge CRM v3 - הוסף לסוף ה-case ---
+# שימוש: bash bridge/agent.sh bookings|price|calendar|verify|report
