@@ -5538,6 +5538,18 @@ async def webapp_data_handler(update, context):
         context.user_data["caravan_name"] = o.get("name")
         await update.message.reply_text(format_caravan_card(o, cid), reply_markup=_caravan_full_kb(cid))
         return
+    if data.get("action") == "book" and data.get("id"):
+        cid = str(data.get("id"))
+        o = load_owners().get(cid)
+        if not o:
+            await update.message.reply_text("הקרוואן לא נמצא.")
+            return
+        context.user_data["caravan_id"] = cid
+        context.user_data["caravan_name"] = o.get("name")
+        context.user_data["miniapp_dates"] = data.get("dates","")
+        context.user_data["miniapp_phone"] = data.get("phone","")
+        await update.message.reply_text(f"📅 בקשת הזמנה מהמיני-אפ ✅\n\nקרוואן: {o.get('name')}\nתאריכים: {data.get('dates','')}\nטלפון: {data.get('phone','')}\n\nשלח תאריכים בפורמט 12.06-15.06 לאישור סופי, או לחץ להמשך:", reply_markup=_caravan_full_kb(cid))
+        return
     await update.message.reply_text("קיבלתי את הבחירה מהמיני-אפ ✅")
 
 
