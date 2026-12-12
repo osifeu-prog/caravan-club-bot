@@ -5774,7 +5774,7 @@ def main():
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
     app = Application.builder().token(token).post_init(post_init).build()
-    _MENU_RE = r"(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן שלי|הפרופיל שלי|אדמין|קהילה|תאריכים|ההזמנות שלי|נתקעתי|הצטרפות כבעל קרוואן)"
+    _MENU_RE = r"(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן שלי|הפרופיל שלי|אדמין|קהילה|תאריכים|ההזמנות שלי|נתקעתי|הצטרפות כבעל קרוואן|בעל קרוואן)"
     _MENU = filters.Regex(_MENU_RE)
     async def _menu_exit(update, context):
         await main_menu_text_handler(update, context)

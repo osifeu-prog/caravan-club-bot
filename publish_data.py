@@ -85,10 +85,8 @@ def build_public_caravans(owners, is_public, blocked_for, today):
         _bot_tok = os.environ.get("BOT_TOKEN") or os.environ.get("TELEGRAM_TOKEN") or ""
         _data_tok = os.environ.get("GH_DATA_TOKEN") or ""
         _data_repo = os.environ.get("GH_DATA_REPO") or "osifeu-prog/caravan-club-data"
-        _raw_photos = list(o.get("photos") or [])[:3]
-        _pub_photos = [_fid_to_public_url(x, _bot_tok, _data_tok, _data_repo) if isinstance(x, str) else x for x in _raw_photos]
-        item["photos"] = _pub_photos
-        item["photo"] = _pub_photos[0] if _pub_photos else ""
+        # רק ספירה - לעולם לא מפרסמים file_id של טלגרם (סוד)
+        item["photos"] = len(list(o.get("photos") or []))
         # Source-data errors must propagate; never publish partial dates.
         item["blocked"] = filter_blocked_dates(blocked_for(str(oid)), today)
         out.append(item)
