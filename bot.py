@@ -2526,9 +2526,10 @@ async def coowner_cmd(update, context):
     await add_manager_cmd(update, context)
 
 async def add_manager_cmd(update, context):
-    o = get_owner(update.effective_user.id)
+    _oid = _my_oid(update.effective_user.id)
+    o = load_owners().get(_oid) if _oid else None
     if not o:
-        await update.message.reply_text("אתה עוד לא בעלים. /join קודם."); return
+        await update.message.reply_text("אתה עוד לא בעלים / מנהל. /join קודם."); return
     if not context.args:
         await update.message.reply_text("שימוש: /add_manager <ID של המנהל>"); return
     try: pid = int(context.args[0])
@@ -2536,7 +2537,7 @@ async def add_manager_cmd(update, context):
     if pid == int(update.effective_user.id):
         await update.message.reply_text("אי אפשר להוסיף את עצמך כמנהל."); return
     owners = load_owners()
-    oid = str(update.effective_user.id)
+    oid = str(_oid)
     rec = owners.get(oid, {})
     managers = [int(x) for x in (rec.get("managers") or [])]
     pending = [int(x) for x in (rec.get("managers_pending") or [])]
