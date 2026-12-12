@@ -42,8 +42,8 @@ def atomic_write_json(path, data, backup=True):
 from dotenv import load_dotenv
 load_dotenv()
 
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, filters, ContextTypes, ConversationHandler
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, LabeledPrice
+from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, filters, ContextTypes, ConversationHandler, PreCheckoutQueryHandler
 # --- תפריט קבוע ---
 from telegram import ReplyKeyboardMarkup as _RKB
 GROUP_TRAVELERS = "https://t.me/+0Y_cjM0ZqygwYTI0"
@@ -4290,7 +4290,7 @@ async def health_cmd(update, context):
 
 async def post_init(app):
     from telegram import BotCommand as _BC
-    await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('miniapp', '🌐 פתח מיני-אפ'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_bookings', '📅 ההזמנות שלי'), _BC('profile', '👤 הפרופיל שלי'), _BC('community', '👥 קהילה'), _BC('help', 'ℹ️ עזרה'), _BC('cancel', '❌ ביטול')])
+    await app.bot.set_my_commands([_BC('start', '🏠 תפריט ראשי'), _BC('search', '🔍 חיפוש קרוואנים'), _BC('miniapp', '🌐 פתח מיני-אפ'), _BC('favorites', '❤️ המועדפים שלי'), _BC('reviews', '⭐ ביקורות'), _BC('my_bookings', '📅 ההזמנות שלי'), _BC('profile', '👤 הפרופיל שלי'), _BC('community', '👥 קהילה'), _BC('help', 'ℹ️ עזרה'), _BC('buy', '🛒 קנה Bridge'), _BC('cancel', '❌ ביטול')])
     try:
         from telegram import BotCommandScopeChat
         _aid = os.getenv('ADMIN_ID', '').strip()
@@ -5559,7 +5559,58 @@ async def miniapp_cmd(update, context):
     kb = _M([[_B("🌐 פתח מיני-אפ", web_app=_WAI(url="https://caravan.slh-nft.com/webapp/"))]])
     await update.message.reply_text("🚐 Caravan Club Israel - מיני-אפ", reply_markup=kb)
 
+# --- /buy - Caravan Bridge - Stars + רישיון ---
+import json as _buy_json, secrets as _buy_secrets, os as _buy_os
+BUY_PRICE_STARS = 1000  # 1000 Stars = מחיר התחלתי, לשנות לפי הצורך
+BUY_TITLE = "Caravan Bridge"
+BUY_DESC = "תוסף שמחבר טרמוקס + בוט + מיני-אפ + Deploy אוטומטי. כולל precheck, agent, מדריך התקנה ועדכונים."
+async def buy_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    kb = InlineKeyboardMarkup([[InlineKeyboardButton("⭐ קנה ב-Stars - 1000 ⭐", callback_data="buy_stars")]])
+    await update.message.reply_text(
+        "🛒 **Caravan Bridge**\n\n"
+        "מה אתה מקבל:\n"
+        "✅ בדיקה מקדימה + פינוי מקום (precheck)\n"
+        "✅ סוכן מקומי בטרמוקס (agent)\n"
+        "✅ התקנה בפקודה אחת + מדריך בעברית\n"
+        "✅ עדכונים\n\n"
+        "מחיר: 1000 ⭐ Stars\n"
+        "אחרי התשלום תקבל רישיון אישי + הוראות התקנה.",
+        reply_markup=kb, parse_mode="Markdown")
+async def buy_stars_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    await context.bot.send_invoice(
+        chat_id=q.message.chat_id, title=BUY_TITLE, description=BUY_DESC,
+        payload="bridge_stars", provider_token="", currency="XTR",
+        prices=[LabeledPrice("Caravan Bridge", BUY_PRICE_STARS)])
+async def buy_precheckout(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.pre_checkout_query
+    if q.invoice_payload == "bridge_stars":
+        await q.answer(ok=True)
+    else:
+        await q.answer(ok=False, error_message="תשלום לא מוכר")
+async def buy_success(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    msg = update.message
+    if not msg or not msg.successful_payment: return
+    if msg.successful_payment.invoice_payload != "bridge_stars": return
+    uid = str(msg.from_user.id)
+    lic = "BRIDGE-" + _buy_secrets.token_hex(4).upper()
+    path = "licenses.json"
+    data = {}
+    if _buy_os.path.exists(path):
+        try: data = _buy_json.load(open(path, encoding="utf-8"))
+        except Exception: data = {}
+    data[uid] = {"license": lic, "date": time.strftime("%Y-%m-%d %H:%M:%S"), "method": "stars", "status": "active"}
+    open(path, "w", encoding="utf-8").write(_buy_json.dumps(data, ensure_ascii=False, indent=2))
+    await msg.reply_text(
+        f"🎉 **התשלום אושר!**\n\n"
+        f"הרישיון שלך: `{lic}`\n\n"
+        f"שמור אותו.\n"
+        f"שלב הבא: הרץ precheck בטלפון שלך, ואז install.\n"
+        f"מדריך מלא יישלח בהמשך.",
+        parse_mode="Markdown")
+
 def main():
+
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
     app = Application.builder().token(token).post_init(post_init).build()
@@ -5606,6 +5657,10 @@ def main():
     app.add_handler(CommandHandler("audit", audit_cmd))
     app.add_handler(CallbackQueryHandler(exec_cb, pattern="^exec_"))
     app.add_handler(CommandHandler("help", help_cmd))
+    app.add_handler(CommandHandler("buy", buy_cmd))
+    app.add_handler(CallbackQueryHandler(buy_stars_cb, pattern="^buy_stars$"))
+    app.add_handler(PreCheckoutQueryHandler(buy_precheckout))
+    app.add_handler(MessageHandler(filters.SUCCESSFUL_PAYMENT, buy_success))
     app.add_handler(CommandHandler("my_bookings", my_bookings_cmd))
     app.add_handler(CommandHandler("profile", my_profile_cmd))
     app.add_handler(CommandHandler("diag_menu", diag_menu_cmd))
