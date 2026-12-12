@@ -71,8 +71,15 @@ function render(){
   $("list").innerHTML=f.map(card).join("");
 }
 function choose(id){
-  const url="https://t.me/"+BOT+"?start=caravan_"+encodeURIComponent(id);
-  if(tg&&tg.initData&&tg.openTelegramLink)tg.openTelegramLink(url);else window.open(url,"_blank");
+  const item = (typeof items!=='undefined'?items:[]).find(x=>String(x.id)===String(id));
+  const name = item?item.name:'קרוואן '+id;
+  const dates = prompt('הזמנת: '+name+'\nלאיזה תאריכים? (לדוגמה 20-25/12)');
+  if(!dates) return;
+  const phone = prompt('טלפון לחזרה:');
+  if(!phone) return;
+  const payload = JSON.stringify({action:'book', id:String(id), name:name, dates:dates, phone:phone});
+  if(tg&&tg.sendData){ tg.sendData(payload); alert('בקשת ההזמנה נשלחה! הבוט יחזור אליך לאישור.'); }
+  else { const url="https://t.me/"+BOT+"?start=caravan_"+encodeURIComponent(id); window.open(url,"_blank"); }
 }
 $("list").addEventListener("click",e=>{const b=e.target.closest(".go");if(b)choose(b.dataset.id);});
 $("pax").onchange=render;
