@@ -48,3 +48,5 @@ tests/test_auto.py.bak
 PROGRESS.md
 
 licenses.json
+bridge/result.txt
+bridge/task.txt

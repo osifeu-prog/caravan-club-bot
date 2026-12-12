@@ -5561,7 +5561,7 @@ async def miniapp_cmd(update, context):
 
 # --- /buy - Caravan Bridge - Stars + רישיון ---
 import json as _buy_json, secrets as _buy_secrets, os as _buy_os
-BUY_PRICE_STARS = 3300  # 1000 Stars = מחיר התחלתי, לשנות לפי הצורך
+BUY_PRICE_STARS = 3300  # 3300 Stars ~ 299₪
 BUY_TITLE = "Caravan Bridge"
 BUY_DESC = "תוסף שמחבר טרמוקס + בוט + מיני-אפ + Deploy אוטומטי. כולל precheck, agent, מדריך התקנה ועדכונים."
 async def buy_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
