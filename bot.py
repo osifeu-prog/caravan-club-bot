@@ -3709,7 +3709,9 @@ async def my_caravan_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         import json as _jd
         from datetime import date as _dd
         _today = str(_dd.today())
-        _bk = _jd.load(open(DP("bookings.json"), encoding="utf-8"))
+        import os as _os
+        _bp = DP("bookings.json")
+        _bk = _jd.load(open(_bp, encoding="utf-8")) if _os.path.exists(_bp) else []
         _bl = list(_bk.values()) if isinstance(_bk, dict) else _bk
         _mine = [b for b in _bl if str(b.get("caravan_id")) == str(oid)]
         _pending = [b for b in _mine if str(b.get("status","")).upper() in ("PENDING_APPROVAL","PENDING","AWAITING_PAYMENT")]
