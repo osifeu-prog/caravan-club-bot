@@ -1953,7 +1953,7 @@ async def _decide_booking(
                 if _referrer and _ref_award:
                     await context.bot.send_message(
                         chat_id=int(_referrer),
-                        text="✅ חבר שהבאת הזמין — קיבלת 100 ₪ תמלוג!\nהכסף יועבר אליך בסוף החודש. בדוק ב-/points."
+                        text="✅ חבר שהבאת הזמין — קיבלת 10 נקודות!\nבדוק ב-/mypoints."
                     )
             except Exception:
                 pass
@@ -3942,7 +3942,7 @@ async def share_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await q.message.reply_text(txt)
     else:
         await q.message.reply_text(txt)
-    await q.message.reply_text("✅ זה הלינק האישי שלך עם תמלוג!\nכל מי שיזמין דרכו - תקבל 100 ₪ לחשבון.\n\nאיך מפרסמים בפייסבוק נכון:\n1. שמור את התמונה למעלה לגלריה (לחץ ארוך)\n2. פייסבוק > פוסט חדש > תמונה > בחר את התמונה\n3. הדבק את הטקסט למעלה ככיתוב\n\nלא לשלוח רק לינק - פייסבוק לא מראה תמונה מלינק של טלגרם.")
+    await q.message.reply_text("✅ זה הלינק האישי שלך!\nכל מי שירשם דרכו - תקבל 10 נקודות.\n\nאיך מפרסמים בפייסבוק נכון:\n1. שמור את התמונה למעלה לגלריה (לחץ ארוך)\n2. פייסבוק > פוסט חדש > תמונה > בחר את התמונה\n3. הדבק את הטקסט למעלה ככיתוב\n\nלא לשלוח רק לינק - פייסבוק לא מראה תמונה מלינק של טלגרם.")
 
 async def gallery_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
