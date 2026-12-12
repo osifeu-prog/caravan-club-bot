@@ -109,6 +109,29 @@ async def owners_group_btn_cb(update: Update, context: ContextTypes.DEFAULT_TYPE
         callback_query = None
     await owners_group_cmd(_FakeUpd(), context)
 
+async def show_caravans_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    # מפנה לרשימת קרוואנים - כמו /caravans
+    class _FakeMsg:
+        async def reply_text(self, txt, reply_markup=None, parse_mode=None, **kwargs):
+            await q.message.reply_text(txt, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
+    class _FakeUpd:
+        effective_user = update.effective_user
+        message = _FakeMsg()
+        callback_query = None
+    await caravans_cmd(_FakeUpd(), context)
+
+async def show_faq_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query; await q.answer()
+    class _FakeMsg:
+        async def reply_text(self, txt, reply_markup=None, parse_mode=None, **kwargs):
+            await q.message.reply_text(txt, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
+    class _FakeUpd:
+        effective_user = update.effective_user
+        message = _FakeMsg()
+        callback_query = None
+    await faq_cmd(_FakeUpd(), context)
+
 async def community_btn_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     # משתמש ב-community_cmd עם Fake update - כמו owners_group_btn_cb
@@ -5751,6 +5774,8 @@ def main():
     app.add_handler(CommandHandler("owners_group", owners_group_cmd))
     app.add_handler(CallbackQueryHandler(owners_group_btn_cb, pattern="^owners_group_btn$"))
     app.add_handler(CallbackQueryHandler(community_btn_cb, pattern="^community_btn$"))
+    app.add_handler(CallbackQueryHandler(show_caravans_cb, pattern="^show_caravans$"))
+    app.add_handler(CallbackQueryHandler(show_faq_cb, pattern="^show_faq$"))
         # תפריט המבורגר - פקודות שמופיעות ב- /
     app.add_handler(CommandHandler("reviews", reviews_cmd))
     app.add_handler(CommandHandler("my_caravan", my_caravan_cmd))
