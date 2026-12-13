@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PWA Test</title>
+<link rel="manifest" href="/pwa-test/manifest-test.json">
+<meta name="theme-color" content="#3182ce">
+<style>body{font-family:system-ui;background:#0f172a;color:#fff;padding:20px}button{background:#22c55e;border:0;padding:14px 20px;border-radius:12px;font-weight:700;font-size:16px;width:100%;margin:10px 0}.ok{color:#22c55e}.bad{color:#f87171}.box{background:#1e293b;padding:14px;border-radius:12px;margin:10px 0}</style>
+</head>
+<body>
+<h1>🧪 PWA Test</h1>
+<div class="box" id="log">טוען...</div>
+<button id="installBtn" style="display:none">📲 התקן אפליקציה</button>
+<button onclick="location.reload()">🔄 רענן</button>
+<script>
+let deferredPrompt=null;
+const log=document.getElementById('log');
+function add(t,ok=true){ log.innerHTML += `<div class="${ok?'ok':'bad'}">${ok?'✅':'❌'} ${t}</div>`; }
+log.innerHTML='';
+add('דף נטען: '+location.href);
+add('HTTPS: '+(location.protocol==='https:'?'כן':'לא - '+location.protocol), location.protocol==='https:');
+add('standalone? '+(window.matchMedia('(display-mode: standalone)').matches?'כן - כבר מותקן!':'לא'), true);
+add('serviceWorker נתמך: '+('serviceWorker' in navigator), 'serviceWorker' in navigator);
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('/pwa-test/sw-test.js').then(()=>add('SW נרשם בהצלחה')).catch(e=>add('SW נכשל: '+e.message,false));
+}
+fetch('/pwa-test/manifest-test.json').then(r=>add('manifest-test.json: HTTP '+r.status, r.ok)).catch(e=>add('manifest נכשל: '+e,false));
+window.addEventListener('beforeinstallprompt', (e)=>{
+  e.preventDefault(); deferredPrompt=e;
+  add('beforeinstallprompt FIRE! - Chrome מאשר התקנה');
+  document.getElementById('installBtn').style.display='block';
+});
+setTimeout(()=>{ if(!deferredPrompt) add('beforeinstallprompt לא הגיע אחרי 5 שניות - Chrome חוסם התקנה',false); },5000);
+document.getElementById('installBtn').onclick=async()=>{
+  if(!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const r=await deferredPrompt.userChoice;
+  add('משתמש בחר: '+r.outcome);
+  deferredPrompt=null;
+};
+</script>
+</body>
+</html>
