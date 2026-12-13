@@ -6236,6 +6236,12 @@ def main():
 
     token = os.getenv("BOT_TOKEN","")
     if not token: print("ERROR: BOT_TOKEN empty in .env - put NEW token from BotFather"); return
+    # Postgres init - if DATABASE_URL exists, create tables; else JSON mode
+    try:
+        import db as _db
+        _db.init_db()
+    except Exception as _e:
+        print(f"DB init skip: {_e}")
     app = Application.builder().token(token).post_init(post_init).build()
     _MENU_RE = r"(קרוואנים|חיפוש|מועדפים|ביקורות|הקרוואן|בעלי קרוואנים|פרופיל|אדמין|קהילה|תאריכים|הזמנות|נתקעתי|בעל קרוואן|הקרוואן שלי|הפרופיל שלי|ההזמנות שלי|שאלה לבעלים בצ'אט)"
     _MENU = filters.Regex(_MENU_RE)
