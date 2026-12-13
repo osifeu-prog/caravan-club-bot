@@ -1,8 +1,7 @@
-import type { CapacitorConfig } from '@capacitor/cli';
-const config: CapacitorConfig = {
+const config = {
   appId: 'com.caravanclub.il',
   appName: 'Caravan Club Israel',
   webDir: '.',
   server: { url: 'https://caravan.slh-nft.com/', cleartext: false }
 };
-export default config;
+module.exports = config;
