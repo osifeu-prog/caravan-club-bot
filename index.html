@@ -18,4 +18,31 @@ document.getElementById('installBtn').addEventListener('click', async () => {
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/service-worker.js').catch(()=>{});
 </script>
 
+
+<script>
+(function(){
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (!tg) return;
+  tg.ready();
+  // כפתור טלגרם מובנה - לחיצה אחת להוספת אייקון
+  const btn = document.getElementById('installBtn');
+  if (btn) {
+    btn.textContent = '📱 הוסף אייקון למסך הבית - לחיצה אחת';
+    btn.onclick = () => {
+      try {
+        if (tg.addToHomeScreen) { tg.addToHomeScreen(); return; }
+      } catch(e) {}
+      const h = document.getElementById('installHelp');
+      if (h) h.style.display = 'block';
+    };
+    // אם כבר על מסך הבית - הסתר
+    try {
+      if (tg.checkHomeScreenStatus) tg.checkHomeScreenStatus((ok) => {
+        if (ok) btn.style.display = 'none';
+      });
+    } catch(e) {}
+  }
+})();
+</script>
+
 </body></html>
