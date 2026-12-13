@@ -2198,8 +2198,23 @@ async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # --- Multi-owner helpers ---
 import json as _json, os as _os
 def load_owners():
+    # PG pilot owners - try Postgres first, fallback to JSON
+    try:
+        import db as _db
+        if _db.USE_PG:
+            r = _db.get_all_owners_dict()
+            if r is not None: return r
+    except Exception as _e:
+        print(f"PG load_owners fallback: {_e}")
     return _json.load(open(DP("owners.json"), encoding="utf-8")) if _os.path.exists(DP("owners.json")) else {}
 def save_owners(d):
+    # PG pilot owners - dual-write Postgres + JSON
+    try:
+        import db as _db
+        if _db.USE_PG:
+            _db.save_all_owners_dict(d)
+    except Exception as _e:
+        print(f"PG save_owners fallback: {_e}")
     atomic_write_json(DP("owners.json"), d)
 def load_users():
     # PG pilot - try Postgres first, fallback to JSON

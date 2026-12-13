@@ -85,3 +85,34 @@ def save_user(uid, data):
     cur.execute('INSERT INTO users (id, data) VALUES (%s, %s) ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data, updated_at=NOW()', (str(uid), json.dumps(data, ensure_ascii=False)))
     cur.close(); conn.close()
     return True
+
+def get_all_owners_dict():
+    if not USE_PG: return None
+    conn = get_conn(); cur = conn.cursor()
+    cur.execute('SELECT id, data FROM owners')
+    out = {str(r[0]): r[1] for r in cur.fetchall()}
+    cur.close(); conn.close()
+    return out
+
+def save_all_owners_dict(owners):
+    if not USE_PG: return False
+    conn = get_conn(); cur = conn.cursor()
+    for k, v in owners.items():
+        cur.execute('INSERT INTO owners (id, data) VALUES (%s, %s) ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data, updated_at=NOW()', (str(k), json.dumps(v, ensure_ascii=False)))
+    cur.close(); conn.close()
+    return True
+
+def get_owner(uid):
+    if not USE_PG: return None
+    conn = get_conn(); cur = conn.cursor()
+    cur.execute('SELECT data FROM owners WHERE id=%s', (str(uid),))
+    r = cur.fetchone()
+    cur.close(); conn.close()
+    return r[0] if r else None
+
+def save_owner(uid, data):
+    if not USE_PG: return False
+    conn = get_conn(); cur = conn.cursor()
+    cur.execute('INSERT INTO owners (id, data) VALUES (%s, %s) ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data, updated_at=NOW()', (str(uid), json.dumps(data, ensure_ascii=False)))
+    cur.close(); conn.close()
+    return True
