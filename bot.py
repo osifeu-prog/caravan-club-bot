@@ -2508,7 +2508,7 @@ async def block_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         a,b = _raw.split("-")
         d1 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(a.split(".")[1]), int(a.split(".")[0]))
         d2 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(b.split(".")[1]), int(b.split(".")[0]))
-        days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
+        days = [str(d1 + _td(days=i)) for i in range((d2-d1).days + 1)]
         for d in days:
             if d not in blocked: blocked.append(d)
         atomic_write_json(DP("blocked.json"), blocked)
@@ -2527,7 +2527,7 @@ async def unblock_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         a,b = context.args[0].split("-")
         d1 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(a.split(".")[1]), int(a.split(".")[0]))
         d2 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(b.split(".")[1]), int(b.split(".")[0]))
-        days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
+        days = [str(d1 + _td(days=i)) for i in range((d2-d1).days + 1)]
         blocked = [d for d in blocked if d not in days]
         atomic_write_json(DP("blocked.json"), blocked)
         await update.message.reply_text(f"✅ שוחרר: {context.args[0]}")
@@ -2671,7 +2671,7 @@ async def myblock_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         a,b = context.args[0].split("-")
         d1 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(a.split(".")[1]), int(a.split(".")[0])); d2 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(b.split(".")[1]), int(b.split(".")[0]))
-        days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
+        days = [str(d1 + _td(days=i)) for i in range((d2-d1).days + 1)]
         owners = load_owners(); o = owners[str(_oid)]
         for d in days:
             if d not in o["blocked"]: o["blocked"].append(d)
@@ -2688,7 +2688,7 @@ async def myunblock_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         a,b = context.args[0].split("-")
         d1 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(a.split(".")[1]), int(a.split(".")[0])); d2 = _d(__import__('datetime').datetime.now(__import__('zoneinfo').ZoneInfo('Asia/Jerusalem')).year, int(b.split(".")[1]), int(b.split(".")[0]))
-        days = [str(d1 + _td(days=i)) for i in range((d2-d1).days)]
+        days = [str(d1 + _td(days=i)) for i in range((d2-d1).days + 1)]
         owners = load_owners(); o = owners[str(_oid)]; o["blocked"] = [d for d in o["blocked"] if d not in days]; save_owners(owners)
         await update.message.reply_text(f"✅ שחררת {context.args[0]}")
     except Exception: await update.message.reply_text("פורמט: /myunblock 20.06-23.06")
