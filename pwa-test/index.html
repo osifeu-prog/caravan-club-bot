@@ -1,32 +1,41 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PWA Test 2</title>
+<title>PWA Test 3</title>
 <link rel="manifest" href="/pwa-test/manifest-test.json">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>body{font-family:system-ui;background:#0f172a;color:#fff;padding:20px}button{background:#22c55e;border:0;padding:14px;border-radius:12px;font-weight:700;width:100%;margin:10px 0;font-size:16px}.box{background:#1e293b;padding:14px;border-radius:12px}</style></head>
 <body>
-<h1>🧪 Test 2 - Telegram Home</h1>
+<h1>🧪 Test 3 - ready() + Home</h1>
 <div class="box" id="log"></div>
-<button onclick="tryTelegram()">📲 הוסף דרך טלגרם</button>
-<button onclick="tryManual()">🔗 הוראות ידניות</button>
+<button onclick="tryAdd()">📲 הוסף למסך הבית (דרך טלגרם)</button>
+<button onclick="checkStatus()">🔍 בדוק סטטוס מסך הבית</button>
 <script>
 const log=document.getElementById('log');
 function add(t){log.innerHTML+='<div>'+t+'</div>'}
-add('Telegram WebApp? '+(window.Telegram?.WebApp ? 'כן' : 'לא - לא בתוך טלגרם'));
-add('addToHomeScreen קיים? '+(Telegram?.WebApp?.addToHomeScreen ? 'כן ✅' : 'לא ❌'));
-add('beforeinstallprompt נתמך? '+('onbeforeinstallprompt' in window ? 'כן' : 'לא'));
-add('UserAgent: '+navigator.userAgent.slice(0,80));
-function tryTelegram(){
-  if(window.Telegram?.WebApp?.addToHomeScreen){
-    Telegram.WebApp.addToHomeScreen();
-    add('נשלחה בקשת addToHomeScreen לטלגרם ✅ - חפש פופאפ של טלגרם');
-  } else {
-    add('❌ לא בתוך טלגרם - פתח את הדף הזה דרך הבוט בטלגרם');
-  }
+const tg=window.Telegram?.WebApp;
+add('Telegram WebApp? '+(tg?'כן':'לא'));
+if(tg){
+  add('version: '+tg.version);
+  add('platform: '+tg.platform);
+  add('initData קיים? '+(tg.initData?'כן':'לא'));
+  tg.ready();
+  tg.expand();
+  add('✅ ready() + expand() נשלחו');
+  add('addToHomeScreen? '+(typeof tg.addToHomeScreen));
+  add('checkHomeScreenStatus? '+(typeof tg.checkHomeScreenStatus));
 }
-function tryManual(){
-  add('ידני: לחיצה ארוכה על מסך הבית → ווידג׳טים → Chrome Shortcut → הדבק את הקישור');
+function tryAdd(){
+  if(!tg) return add('❌ לא בטלגרם');
+  try{
+    tg.addToHomeScreen();
+    add('✅ addToHomeScreen נשלח אחרי ready() - חפש פופאפ למעלה!');
+  }catch(e){ add('❌ שגיאה: '+e.message); }
+}
+function checkStatus(){
+  if(tg?.checkHomeScreenStatus){
+    tg.checkHomeScreenStatus((s)=>{ add('סטטוס: '+JSON.stringify(s)); });
+  } else add('❌ checkHomeScreenStatus לא קיים - גרסת טלגרם ישנה');
 }
 </script>
 </body>
