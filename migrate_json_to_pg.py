@@ -1,7 +1,7 @@
 import json, os
 import psycopg2
 from pathlib import Path
-DATA = Path("/data")
+DATA = Path(os.getenv("MIGRATE_DATA_DIR", "/data"))
 def load(p):
     if not p.exists(): return None
     try: return json.loads(p.read_text(encoding="utf-8"))
