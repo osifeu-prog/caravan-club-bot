@@ -52,3 +52,36 @@ def init_db():
 if __name__ == "__main__":
     print(f"USE_PG={USE_PG} HAS_PG={HAS_PG} DATABASE_URL={'set' if DATABASE_URL else 'empty'}")
     init_db()
+
+def get_all_users_dict():
+    """מחזיר dict {id_str: data} מ-Postgres"""
+    if not USE_PG: return None
+    conn = get_conn(); cur = conn.cursor()
+    cur.execute('SELECT id, data FROM users')
+    out = {str(r[0]): r[1] for r in cur.fetchall()}
+    cur.close(); conn.close()
+    return out
+
+def save_all_users_dict(users):
+    """כותב dict מלא ל-Postgres - upsert"""
+    if not USE_PG: return False
+    conn = get_conn(); cur = conn.cursor()
+    for k, v in users.items():
+        cur.execute('INSERT INTO users (id, data) VALUES (%s, %s) ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data, updated_at=NOW()', (str(k), json.dumps(v, ensure_ascii=False)))
+    cur.close(); conn.close()
+    return True
+
+def get_user(uid):
+    if not USE_PG: return None
+    conn = get_conn(); cur = conn.cursor()
+    cur.execute('SELECT data FROM users WHERE id=%s', (str(uid),))
+    r = cur.fetchone()
+    cur.close(); conn.close()
+    return r[0] if r else None
+
+def save_user(uid, data):
+    if not USE_PG: return False
+    conn = get_conn(); cur = conn.cursor()
+    cur.execute('INSERT INTO users (id, data) VALUES (%s, %s) ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data, updated_at=NOW()', (str(uid), json.dumps(data, ensure_ascii=False)))
+    cur.close(); conn.close()
+    return True

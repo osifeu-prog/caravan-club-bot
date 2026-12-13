@@ -2202,6 +2202,14 @@ def load_owners():
 def save_owners(d):
     atomic_write_json(DP("owners.json"), d)
 def load_users():
+    # PG pilot - try Postgres first, fallback to JSON
+    try:
+        import db as _db
+        if _db.USE_PG:
+            r = _db.get_all_users_dict()
+            if r is not None: return r
+    except Exception as _e:
+        print(f"PG load_users fallback: {_e}")
     try:
         d = json.load(open(DP("users.json"), encoding="utf-8"))
         if isinstance(d, list):
@@ -2214,6 +2222,13 @@ def load_users():
         return d if isinstance(d, dict) else {}
     except: return {}
 def save_users(u):
+    # PG pilot - write to Postgres + JSON (dual-write during migration)
+    try:
+        import db as _db
+        if _db.USE_PG:
+            _db.save_all_users_dict(u)
+    except Exception as _e:
+        print(f"PG save_users fallback: {_e}")
     atomic_write_json(DP("users.json"), u)
 def set_user_phone(uid, phone):
     u = load_users()
