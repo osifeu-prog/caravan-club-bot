@@ -62,4 +62,3 @@ android/app/build/
 android/app/release/
 android/.gradle/
 node_modules/
-www/
