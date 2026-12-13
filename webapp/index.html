@@ -35,6 +35,9 @@ button.secondary{background:transparent;color:var(--txt);border:1px solid var(--
     </script>
 
 </head><body>
+<button id="installBtn" style="display:none;position:fixed;top:10px;left:10px;z-index:9999;background:#0088cc;color:#fff;border:none;padding:10px 14px;border-radius:12px;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.3)">📱 התקן כאפליקציה</button>
+<div id="installHelp" style="display:none;position:fixed;top:50px;left:10px;right:10px;z-index:9999;background:#fff;color:#000;padding:12px;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.3);font-size:14px">כדי להתקין:<br>ב-Chrome לחץ ⋮ למעלה → <b>הוסף למסך הבית</b> / <b>Install app</b><br>ב-iPhone: שתף ⤴️ → <b>Add to Home Screen</b></div>
+
 <h1>🚐 Caravan Club Israel</h1>
 <p class="sub" id="who">טוען…</p>
 <div class="filters"><select id="pax"><option value="">כל מספר הנוסעים</option><option value="2">2 נוסעים ומעלה</option><option value="4">4 נוסעים ומעלה</option><option value="6">6 נוסעים ומעלה</option></select></div>
@@ -125,4 +128,35 @@ function load(){
     .catch(()=>{$("list").innerHTML='<div class="state">לא הצלחתי לטעון קרוואנים.<br><button id="retry" class="secondary">נסה שוב</button></div>';$("retry").onclick=load;});
 }
 load();
-</script></body></html>
+</script>
+<script>
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const b = document.getElementById('installBtn');
+  if (b) b.style.display = 'block';
+});
+const ib = document.getElementById('installBtn');
+if (ib) ib.addEventListener('click', async () => {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    const r = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    ib.style.display = 'none';
+  } else {
+    const h = document.getElementById('installHelp');
+    if (h) h.style.display = h.style.display === 'none' ? 'block' : 'none';
+  }
+});
+// אם כבר מותקן - הסתר כפתור
+window.addEventListener('appinstalled', () => {
+  const b = document.getElementById('installBtn');
+  if (b) b.style.display = 'none';
+});
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('service-worker.js').catch(()=>{});
+}
+</script>
+
+</body></html>
