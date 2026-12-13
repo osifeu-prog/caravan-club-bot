@@ -52,3 +52,14 @@ bridge/result.txt
 bridge/task.txt
 .env
 agent.py
+
+# Capacitor / Android build artefacts - never in git
+*.apk
+*.aab
+*.keystore
+*.jks
+android/app/build/
+android/app/release/
+android/.gradle/
+node_modules/
+www/
