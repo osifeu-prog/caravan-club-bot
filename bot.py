@@ -89,7 +89,7 @@ async def my_profile_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception:
         _my_revs = 0
     role = "👑 אדמין" if _is_admin else ("🏠 בעל קרוואן" if _oid else "🚐 מטייל")
-    txt = f"👤 פרופיל\n\n👋 {u.first_name or ''} (@{u.username or 'אין'})\n🆔 ID: {uid}\n🎭 {role}\n\n📅 הזמנות שלי: {len(_mine)}\n❤️ מועדפים: {_fav_n}\n⭐ ביקורות שכתבתי: {_my_revs}\n\n💡 שלח את ה-ID לבעלים כדי שימצא את ההזמנה שלך."
+    txt = f"👤 פרופיל\n\n👋 {u.first_name or ''} (@{u.username or 'אין'})\n🆔 ID: {uid}\n🎭 {role}\n\n📅 הזמנות שלי: {len(_mine)}\n❤️ מועדפים: {_fav_n}\n⭐ ביקורות שכתבתי: {_my_revs}\n\n💡 להזמנות וניהול - השתמש בתפריט למטה."
     if update.callback_query:
         await update.callback_query.message.reply_text(txt)
     else:
@@ -3484,12 +3484,18 @@ async def calendar_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     from datetime import date as _date, timedelta as _td
     blocked = _all_blocked_dates(oid)
+    _my_blocked = set()
+    try:
+        if _my_oid(update.effective_user.id) == str(oid):
+            _my_blocked = set(load_owners().get(oid, {}).get("blocked", []))
+    except Exception:
+        pass
     start = _today_il() + _td(days=offset)
     days_he = ["שני","שלישי","רביעי","חמישי","שישי","שבת","ראשון"]
     lines = [f"🗓️ יומן פנויות - {o['name']}", f"החל מ-{start.strftime('%d.%m.%Y')}:", ""]
     for i in range(14):
         d = start + _td(days=i)
-        mark = "❌ תפוס" if str(d) in blocked else "✅ פנוי"
+        mark = "🚫 חסום על ידך" if str(d) in _my_blocked else ("❌ תפוס" if str(d) in blocked else "✅ פנוי")
         lines.append(f"{d.strftime('%d.%m')} ({days_he[d.weekday()]}) - {mark}")
     lines.append("")
     lines.append("כדי להזמין - לחץ 📅 בדוק זמינות ושלח תאריכים.")
