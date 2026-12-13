@@ -2594,7 +2594,7 @@ async def myprice_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("קודם תירשם: /owner"); return
     if not context.args:
         o = get_owner(update.effective_user.id)
-        await update.message.reply_text(f"המחיר שלך:\nאמצע שבוע: {o['price_mid']} ₪\nסופש: {o['price_weekend']} ₪\n\nשינוי: /myprice 900\n/myprice_weekend 1300"); return
+        await update.message.reply_text(f"המחיר שלך:\nאמצע שבוע: {o['price_mid']} ₪\nסופש: {o['price_weekend']} ₪\n\nשינוי: /myprice 900\n/myprice_weekend 1300\n/myprice_holiday 1500"); return
     try:
         owners = load_owners(); owners[str(update.effective_user.id)]["price_mid"] = int(context.args[0]); save_owners(owners)
         await update.message.reply_text(f"✅ מחיר אמצע שבוע שלך: {context.args[0]} ₪")
@@ -5592,6 +5592,7 @@ ADMIN_COMMANDS = [
     ("caravans", "photos", "🖼 תמונות", "תמונות הקרוואן שלך", "photos_cmd", True),
     ("caravans", "myprice", "💰 מחיר רגיל", "/myprice <מחיר> - לדוגמה: /myprice 800", "myprice_cmd", False),
     ("caravans", "myprice_weekend", "💰 מחיר סופש", "/myprice_weekend <מחיר>", "myprice_weekend_cmd", False),
+    ("caravans", "myprice_holiday", "🎉 מחיר חג", "/myprice_holiday <מחיר>", "myprice_holiday_cmd", False),
     ("caravans", "mycalendar", "📅 היומן שלי", "יומן בעל הקרוואן", "mycalendar_cmd", True),
     ("caravans", "myblock", "🚫 חסימת תאריכים", "/myblock <תאריכים>", "myblock_cmd", False),
     ("caravans", "myunblock", "✅ שחרור חסימה", "/myunblock <תאריכים>", "myunblock_cmd", False),
