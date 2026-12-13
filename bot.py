@@ -812,12 +812,13 @@ async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
             _pm = int(_own.get('price_mid') or 800); _pw = int(_own.get('price_weekend') or 1200)
         except (TypeError, ValueError):
             _pm, _pw = 800, 1200
-        r = calc_total(days, price_mid=_pm, price_weekend=_pw)
+        _ph = _own.get('price_holiday')
+        r = calc_total(days, price_mid=_pm, price_weekend=_pw, price_holiday=_ph)
         context.user_data.update({"dates": [str(x) for x in days], "calc": r})
         if context.user_data.get("summary_edit") == "dates":
             await _show_booking_confirm(update, context)
             return ConversationHandler.END
-        await update.message.reply_text(f"✅ פנוי לבדיקה!\n{len(days)} לילות\nבסיס: {r['base']} ₪\nהנחת אורך שהייה {r['discount_pct']}% ({len(days)} לילות): -{r['discount_amount']} ₪\nסה\"כ: {r['total']} ₪\n\nכמה נוסעים? שלח מספר: 2 / 4 / 6")
+        await update.message.reply_text(f"✅ פנוי לבדיקה!\n{len(days)} לילות" + (f" (מתוכם {r.get(chr(39)+chr(39)}holiday_nights{chr(39)+chr(39)}")} לילות חג 🎉" if r.get("holiday_nights") else "")\nבסיס: {r['base']} ₪\nהנחת אורך שהייה {r['discount_pct']}% ({len(days)} לילות): -{r['discount_amount']} ₪\nסה\"כ: {r['total']} ₪\n\nכמה נוסעים? שלח מספר: 2 / 4 / 6")
         return PEOPLE
     except Exception:
         await update.message.reply_text("פורמט לא תקין. שלח כך: 12.06-15.06"); return DATES
@@ -2597,6 +2598,18 @@ async def myprice_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         owners = load_owners(); owners[str(update.effective_user.id)]["price_mid"] = int(context.args[0]); save_owners(owners)
         await update.message.reply_text(f"✅ מחיר אמצע שבוע שלך: {context.args[0]} ₪")
     except Exception: await update.message.reply_text("שלח מספר, לדוגמה: /myprice 900")
+
+async def myprice_holiday_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    _oid = _my_oid(update.effective_user.id)
+    if not _oid:
+        await update.message.reply_text("❌ אין לך קרוואן רשום."); return
+    if not context.args:
+        o = load_owners().get(str(_oid), {})
+        await update.message.reply_text(f"מחיר חג שלך: {o.get('price_holiday') or 'ברירת מחדל: סופש + 30%'} ₪\n\nשינוי: /myprice_holiday 1500"); return
+    try:
+        owners = load_owners(); owners[str(_oid)]["price_holiday"] = int(context.args[0]); save_owners(owners)
+        await update.message.reply_text(f"✅ מחיר חג עודכן ל-{context.args[0]} ₪")
+    except Exception: await update.message.reply_text("דוגמה: /myprice_holiday 1500")
 
 async def myprice_weekend_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_owner(update.effective_user.id): return
@@ -6375,7 +6388,7 @@ def main():
     app.add_handler(CommandHandler("mycaravan", mycaravan_cmd))
     app.add_handler(CommandHandler("myprice", myprice_cmd))
     app.add_handler(CommandHandler("myprice_weekend", myprice_weekend_cmd))
-    app.add_handler(CommandHandler("mycalendar", mycalendar_cmd))
+    app.add_handler(CommandHandler("myprice_holiday", myprice_holiday_cmd))\n    app.add_handler(CommandHandler("mycalendar", mycalendar_cmd))
     app.add_handler(CommandHandler("myblock", myblock_cmd))
     app.add_handler(CommandHandler("myunblock", myunblock_cmd))
     app.add_handler(CommandHandler("sos", sos_cmd))
