@@ -23,7 +23,8 @@ from pricing import ADDONS, calc_total, nightly_price
 def test_pricing_midweek_weekend_and_holiday():
     assert nightly_price(date(2026, 4, 12)) == 800
     assert nightly_price(date(2026, 4, 16)) == 1200
-    assert nightly_price(date(2026, 4, 13), is_holiday=True) == 1200
+    assert nightly_price(date(2026, 4, 13), is_holiday=True) == 1560  # חג = סופש + 30%
+    assert nightly_price(date(2026, 4, 13), is_holiday=True, price_holiday=1500) == 1500  # מחיר חג של בעלים
 
 
 @pytest.mark.parametrize(

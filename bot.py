@@ -818,7 +818,8 @@ async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if context.user_data.get("summary_edit") == "dates":
             await _show_booking_confirm(update, context)
             return ConversationHandler.END
-        await update.message.reply_text(f"✅ פנוי לבדיקה!\n{len(days)} לילות" + (f" (מתוכם {r.get(chr(39)+chr(39)}holiday_nights{chr(39)+chr(39)}")} לילות חג 🎉" if r.get("holiday_nights") else "")\nבסיס: {r['base']} ₪\nהנחת אורך שהייה {r['discount_pct']}% ({len(days)} לילות): -{r['discount_amount']} ₪\nסה\"כ: {r['total']} ₪\n\nכמה נוסעים? שלח מספר: 2 / 4 / 6")
+        _hol_txt = " (מתוכם " + str(r.get('holiday_nights', 0)) + " לילות חג)" if r.get('holiday_nights') else ""
+        await update.message.reply_text("פנוי לבדיקה! " + str(len(days)) + " לילות" + _hol_txt + " | בסיס: " + str(r['base']) + " ש" + "ח | סה" + chr(34) + "כ: " + str(r['total']) + " ש" + "ח")
         return PEOPLE
     except Exception:
         await update.message.reply_text("פורמט לא תקין. שלח כך: 12.06-15.06"); return DATES
@@ -6388,7 +6389,8 @@ def main():
     app.add_handler(CommandHandler("mycaravan", mycaravan_cmd))
     app.add_handler(CommandHandler("myprice", myprice_cmd))
     app.add_handler(CommandHandler("myprice_weekend", myprice_weekend_cmd))
-    app.add_handler(CommandHandler("myprice_holiday", myprice_holiday_cmd))\n    app.add_handler(CommandHandler("mycalendar", mycalendar_cmd))
+    app.add_handler(CommandHandler("myprice_holiday", myprice_holiday_cmd))
+    app.add_handler(CommandHandler("mycalendar", mycalendar_cmd))
     app.add_handler(CommandHandler("myblock", myblock_cmd))
     app.add_handler(CommandHandler("myunblock", myunblock_cmd))
     app.add_handler(CommandHandler("sos", sos_cmd))
