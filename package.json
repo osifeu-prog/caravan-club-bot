@@ -1,0 +1,6 @@
+{
+  "name": "caravan-club",
+  "version": "1.0.0",
+  "scripts": { "build": "echo ok" },
+  "devDependencies": { "@capacitor/cli": "^6.0.0", "@capacitor/core": "^6.0.0", "@capacitor/android": "^6.0.0" }
+}
