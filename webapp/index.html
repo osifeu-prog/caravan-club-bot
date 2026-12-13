@@ -23,7 +23,18 @@ h1{font-size:21px;margin:2px 0}
 button{width:100%;padding:13px;border:0;border-radius:12px;background:var(--btn);color:var(--btntxt);font-size:16px;font-weight:700;margin-top:10px}
 button.secondary{background:transparent;color:var(--txt);border:1px solid var(--line);font-weight:400}
 .state{text-align:center;padding:28px 10px;color:var(--hint)}
-</style></head><body>
+</style>
+    <link rel="manifest" href="/webapp/manifest.json">
+    <meta name="theme-color" content="#3182ce">
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/webapp/service-worker.js');
+        });
+      }
+    </script>
+
+</head><body>
 <h1>🚐 Caravan Club Israel</h1>
 <p class="sub" id="who">טוען…</p>
 <div class="filters"><select id="pax"><option value="">כל מספר הנוסעים</option><option value="2">2 נוסעים ומעלה</option><option value="4">4 נוסעים ומעלה</option><option value="6">6 נוסעים ומעלה</option></select></div>
