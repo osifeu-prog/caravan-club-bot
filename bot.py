@@ -2214,6 +2214,22 @@ async def share_photo_cb(update, context):
     else:
         await q.message.reply_text(caption)
 
+
+def _make_qr_bytes(text):
+    import qrcode as _qr, io as _io
+    img = _qr.make(text)
+    buf = _io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return buf
+
+async def qr_cmd(update, context):
+    uid = update.effective_user.id
+    me = await context.bot.get_me()
+    link = f"https://t.me/{me.username}?start=ref_{uid}"
+    buf = _make_qr_bytes(link)
+    await update.message.reply_photo(photo=buf, caption=f" ה-QR האישי שלך\n\nסרוק והצטרף דרכי - אני מקבל 50 נקודות!\n\n{link}")
+
 async def myshare_cmd(update, context):
     uid = update.effective_user.id
     me = await context.bot.get_me()
@@ -6468,6 +6484,7 @@ def main():
     app.add_handler(CallbackQueryHandler(share_photo_cb, pattern="^share_"))
     app.add_handler(CommandHandler("myphoto", myphoto_cmd))
     app.add_handler(CommandHandler("myshare", myshare_cmd))
+    app.add_handler(CommandHandler("qr", qr_cmd))
     app.add_handler(CommandHandler("owner", owner_cmd))
     app.add_handler(CommandHandler("mycaravan", mycaravan_cmd))
     app.add_handler(CommandHandler("myprice", myprice_cmd))
