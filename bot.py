@@ -5803,6 +5803,8 @@ def _admincc_fake_update(update, q):
     class _FakeMsg:
         async def reply_text(self, txt, reply_markup=None, parse_mode=None, **kwargs):
             await q.message.reply_text(txt, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
+        async def reply_photo(self, photo=None, caption=None, reply_markup=None, parse_mode=None, **kwargs):
+            await q.message.reply_photo(photo=photo, caption=caption, reply_markup=reply_markup, parse_mode=parse_mode, **kwargs)
     class _FakeUpd:
         effective_user = update.effective_user
         effective_message = q.message
