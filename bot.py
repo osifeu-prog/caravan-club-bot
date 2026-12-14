@@ -4242,16 +4242,17 @@ async def gallery_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await q.message.reply_text(f"📸 תמונה {idx+1}/{len(photos)}", reply_markup=kb)
 
 async def book_this_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     for _k in ("booking_saved", "deposit_handled", "pending_confirm", "_pay_msg_sent", "payment_proof_photo", "payment_proof_type", "payment", "payment_proof", "deposit"):
         context.user_data.pop(_k, None)
     q = update.callback_query; await q.answer()
     _cid_b = str((context.user_data or {}).get("caravan_id") or "")
     _oo_b = load_owners().get(_cid_b) if _cid_b else None
     if not _oo_b or not _is_owner_public(_oo_b):
-        await q.message.reply_text("הקרוואן לא זמין כרגע.")
+        await q.message.reply_text("הקרוואן לא זמין כרגע.\nבחר קרוואן אחר או חזור לתפריט.", reply_markup=_M([[_B("\u2b05 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05E8\u05E9\u05D9\u05DE\u05D4", callback_data="back_to_list")], [_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]]))
         return ConversationHandler.END
     # Jump into existing booking flow - reuse /start booking by sending start text
-    await q.message.reply_text(f"ממשיכים להזמנה של {context.user_data.get('caravan_name','הקרוואן')} - שלח תאריכים לדוגמה: 12.06-15.06")
+    await q.message.reply_text(f"ממשיכים להזמנה של {context.user_data.get('caravan_name','הקרוואן')} - שלח תאריכים לדוגמה: 12.06-15.06\nלביטול שלח /cancel", reply_markup=_M([[_B("\u2b05 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05E8\u05E9\u05D9\u05DE\u05D4", callback_data="back_to_list")], [_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]]))
     return DATES
 
 async def wallet_guide_btn_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
