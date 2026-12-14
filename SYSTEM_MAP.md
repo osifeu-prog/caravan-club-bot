@@ -36,6 +36,7 @@
 - סגירה: מספר הזמנה + מה קורה עכשיו (אדמין מאשר).
 
 ## 4. באגים שנסגרו (לא פותחים שוב)
+- QR-K (14/12): QR sharp box_size=8, referral 50/5, /admin QR cat + 3 cmds, FakeMsg reply_photo, qrpay help dedup
 - pay_ton גולמי + כפילות -> מפה מלאה + handler אחד.
 - פיקדון בלי סכום -> סכום מהבעלים + fallback.
 - show_payment_step חסרה -> הוגדרה, עובדת מלחיצה ומהודעה.
