@@ -47,7 +47,7 @@
 - פרטים משולבים -> דוגמה שם בלבד.
 
 ## 5. פתוח עכשיו
-- [~] שדרוג UI/UX: UX-1 DONE 14/12 - back_to_menu ב-/search + /caravans + empty. UX-2 DONE 14/12 - back_to_menu ב-choose card + dead-ends. UX-3 DONE 14/12 - VERIFIED 21:39 בטלגרם: dead-end + dates + /cancel עובד. UX-1/2/3 סגורים. UX-4 DONE 14/12 - VERIFIED 21:45 בטלגרם: favorites + gallery + guest_gallery עובד. TODO קוסמטי: החזר אימוגי שנמחקו בהדבקה (favorites/guest/reviews). UX-5 DONE 14/12 - back_to_menu ב-reviews + wallet + review stars + blocked. נשאר: שאר 72 מקלדות, בהדרגה.
+- [~] שדרוג UI/UX: UX-1 DONE 14/12 - back_to_menu ב-/search + /caravans + empty. UX-2 DONE 14/12 - back_to_menu ב-choose card + dead-ends. UX-3 DONE 14/12 - VERIFIED 21:39 בטלגרם: dead-end + dates + /cancel עובד. UX-1/2/3 סגורים. UX-4 DONE 14/12 - VERIFIED 21:45 בטלגרם: favorites + gallery + guest_gallery עובד. TODO קוסמטי: החזר אימוגי שנמחקו בהדבקה (favorites/guest/reviews). UX-5 DONE 14/12 - VERIFIED 21:48 בטלגרם: reviews + walletguide + wallet-btn עובד. UX-1/2/3/4/5 סגורים. נשאר: שאר 72 מקלדות, בהדרגה.
 - [ ] מיני-אפ: מושהה עד חיבור שרת/נתיב משלו ואימות `200 OK` ב-HTTPS; נשאר על `/empty` ב-BotFather בינתיים.
 - [ ] בטא סגורה: 3-5 אנשים ידועים, תאריכי טסט בלבד, בלי תשלום אמיתי.
 - [x] ניקוי טסטים: DONE 14/12 - אין טסטים (Production: רק #1 אמיתית, Local: 0)
