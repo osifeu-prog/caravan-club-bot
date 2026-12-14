@@ -2632,6 +2632,29 @@ async def on_save_photo(update, context):
 
     return ConversationHandler.END
 
+
+
+async def download_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        return
+    if not context.args:
+        await update.message.reply_text("שימוש: /download <שם-קובץ>\nדוגמה: /download screenshot_1\nמציג רשימה: /download list")
+        return
+    import os, glob
+    if context.args[0] == "list":
+        files = glob.glob("uploads/*.jpg") + glob.glob("photos/*.jpg")
+        if not files:
+            await update.message.reply_text("אין קבצים שמורים.")
+            return
+        await update.message.reply_text(" קבצים שמורים:\n" + "\n".join(files))
+        return
+    name = context.args[0].replace("/", "_")
+    for fn in [f"uploads/{name}.jpg", f"uploads/{name}", f"photos/{name}.jpg"]:
+        if os.path.exists(fn):
+            await update.message.reply_document(document=open(fn, "rb"), caption=f" {fn} - שמור במחשב בתיקיית הפרויקט")
+            return
+    await update.message.reply_text(f"לא נמצא: {name}. נסה /download list")
+
 async def photos_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     s = load_settings()
     if not s.get("photos"):
@@ -6636,6 +6659,7 @@ def main():
     app.add_handler(CommandHandler("owners", owners_list_cmd))
     app.add_handler(ConversationHandler(entry_points=[CommandHandler("addphoto", addphoto_cmd)], states={99: [MessageHandler(filters.PHOTO, on_admin_photo)]}, fallbacks=[CommandHandler("cancel", cancel)]))
     app.add_handler(CommandHandler("save", save_cmd))
+    app.add_handler(CommandHandler("download", download_cmd))
     app.add_handler(MessageHandler(filters.PHOTO, on_save_photo))
     app.add_handler(rot)
     _o = load_owners()
