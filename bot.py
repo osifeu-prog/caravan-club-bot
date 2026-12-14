@@ -2221,7 +2221,6 @@ def _make_qr_bytes(text):
     qr.add_data(text)
     qr.make(fit=True)
     img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
-    img = img.resize((264, 264), _Im.NEAREST) if False else img
     buf = _io.BytesIO()
     buf.name = "qr.png"
     img.save(buf, "PNG")
