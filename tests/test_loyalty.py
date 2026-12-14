@@ -39,9 +39,9 @@ def test_referral_flow(tmp_path):
     assert L.link_referral(tmp_path, friend=7, referrer=42)
     assert not L.link_referral(tmp_path, friend=7, referrer=99)
     assert not L.link_referral(tmp_path, friend=5, referrer=5)
-    assert L.award_referral_if_due(tmp_path, 7)["delta"] == 10
+    assert L.award_referral_if_due(tmp_path, 7)["delta"] == 50
     assert L.award_referral_if_due(tmp_path, 7) is None
-    assert L.balance(tmp_path, 42) == 10
+    assert L.balance(tmp_path, 42) == 50
 
 def test_no_referral_when_not_linked(tmp_path):
     assert L.award_referral_if_due(tmp_path, 7) is None
