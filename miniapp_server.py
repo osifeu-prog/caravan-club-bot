@@ -1,6 +1,7 @@
 import html
 import json
 import os
+import pathlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -106,6 +107,18 @@ class MiniAppHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+        elif path in ("/privacy", "/privacy.html"):
+            try:
+                data = pathlib.Path("privacy.html").read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+            except FileNotFoundError:
+                self.send_response(404)
+                self.end_headers()
+                self.wfile.write(b"privacy not found")
         elif path.startswith("/photo/"):
             import urllib.request as _ur, urllib.parse as _up
             fid = _up.unquote(path[len("/photo/"):])
