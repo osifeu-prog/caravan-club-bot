@@ -6400,8 +6400,10 @@ async def webapp_data_handler(update, context):
         await update.message.reply_text("לא הצלחתי לקרוא את הבחירה מהמיני-אפ. נסה שוב מתוך הבוט.")
         return
     if data.get("action") == "choose" and data.get("caravan_id"):
-        cid = str(data.get("caravan_id"))
-        o = load_owners().get(cid)
+        from publish_data import resolve_public_id as _rp2
+        _raw = str(data.get("caravan_id"))
+        cid = _rp2(_raw, load_owners()) if _raw.startswith("caravan-") else _raw
+        o = load_owners().get(str(cid))
         if not o:
             await update.message.reply_text("הקרוואן לא נמצא.")
             return
@@ -6415,13 +6417,14 @@ async def webapp_data_handler(update, context):
     if data.get("action") == "book" and data.get("id"):
         from datetime import date as _date, timedelta as _td
         raw_cid = str(data.get("id"))
-        cid = _resolve_public_id(raw_cid) if raw_cid.startswith("caravan-") else raw_cid
+        from publish_data import resolve_public_id as _resolve_pub
+        cid = _resolve_pub(raw_cid, load_owners()) if raw_cid.startswith("caravan-") else raw_cid
         o = load_owners().get(str(cid))
         if not o:
-            await update.message.reply_text("NOT_FOUND")
+            await update.message.reply_text("\u05d4\u05e7\u05e8\u05d5\u05d5\u05df \u05dc\u05d0 \u05e0\u05de\u05e6\u05d0.")
             return
         if not _is_owner_public(o):
-            await update.message.reply_text("NOT_AVAILABLE")
+            await update.message.reply_text("\u05d4\u05e7\u05e8\u05d5\u05d5\u05df \u05dc\u05d0 \u05d6\u05de\u05d9\u05df \u05db\u05e8\u05d2\u05e2.")
             return
         _d = data.get("dates", {})
         try:
@@ -6432,19 +6435,19 @@ async def webapp_data_handler(update, context):
                 a,b = str(_d).replace(" \u05e2\u05d3 ","-").split("-")
                 d1, d2 = _resolve_range(a.strip(), b.strip(), _today_il())
         except Exception:
-            await update.message.reply_text("BAD_DATES")
+            await update.message.reply_text("\u05ea\u05d0\u05e8\u05d9\u05db\u05d9\u05dd \u05dc\u05d0 \u05ea\u05e7\u05d9\u05e0\u05d9\u05dd.")
             return
         nights = (d2-d1).days
         if nights < 2 or nights > 30:
-            await update.message.reply_text("NIGHTS_2_30")
+            await update.message.reply_text("\u05d4\u05d6\u05de\u05e0\u05d4 \u05d4\u05d9\u05d0 2-30 \u05dc\u05d9\u05dc\u05d5\u05ea.")
             return
         if d1 < _today_il():
-            await update.message.reply_text("PAST_DATE")
+            await update.message.reply_text("\u05ea\u05d0\u05e8\u05d9\u05da \u05d4\u05d2\u05e2\u05d4 \u05d7\u05d9\u05d9\u05d1 \u05dc\u05d4\u05d9\u05d5\u05ea \u05d1\u05e2\u05ea\u05d9\u05d3.")
             return
         days = [d1 + _td(days=i) for i in range(nights)]
         blocked = list(_all_blocked_dates(str(cid)))
         if any(str(x) in blocked for x in days):
-            await update.message.reply_text("BLOCKED_DATES")
+            await update.message.reply_text("\u05d7\u05dc\u05e7 \u05de\u05d4\u05ea\u05d0\u05e8\u05d9\u05db\u05d9\u05dd \u05db\u05d1\u05e8 \u05ea\u05e4\u05d5\u05e1\u05d9\u05dd.")
             return
         try:
             _pm = int(o.get('price_mid') or 800); _pw = int(o.get('price_weekend') or 1200)
@@ -6457,7 +6460,7 @@ async def webapp_data_handler(update, context):
         from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
         kb = _M([[_B("2", callback_data="people_2"), _B("4", callback_data="people_4"), _B("6", callback_data="people_6")]])
         await update.message.reply_text(f"OK {o.get('name')} {d1} - {d2} ({nights}) total={r['total']}", reply_markup=kb)
-        return
+        return PEOPLE
     await update.message.reply_text("קיבלתי את הבחירה מהמיני-אפ ✅")
 
 
@@ -6546,7 +6549,7 @@ def main():
         await main_menu_text_handler(update, context)
         return ConversationHandler.END
     conv = ConversationHandler(per_chat=True, per_user=True, per_message=False,
-        entry_points=[CallbackQueryHandler(on_button, pattern="^check$"), CallbackQueryHandler(book_this_cb, pattern="^book_this$"), CallbackQueryHandler(on_summary_edit, pattern="^edit_summary_")],
+        entry_points=[MessageHandler(filters.StatusUpdate.WEB_APP_DATA, webapp_data_handler),CallbackQueryHandler(on_button, pattern="^check$"),CallbackQueryHandler(book_this_cb, pattern="^book_this$"), CallbackQueryHandler(on_summary_edit, pattern="^edit_summary_")],
         states={DATES:[MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_dates)],
                 PEOPLE:[MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_people), CallbackQueryHandler(on_people_btn, pattern="^people_")],
                 PICKUP:[CallbackQueryHandler(on_pickup_btn, pattern="^(pick_hadera|pick_delivery)$"), MessageHandler(filters.TEXT & ~filters.COMMAND & ~_MENU, on_delivery_text)],
@@ -6717,7 +6720,7 @@ def main():
     app.add_handler(CallbackQueryHandler(role_cb, pattern="^role_"))
     app.add_handler(CallbackQueryHandler(owner_review_cb, pattern="^owner_(approve|reject|photos)_"))
     from telegram.ext import MessageHandler as _MH, filters as _F
-    app.add_handler(_MH(_F.StatusUpdate.WEB_APP_DATA, webapp_data_handler))
+    # WEB_APP_DATA handled as booking Conversation entry point (see conv above)
     app.add_handler(CommandHandler("coowner", coowner_cmd))
     app.add_handler(CommandHandler("suggest", suggest_cmd))
     app.add_handler(CommandHandler("owners", owners_list_cmd))
