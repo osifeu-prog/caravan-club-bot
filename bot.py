@@ -3164,7 +3164,8 @@ async def walletguide_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         txt = open("wallet_guide.txt", encoding="utf-8").read()
     except Exception:
         txt = "תשלום: ביט / העברה / כרטיס. אופציות נוספות (TON/USDT) זמינות בבחירת תשלום. אחרי אישור ההזמנה, הבעלים שולח פרטי תשלום ומאשר קבלה ידנית."
-    await update.message.reply_text(txt)
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+    await update.message.reply_text(txt, reply_markup=_M([[_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]]))
 
 async def _admin_send_dm(context, user_id, text):
     try:
@@ -3514,12 +3515,12 @@ async def review_start_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # חסימה: דירוג רק אחרי טיול שהסתיים + יומיים
     try:
         if not _can_review(q.from_user.id, oid):
-            await q.message.reply_text("⭐ דירוג אפשרי רק אחרי טיול שהסתיים.\n\nאחרי שתחזור מהטיול (יומיים אחרי העזיבה) - תוכל לדרג כאן. תודה!")
+            await q.message.reply_text(" דירוג אפשרי רק אחרי טיול שהסתיים.\n\nאחרי שתחזור מהטיול (יומיים אחרי העזיבה) - תוכל לדרג כאן. תודה!", reply_markup=_M([[_B("חזרה לכרטיס", callback_data=f"choose_{oid}")], [_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]]))
             return
     except Exception:
         pass
     context.user_data["review_oid"] = oid
-    kb = _M([[_B("⭐ 1", callback_data="review_stars_1"), _B("⭐⭐ 2", callback_data="review_stars_2"), _B("⭐⭐⭐ 3", callback_data="review_stars_3")], [_B("⭐⭐⭐⭐ 4", callback_data="review_stars_4"), _B("⭐⭐⭐⭐⭐ 5", callback_data="review_stars_5")]])
+    kb = _M([[_B(" 1", callback_data="review_stars_1"), _B(" 2", callback_data="review_stars_2"), _B(" 3", callback_data="review_stars_3")], [_B(" 4", callback_data="review_stars_4"), _B(" 5", callback_data="review_stars_5")], [_B("חזרה לכרטיס", callback_data=f"choose_{oid}")], [_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]])
     await q.message.reply_text("⭐ איך הייתה החוויה? בחר דירוג:", reply_markup=kb)
 
 async def review_stars_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -3584,10 +3585,11 @@ async def review_skip_photos_cmd(update: Update, context: ContextTypes.DEFAULT_T
     await review_finish_cmd(update, context)
 
 async def reviews_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     owners = load_owners()
     revs = _load_reviews()
     if not revs:
-        await update.message.reply_text("עוד אין ביקורות. היה הראשון - לחץ ⭐ כתוב ביקורת על קרוואן.")
+        await update.message.reply_text("עוד אין ביקורות. היה הראשון - לחץ  כתוב ביקורת על קרוואן.", reply_markup=_M([[_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]]))
         return
     lines = []
     for oid, lst in revs.items():
@@ -3598,7 +3600,7 @@ async def reviews_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         lines.append(f"{o['name']} - {avg} ⭐ ({n} ביקורות)")
         for r in lst[-2:]:
             lines.append(f"  {r.get('stars')}⭐ {r.get('name')}: {r.get('text') or '(ללא טקסט)'}")
-    await update.message.reply_text("⭐ ביקורות:\n\n" + "\n".join(lines))
+    await update.message.reply_text(" ביקורות:\n\n" + "\n".join(lines), reply_markup=_M([[_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]]))
 
 def _today_il():
     try:
@@ -4257,10 +4259,11 @@ async def book_this_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return DATES
 
 async def wallet_guide_btn_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     q = update.callback_query; await q.answer()
     try: txt = open("wallet_guide.txt", encoding="utf-8").read()
     except Exception: txt = "תשלום: ביט / העברה / כרטיס. אופציות נוספות (TON/USDT) זמינות בבחירת תשלום. אחרי אישור, הבעלים שולח פרטים ומאשר קבלה ידנית."
-    await q.message.reply_text(txt)
+    await q.message.reply_text(txt, reply_markup=_M([[_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]]))
 
 async def back_to_list_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
