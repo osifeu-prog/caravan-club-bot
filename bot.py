@@ -3473,7 +3473,7 @@ async def favorites_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = str(update.effective_user.id)
     favs = _load_favs().get(uid, [])
     if not favs:
-        await update.message.reply_text("עוד אין לך מועדפים ❤️\nלחץ ❤️ על קרוואן כדי לשמור אותו.")
+        await update.message.reply_text("עוד אין לך מועדפים \nלחץ  על קרוואן כדי לשמור אותו.", reply_markup=_M([[_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]]))
         return
     owners = load_owners()
     kb = []
@@ -3482,9 +3482,10 @@ async def favorites_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if o:
             kb.append([_B(f"{o['name']} - מ-{o['price_mid']} ₪", callback_data=f"choose_{oid}")])
     if not kb:
-        await update.message.reply_text("אין מועדפים עדיין ❤️\nלחץ ❤️ על קרוואן כדי לשמור אותו.")
+        await update.message.reply_text("אין מועדפים עדיין \nלחץ  על קרוואן כדי לשמור אותו.", reply_markup=_M([[_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]]))
         return
-    await update.message.reply_text(f"❤️ המועדפים שלך ({len(kb)}):", reply_markup=_M(kb))
+    kb.append([_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")])
+    await update.message.reply_text(f" המועדפים שלך ({len(kb)-1}):", reply_markup=_M(kb))
 
 def _load_reviews():
     try:
@@ -4189,13 +4190,13 @@ async def guest_gallery_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
             for ph in r.get("photos", []):
                 photos.append((ph, r))
     if not photos:
-        await q.message.reply_text("📸 עוד אין תמונות גולשים לקרוואן הזה.\nהייתם שם? אחרי הזמנה תוכלו להעלות תמונות מהטיול!")
+        await q.message.reply_text(" עוד אין תמונות גולשים לקרוואן הזה.\nהייתם שם? אחרי הזמנה תוכלו להעלות תמונות מהטיול!", reply_markup=_M([[_B("חזרה לכרטיס", callback_data=f"choose_{oid}")], [_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]]))
         return
     idx = idx % len(photos)
     ph, r = photos[idx]
     stars = "⭐" * int(r.get("stars", 5))
     txt = f"📸 תמונות גולשים - {idx+1}/{len(photos)}\n{stars}\n{r.get('text','')[:200]}\n👤 {r.get('user_name','גולש')}"
-    kb = _M([[_B("⬅️", callback_data=f"guest_gallery_{oid}_{idx-1}"), _B(f"{idx+1}/{len(photos)}", callback_data="noop"), _B("➡️", callback_data=f"guest_gallery_{oid}_{idx+1}")], [_B("⬅️ חזרה לכרטיס", callback_data=f"choose_{oid}")]])
+    kb = _M([[_B("⬅️", callback_data=f"guest_gallery_{oid}_{idx-1}"), _B(f"{idx+1}/{len(photos)}", callback_data="noop"), _B("➡️", callback_data=f"guest_gallery_{oid}_{idx+1}")], [_B("⬅️ חזרה לכרטיס", callback_data=f"choose_{oid}")], [_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]])
     try:
         await q.message.reply_photo(photo=ph, caption=txt, reply_markup=kb)
     except Exception:
@@ -4232,10 +4233,10 @@ async def gallery_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     o = load_owners().get(oid, {})
     photos = o.get("photos", [])[:10]
     if not photos:
-        await q.message.reply_text("עוד אין תמונות לקרוואן הזה.")
+        await q.message.reply_text("עוד אין תמונות לקרוואן הזה.\nבחר קרוואן אחר או חזור לתפריט.", reply_markup=_M([[_B("\u2b05 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05E8\u05E9\u05D9\u05DE\u05D4", callback_data="back_to_list")], [_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]]))
         return
     idx = idx % len(photos)
-    kb = _M([[_B("⬅️", callback_data=f"gallery_{oid}_{idx-1}"), _B(f"{idx+1}/{len(photos)}", callback_data="noop"), _B("➡️", callback_data=f"gallery_{oid}_{idx+1}")], [_B("📅 הזמן את הקרוואן הזה", callback_data="book_this"), _B("⬅️ חזרה לכרטיס", callback_data=f"choose_{oid}")]])
+    kb = _M([[_B("⬅️", callback_data=f"gallery_{oid}_{idx-1}"), _B(f"{idx+1}/{len(photos)}", callback_data="noop"), _B("➡️", callback_data=f"gallery_{oid}_{idx+1}")], [_B("📅 הזמן את הקרוואן הזה", callback_data="book_this"), _B("⬅️ חזרה לכרטיס", callback_data=f"choose_{oid}")], [_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]])
     try:
         await q.message.reply_photo(photo=photos[idx], caption=f"📸 {o.get('name','')} - תמונה {idx+1} מתוך {len(photos)}", reply_markup=kb)
     except Exception:
