@@ -35,3 +35,6 @@ exclude:
   - "README.md"
   - "SYSTEM_MAP.md"
   - "PROGRESS.md"
+
+include:
+  - .well-known
