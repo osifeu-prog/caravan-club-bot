@@ -109,12 +109,12 @@ function openCal(id){
     if(to<=from){err.textContent="עזיבה חייבת להיות אחרי הגעה";return;}
     if(!phone||phone.replace(/\D/g,"").length<9){err.textContent="הכנס טלפון תקין";return;}
     // בדיקת חסימה פשוטה - אם תאריך חסום בתוך הטווח
-    const hit = blk.some(d=>d>=from && d<=to);
+    const hit = blk.some(d=>d>=from && d<to); // checkout day is NOT a blocked night
     if(hit){err.textContent="⛔ הטווח כולל תאריך חסום - בחר תאריכים אחרים";return;}
-    const dates = from+" עד "+to;
+    const dates = {from: from, to: to, nights: Math.round((new Date(to)-new Date(from))/86400000)};
     const payload = JSON.stringify({action:'book', id:_calId, name:_calName, dates:dates, phone:phone});
     const url="https://t.me/"+BOT+"?start=caravan_"+encodeURIComponent(_calId);
-    if(tg&&tg.initData&&tg.openTelegramLink){ tg.openTelegramLink(url); tg.close(); } else { window.open(url,"_blank"); }
+    if(tg&&tg.initData&&tg.sendData){ try{ tg.sendData(payload); return; }catch(e){} } if(tg&&tg.initData&&tg.openTelegramLink){ tg.openTelegramLink(url); tg.close(); } else { window.open(url,"_blank"); }
   };
 }
 function choose(id){ openCal(id); }
