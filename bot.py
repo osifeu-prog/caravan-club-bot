@@ -5629,9 +5629,9 @@ async def notify_recent_joiners(
 # (category, "command_name", "Button label", "usage / what it does", "handler_fn_name" or None, safe_to_run)
 # safe_to_run=True = no args, read-only, button runs it. False = button shows exact usage.
 
-def cmd_play_backup(update, context):
+async def cmd_play_backup(update, context):
     text = "PLAY BACKUP - Caravan Club Israel\n\nPackage: com.slh_nft.caravan.twa\nDeveloper: Caravan Club Israel\nAccount ID: 6189869445861837188\nAccount: osif.e.u@gmail.com\n\nAAB: app-release-bundle.aab (3.2 MB)\nVersion Code: 1 | Target SDK: 36\n\nSHA256: 5C:D8:C2:92:94:88:51:FE:DC:44:54:85:BC:AD:52:DE:ED:57:88:66:8E:D6:A2:77:13:1B:02:0A:9D:2B:4F:A6\n\nAssetlinks: 200 OK\nPrivacy: 200 OK\n\nPlay Fee: 25 USD one-time, paid 14.12.2026\nKeystore: OneDrive caravan-keystore-backup (not in bot)\n\nStatus: WAITING_IDENTITY_VERIFICATION - AAB ready, not uploaded yet"
-    update.message.reply_text(text)
+    await update.message.reply_text(text)
     return
 ADMIN_COMMANDS = [
     ("diag", "health", "🏥 בריאות מערכת", "בדיקת בריאות חיה - ללא ארגומנטים", "health_cmd", True),
