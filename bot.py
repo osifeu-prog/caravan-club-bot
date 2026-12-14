@@ -2617,6 +2617,7 @@ async def save_cmd(update, context):
     name = context.args[0].replace("/", "_").replace("\\", "_")
     context.user_data["awaiting_save"] = name
     await update.message.reply_text(f" שלח עכשיו תמונה - תישמר כ- {name}.jpg\n(גם חשבונית / קבלה - אותו דבר)")
+    return 98
 
 async def on_save_photo(update, context):
     name = context.user_data.get("awaiting_save")
@@ -6564,6 +6565,7 @@ def main():
     app.add_handler(CallbackQueryHandler(review_stars_cb, pattern="^review_stars_"))
     app.add_handler(CallbackQueryHandler(review_start_cb, pattern="^review_[0-9]+$"))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, review_text_msg))
+    app.add_handler(ConversationHandler(entry_points=[CommandHandler("save", save_cmd)], states={98: [MessageHandler(filters.PHOTO, on_save_photo)]}, fallbacks=[CommandHandler("cancel", cancel)]))
     app.add_handler(MessageHandler(filters.PHOTO, myphoto_save))
     app.add_handler(MessageHandler(filters.PHOTO, review_photo_msg))
     app.add_handler(CommandHandler("done", review_finish_cmd))
@@ -6658,9 +6660,7 @@ def main():
     app.add_handler(CommandHandler("suggest", suggest_cmd))
     app.add_handler(CommandHandler("owners", owners_list_cmd))
     app.add_handler(ConversationHandler(entry_points=[CommandHandler("addphoto", addphoto_cmd)], states={99: [MessageHandler(filters.PHOTO, on_admin_photo)]}, fallbacks=[CommandHandler("cancel", cancel)]))
-    app.add_handler(CommandHandler("save", save_cmd))
     app.add_handler(CommandHandler("download", download_cmd))
-    app.add_handler(MessageHandler(filters.PHOTO, on_save_photo))
     app.add_handler(rot)
     _o = load_owners()
     import os as _os2
