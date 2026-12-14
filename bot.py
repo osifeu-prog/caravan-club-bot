@@ -1449,6 +1449,12 @@ def get_main_kb(uid):
     if _is_admin: rows.append([by.get('admin')])
     rows = [[x for x in r if x] for r in rows if r]
     rows = [r for r in rows if r]
+    # MiniApp via Reply KeyboardButton - only way sendData() works
+    try:
+        from telegram import KeyboardButton as _KB, WebAppInfo as _WAI
+        rows.append([_KB("\U0001F310 \u05DE\u05D9\u05E0\u05D9-\u05D0\u05E4 \u05D4\u05D6\u05DE\u05E0\u05D4", web_app=_WAI(url="https://caravan.slh-nft.com/webapp/"))])
+    except Exception:
+        pass
     return _RKB(rows, resize_keyboard=True, is_persistent=True)
 
 
@@ -6407,16 +6413,50 @@ async def webapp_data_handler(update, context):
         await update.message.reply_text(format_caravan_card(o, cid), reply_markup=_caravan_full_kb(cid))
         return
     if data.get("action") == "book" and data.get("id"):
-        cid = str(data.get("id"))
-        o = load_owners().get(cid)
+        from datetime import date as _date, timedelta as _td
+        raw_cid = str(data.get("id"))
+        cid = _resolve_public_id(raw_cid) if raw_cid.startswith("caravan-") else raw_cid
+        o = load_owners().get(str(cid))
         if not o:
-            await update.message.reply_text("הקרוואן לא נמצא.")
+            await update.message.reply_text("NOT_FOUND")
             return
-        context.user_data["caravan_id"] = cid
-        context.user_data["caravan_name"] = o.get("name")
-        context.user_data["miniapp_dates"] = data.get("dates","")
-        context.user_data["miniapp_phone"] = data.get("phone","")
-        await update.message.reply_text(f"📅 בקשת הזמנה מהמיני-אפ ✅\n\nקרוואן: {o.get('name')}\nתאריכים: {data.get('dates','')}\nטלפון: {data.get('phone','')}\n\nשלח תאריכים בפורמט 12.06-15.06 לאישור סופי, או לחץ להמשך:", reply_markup=_caravan_full_kb(cid))
+        if not _is_owner_public(o):
+            await update.message.reply_text("NOT_AVAILABLE")
+            return
+        _d = data.get("dates", {})
+        try:
+            if isinstance(_d, dict):
+                d1 = _date.fromisoformat(str(_d.get("from","")))
+                d2 = _date.fromisoformat(str(_d.get("to","")))
+            else:
+                a,b = str(_d).replace(" \u05e2\u05d3 ","-").split("-")
+                d1, d2 = _resolve_range(a.strip(), b.strip(), _today_il())
+        except Exception:
+            await update.message.reply_text("BAD_DATES")
+            return
+        nights = (d2-d1).days
+        if nights < 2 or nights > 30:
+            await update.message.reply_text("NIGHTS_2_30")
+            return
+        if d1 < _today_il():
+            await update.message.reply_text("PAST_DATE")
+            return
+        days = [d1 + _td(days=i) for i in range(nights)]
+        blocked = list(_all_blocked_dates(str(cid)))
+        if any(str(x) in blocked for x in days):
+            await update.message.reply_text("BLOCKED_DATES")
+            return
+        try:
+            _pm = int(o.get('price_mid') or 800); _pw = int(o.get('price_weekend') or 1200)
+        except Exception:
+            _pm, _pw = 800, 1200
+        r = calc_total(days, price_mid=_pm, price_weekend=_pw, price_holiday=o.get('price_holiday'))
+        context.user_data.update({"caravan_id": str(cid), "caravan_name": o.get("name"), "dates": [str(x) for x in days], "calc": r, "miniapp_phone": str(data.get("phone","")).strip(), "customer_id": update.effective_user.id if getattr(update, "effective_user", None) else 0})
+        if data.get("phone"):
+            context.user_data["phone"] = str(data.get("phone")).strip()
+        from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
+        kb = _M([[_B("2", callback_data="people_2"), _B("4", callback_data="people_4"), _B("6", callback_data="people_6")]])
+        await update.message.reply_text(f"OK {o.get('name')} {d1} - {d2} ({nights}) total={r['total']}", reply_markup=kb)
         return
     await update.message.reply_text("קיבלתי את הבחירה מהמיני-אפ ✅")
 
