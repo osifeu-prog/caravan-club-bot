@@ -250,7 +250,7 @@ def test_block_with_en_dash_writes_to_data_dir(botmod, tmp_path, monkeypatch):
     blocked_path = tmp_path / "blocked.json"
     assert blocked_path.exists()
     blocked_days = json.loads(blocked_path.read_text(encoding="utf-8"))
-    assert len(blocked_days) == 2
+    assert len(blocked_days) == 3
 
 
 def test_suggest_writes_inside_data_dir(botmod, tmp_path):

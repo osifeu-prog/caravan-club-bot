@@ -40,7 +40,7 @@ def atomic_write_json(path, data, backup=True):
         os.fsync(_tf.fileno())
     os.replace(tmp_path, path_str)
 from dotenv import load_dotenv
-load_dotenv()
+load_dotenv(override=True)
 
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, LabeledPrice
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, filters, ContextTypes, ConversationHandler, PreCheckoutQueryHandler
