@@ -62,3 +62,17 @@ android/app/build/
 android/app/release/
 android/.gradle/
 node_modules/
+# Bubblewrap / TWA build artifacts - do not commit
+app/
+build/
+.gradle/
+gradle/
+gradlew
+gradlew.bat
+build.gradle
+gradle.properties
+settings.gradle
+*.aab
+*.apk
+*.idsig
+android.keystore

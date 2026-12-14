@@ -5683,8 +5683,9 @@ ADMIN_COMMANDS = [
     ("system", "privacy", "🔒 פרטיות", "מדיניות פרטיות", "privacy_cmd", True),
     ("system", "buy", "🛒 קנה Bridge", "קניית Caravan Bridge ב-Stars", "buy_cmd", True),
     ("system", "miniapp", "🌐 מיני-אפ", "פתיחת המיני-אפ", "miniapp_cmd", True),
+    ("deploy", "play_backup", "\U0001F680 \u05D2\u05D1\u05D5\u05D9 Play Store", "/play_backup - \u05D4\u05E6\u05D2\u05EA \u05D2\u05D9\u05D1\u05D5\u05D9 Play Store - \u05E7\u05E8\u05D9\u05D0\u05D4 \u05D1\u05DC\u05D1\u05D3", None, False),
 ]
-ADMIN_CATS = [("diag", "🩺 אבחון"), ("bookings", "📅 הזמנות"), ("users", "👥 משתמשים"), ("caravans", "🏕️ קרוואנים"), ("pay", "💰 תשלומים"), ("stuck", "🆘 תקועים / עזרה"), ("system", "⚙️ מערכת")]
+ADMIN_CATS = [("diag", "🩺 אבחון"), ("bookings", "📅 הזמנות"), ("users", "👥 משתמשים"), ("caravans", "🏕️ קרוואנים"), ("pay", "💰 תשלומים"), ("stuck", "🆘 תקועים / עזרה"), ("system", "⚙️ מערכת"), ("deploy", "\U0001F680 \u05D4\u05E4\u05E6\u05D4 / Play Store")]
 
 def _admincc_fake_update(update, q):
     class _FakeMsg:
