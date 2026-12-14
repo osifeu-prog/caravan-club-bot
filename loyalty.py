@@ -1,4 +1,4 @@
-"""Points ledger: append-only, idempotent, corruption-safe. No Telegram imports."""
+﻿"""Points ledger: append-only, idempotent, corruption-safe. No Telegram imports."""
 import json, os, threading, uuid
 from datetime import datetime, timezone
 
@@ -124,7 +124,7 @@ def get_referrer(data_dir, friend):
 
 
 def award_referral_if_due(data_dir, friend):
-    """100 points to the referrer, once per friend. Call when the friend's booking is approved."""
+    """50 points to the referrer, once per friend. Call when the friend's booking is approved."""
     with _lock:
         links = _load(data_dir, "referrals.json", {})
     referrer = links.get(str(friend))
@@ -140,3 +140,4 @@ def reverse_referral_if_due(data_dir, friend):
     if not orig:
         return None
     return award(data_dir, orig["uid"], -orig["delta"], "referral_reversed", friend)
+
