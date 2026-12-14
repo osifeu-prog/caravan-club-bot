@@ -2625,8 +2625,8 @@ async def on_save_photo(update, context):
         return
     if update.message.document:
         import os
-        os.makedirs("uploads", exist_ok=True)
-        fn = f"uploads/{name}.jpg"
+        import os as _o2; os.makedirs(_o2.path.join(_o2.getenv("DATA_DIR", "/data"), "uploads"), exist_ok=True)
+        import os as _o3; fn = _o3.path.join(_o3.getenv("DATA_DIR", "/data"), "uploads", f"{name}.jpg")
         f = await update.message.document.get_file()
         await f.download_to_drive(fn)
         context.user_data.pop("awaiting_save", None)
@@ -2635,8 +2635,8 @@ async def on_save_photo(update, context):
     if not update.message.photo:
         return
     import os
-    os.makedirs("uploads", exist_ok=True)
-    fn = f"uploads/{name}.jpg"
+    import os as _o2; os.makedirs(_o2.path.join(_o2.getenv("DATA_DIR", "/data"), "uploads"), exist_ok=True)
+    import os as _o3; fn = _o3.path.join(_o3.getenv("DATA_DIR", "/data"), "uploads", f"{name}.jpg")
     f = await update.message.photo[-1].get_file()
     await f.download_to_drive(fn)
     context.user_data.pop("awaiting_save", None)
@@ -2654,14 +2654,16 @@ async def download_cmd(update, context):
         return
     import os, glob
     if context.args[0] == "list":
-        files = glob.glob("uploads/*.jpg") + glob.glob("photos/*.jpg")
+        _base = os.path.join(os.getenv("DATA_DIR", "/data"), "uploads")
+        files = glob.glob(os.path.join(_base, "*.jpg")) + glob.glob("photos/*.jpg") + glob.glob("uploads/*.jpg")
         if not files:
             await update.message.reply_text("אין קבצים שמורים.")
             return
         await update.message.reply_text(" קבצים שמורים:\n" + "\n".join(files))
         return
     name = context.args[0].replace("/", "_")
-    for fn in [f"uploads/{name}.jpg", f"uploads/{name}", f"photos/{name}.jpg"]:
+    _base2 = os.path.join(os.getenv("DATA_DIR", "/data"), "uploads")
+    for fn in [os.path.join(_base2, f"{name}.jpg"), os.path.join(_base2, name), f"uploads/{name}.jpg", f"uploads/{name}", f"photos/{name}.jpg"]:
         if os.path.exists(fn):
             await update.message.reply_document(document=open(fn, "rb"), caption=f" {fn} - שמור במחשב בתיקיית הפרויקט")
             return
