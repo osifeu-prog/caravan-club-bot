@@ -945,6 +945,24 @@ async def on_addons_done(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if context.user_data.get("summary_edit") == "addons":
         await _show_booking_confirm(update, context)
         return ConversationHandler.END
+    # PROFILE_FIX: אם יש פרופיל שמור - לא שואלים שוב, מציגים וממשיכים לפיקדון
+    try:
+        _uid2 = str(q.from_user.id)
+        _pu = (load_users() or {}).get(_uid2, {}) or {}
+        if _pu.get("name") and _pu.get("phone") and _pu.get("license"):
+            context.user_data["details_name"] = _pu["name"]
+            context.user_data["details_phone"] = _pu["phone"]
+            context.user_data["details_license"] = _pu["license"]
+            context.user_data["details"] = f"{_pu['name']} | {_pu['phone']} | {_pu['license']}"
+            await q.message.reply_text(f"👋 מצאתי אותך: {_pu['name']} | {_pu['phone']}\nממשיך עם הפרטים השמורים שלך.")
+            # ממשיך לפיקדון - אותו המשך כמו אחרי 3/3, דרך קריאה חוזרת לשלב הפיקדון
+            from texts import DEPOSIT_TEXT as _DT2
+            dep_txt2 = _DT2
+            kb2 = InlineKeyboardMarkup([[InlineKeyboardButton("📸 שלח תמונה של צק", callback_data="deposit_photo")],[InlineKeyboardButton("אביא באיסוף", callback_data="deposit_pickup")]])
+            await q.message.reply_text(dep_txt2, reply_markup=kb2)
+            return DEPOSIT
+    except Exception as _e:
+        print(f"PROFILE_SKIP_FAIL: {_e}")
     await q.message.reply_text("פרטים להזמנה - 3 שאלות קצרות:\n1/3 מה השם המלא?\nלדוגמה: ישראל ישראלי")
     return DETAILS
 
@@ -1008,6 +1026,19 @@ async def on_details_license(update, context):
         return DETAILS_LICENSE
     context.user_data["details_license"] = lic
     context.user_data["details"] = f"{context.user_data.get('details_name','')} | {context.user_data.get('details_phone','')} | {lic}"
+    # PROFILE_FIX: שומר גם לפרופיל קבוע, לא רק להזמנה הזאת
+    try:
+        _uid = str(update.effective_user.id)
+        _users = load_users() or {}
+        _u = dict(_users.get(_uid, {}) or {})
+        _u["name"] = context.user_data.get("details_name", "")
+        _u["phone"] = context.user_data.get("details_phone", "")
+        _u["license"] = lic
+        _u["id"] = _uid
+        _users[_uid] = _u
+        save_users(_users)
+    except Exception as _e:
+        print(f"PROFILE_SAVE_FAIL: {_e}")
     if context.user_data.get("summary_edit") == "details":
         await _show_booking_confirm(update, context)
         return ConversationHandler.END

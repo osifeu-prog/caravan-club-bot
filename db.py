@@ -180,3 +180,28 @@ def get_all_blocked_dates(oid=None):
                 blocked.add(str(d))
     cur.close(); conn.close()
     return blocked
+
+def upsert_booking(b):
+    if not USE_PG: return False
+    if not isinstance(b, dict): return False
+    bid = str(b.get('id', ''))
+    if not bid: return False
+    conn = get_conn(); cur = conn.cursor()
+    cur.execute('INSERT INTO bookings (id, data) VALUES (%s, %s) ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data, updated_at=NOW()', (bid, json.dumps(b, ensure_ascii=False)))
+    conn.commit(); cur.close(); conn.close()
+    return True
+
+def delete_booking_pg(bid):
+    if not USE_PG: return False
+    conn = get_conn(); cur = conn.cursor()
+    cur.execute('DELETE FROM bookings WHERE id=%s', (str(bid),))
+    conn.commit(); cur.close(); conn.close()
+    return True
+
+def get_bookings_count():
+    if not USE_PG: return None
+    conn = get_conn(); cur = conn.cursor()
+    cur.execute('SELECT COUNT(*) FROM bookings')
+    r = cur.fetchone()
+    cur.close(); conn.close()
+    return r[0] if r else 0
