@@ -47,7 +47,7 @@
 - פרטים משולבים -> דוגמה שם בלבד.
 
 ## 5. פתוח עכשיו
-- [~] שדרוג UI/UX: UX-1 DONE 14/12 - back_to_menu ב-/search + /caravans + empty. נשאר: שאר 72 מקלדות, בהדרגה.
+- [~] שדרוג UI/UX: UX-1 DONE 14/12 - back_to_menu ב-/search + /caravans + empty. UX-2 DONE 14/12 - back_to_menu ב-choose card + dead-ends (not-available / not-found). נשאר: שאר 72 מקלדות, בהדרגה.
 - [ ] מיני-אפ: מושהה עד חיבור שרת/נתיב משלו ואימות `200 OK` ב-HTTPS; נשאר על `/empty` ב-BotFather בינתיים.
 - [ ] בטא סגורה: 3-5 אנשים ידועים, תאריכי טסט בלבד, בלי תשלום אמיתי.
 - [x] ניקוי טסטים: DONE 14/12 - אין טסטים (Production: רק #1 אמיתית, Local: 0)
