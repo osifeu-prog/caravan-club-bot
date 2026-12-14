@@ -152,8 +152,10 @@ function openCal(id){
   const today = new Date().toISOString().slice(0,10);
   let html = '<div id="calModal" style="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99;display:flex;align-items:flex-end;justify-content:center"><div style="background:var(--bg);color:var(--txt);width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:18px;max-height:88vh;overflow:auto">';
   html += '<h2 style="margin:0 0 4px">📅 '+esc(_calName)+'</h2><p class="muted" style="margin:0 0 12px">בחר תאריכי הגעה ועזיבה</p>';
-  html += '<label class="muted">הגעה</label><input id="calFrom" type="date" value="'+(($("searchFrom")&&$("searchFrom").value)||"")+"' min="'+today+'" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--bg);color:var(--txt);margin:4px 0 12px">';
-  html += '<label class="muted">עזיבה</label><input id="calTo" type="date" value="'+(($("searchTo")&&$("searchTo").value)||"")+"' min="'+today+'" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--bg);color:var(--txt);margin:4px 0 12px">';
+  const _fv = ($("searchFrom") && $("searchFrom").value) || "";
+  html += '<label class="muted">הגעה</label><input id="calFrom" type="date" value="'+_fv+'" min="'+today+'" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--bg);color:var(--txt);margin:4px 0 12px">';
+  const _tv = ($("searchTo") && $("searchTo").value) || "";
+  html += '<label class="muted">עזיבה</label><input id="calTo" type="date" value="'+_tv+'" min="'+today+'" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--bg);color:var(--txt);margin:4px 0 12px">';
   html += '<label class="muted">טלפון לחזרה</label><input id="calPhone" type="tel" placeholder="05X-XXX-XXXX" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--bg);color:var(--txt);margin:4px 0 12px">';
   html += blk.length ? '<div class="muted">⛔ תאריכים חסומים: '+blk.map(esc).join(', ')+'</div>' : '<div class="muted">✅ אין חסימות ידועות - הבוט יאשר זמינות סופית</div>';
   html += '<div id="calSummary" style="background:#e6f4ea;border-radius:10px;padding:10px;margin:8px 0;font-size:14px;min-height:20px"></div>';
