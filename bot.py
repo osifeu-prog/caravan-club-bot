@@ -5853,8 +5853,17 @@ ADMIN_COMMANDS = [
     ("qr", "myshare", " שיתוף", "שיתוף + כפתור QR", "myshare_cmd", True),
     ("qr", "qrpay", " QR תשלום", "/qrpay [סכום] [image/link] - QR תשלום TON", "qrpay_cmd", False),
     ("deploy", "play_backup", "\U0001F680 \u05D2\u05D1\u05D5\u05D9 Play Store", "\u05D4\u05E6\u05D2\u05EA \u05D2\u05D9\u05D1\u05D5\u05D9 Play Store - \u05E7\u05E8\u05D9\u05D0\u05D4 \u05D1\u05DC\u05D1\u05D3", "cmd_play_backup", True),
+    ("crm", "crm", " CRM", "/crm - רשימה | /crm <id> - כרטיס | /crm csv - קובץ", "crm_cmd", False),
+    ("crm", "note", " הערה", "/note <id> <טקסט> - הוספת הערה", "note_cmd", False),
+    ("crm", "broadcast", " שידור", "/broadcast <טקסט> - שליחה לכולם", "broadcast_cmd", False),
+    ("crm", "broadcast_test", " בדיקת שידור", "/broadcast_test <טקסט> - רק לך", "broadcast_test_cmd", False),
+    ("files", "save", " שמירה", "/save <שם> - אחרי זה שלח תמונה / חשבונית", "save_cmd", False),
+    ("files", "download", " הורדה", "/download list - רשימה | /download <שם> - קובץ", "download_cmd", False),
+    ("files", "addphoto", " הוסף לגלריה", "/addphoto - אחרי זה שלח תמונה לגלריה", "addphoto_cmd", False),
+    ("users", "coowner", " שותף", "/coowner <id> - הוספת שותף", "coowner_cmd", False),
+    ("users", "suggest", " הצעה", "/suggest <טקסט> - שליחת הצעה", "suggest_cmd", False),
 ]
-ADMIN_CATS = [("diag", "🩺 אבחון"), ("bookings", "📅 הזמנות"), ("users", "👥 משתמשים"), ("caravans", "🏕️ קרוואנים"), ("pay", "💰 תשלומים"), ("stuck", "🆘 תקועים / עזרה"), ("system", "⚙️ מערכת"), ("qr", " QR / שיתוף"), ("deploy", "\U0001F680 \u05D4\u05E4\u05E6\u05D4 / Play Store")]
+ADMIN_CATS = [("diag", " אבחון"), ("bookings", " הזמנות"), ("users", " משתמשים"), ("crm", " CRM"), ("caravans", " קרוואנים"), ("pay", " תשלומים"), ("files", " קבצים / חשבוניות"), ("stuck", " תקועים / עזרה"), ("system", " מערכת"), ("qr", " QR / שיתוף"), ("deploy", " הפצה / Play Store")]
 
 def _admincc_fake_update(update, q):
     class _FakeMsg:
