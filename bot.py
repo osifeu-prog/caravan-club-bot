@@ -5628,27 +5628,6 @@ async def notify_recent_joiners(
 # To add a future command: append ONE tuple here. Format:
 # (category, "command_name", "Button label", "usage / what it does", "handler_fn_name" or None, safe_to_run)
 # safe_to_run=True = no args, read-only, button runs it. False = button shows exact usage.
-
-def cmd_play_backup(update, context):
-    text = (
-        " גיבוי Play Store - Caravan Club Israel\n\n"
-        " Package: com.slh_nft.caravan.twa\n"
-        " Developer: Caravan Club Israel\n"
-        " Account ID: 6189869445861837188\n"
-        " Account: osif.e.u@gmail.com\n\n"
-        " AAB: app-release-bundle.aab (3.2 MB)\n"
-        " Version Code: 1 |  Target SDK: 36\n\n"
-        " SHA256:\n"
-        "5C:D8:C2:92:94:88:51:FE:DC:44:54:85:BC:AD:52:DE:ED:57:88:66:8E:D6:A2:77:13:1B:02:0A:9D:2B:4F:A6\n\n"
-        " Assetlinks: 200 \n"
-        " Privacy: 200 \n\n"
-        " Play Fee: \ one-time, paid 14.12.2026\n"
-        " Keystore: OneDrive\\caravan-keystore-backup (לא בבוט)\n\n"
-        " Status: WAITING_IDENTITY_VERIFICATION - AAB ready, not uploaded yet"
-    )
-    update.message.reply_text(text)
-    return
-
 ADMIN_COMMANDS = [
     ("diag", "health", "🏥 בריאות מערכת", "בדיקת בריאות חיה - ללא ארגומנטים", "health_cmd", True),
     ("diag", "diagkb", "⌨️ בדיקת מקלדת", "מה המקלדת שלך רואה עכשיו", "diagkb_cmd", True),
@@ -5734,28 +5713,7 @@ async def admincc_cb(update, context):
     if data.startswith("admincc_cat_"):
         cat = data.replace("admincc_cat_", "")
         label = dict(ADMIN_CATS).get(cat, cat)
-        items = [c for c in 
-def cmd_play_backup(update, context):
-    text = (
-        " גיבוי Play Store - Caravan Club Israel\n\n"
-        " Package: com.slh_nft.caravan.twa\n"
-        " Developer: Caravan Club Israel\n"
-        " Account ID: 6189869445861837188\n"
-        " Account: osif.e.u@gmail.com\n\n"
-        " AAB: app-release-bundle.aab (3.2 MB)\n"
-        " Version Code: 1 |  Target SDK: 36\n\n"
-        " SHA256:\n"
-        "5C:D8:C2:92:94:88:51:FE:DC:44:54:85:BC:AD:52:DE:ED:57:88:66:8E:D6:A2:77:13:1B:02:0A:9D:2B:4F:A6\n\n"
-        " Assetlinks: 200 \n"
-        " Privacy: 200 \n\n"
-        " Play Fee: \ one-time, paid 14.12.2026\n"
-        " Keystore: OneDrive\\caravan-keystore-backup (לא בבוט)\n\n"
-        " Status: WAITING_IDENTITY_VERIFICATION - AAB ready, not uploaded yet"
-    )
-    update.message.reply_text(text)
-    return
-
-ADMIN_COMMANDS if c[0] == cat]
+        items = [c for c in ADMIN_COMMANDS if c[0] == cat]
         lines = [f"🎛️ {label} - {len(items)} פקודות:\n"]
         rows = []
         for _, cmd, btn, usage, _fn, safe in items:
@@ -5769,28 +5727,7 @@ ADMIN_COMMANDS if c[0] == cat]
         return
     if data.startswith("admincc_usage_"):
         cmd = data.replace("admincc_usage_", "")
-        row = next((c for c in 
-def cmd_play_backup(update, context):
-    text = (
-        " גיבוי Play Store - Caravan Club Israel\n\n"
-        " Package: com.slh_nft.caravan.twa\n"
-        " Developer: Caravan Club Israel\n"
-        " Account ID: 6189869445861837188\n"
-        " Account: osif.e.u@gmail.com\n\n"
-        " AAB: app-release-bundle.aab (3.2 MB)\n"
-        " Version Code: 1 |  Target SDK: 36\n\n"
-        " SHA256:\n"
-        "5C:D8:C2:92:94:88:51:FE:DC:44:54:85:BC:AD:52:DE:ED:57:88:66:8E:D6:A2:77:13:1B:02:0A:9D:2B:4F:A6\n\n"
-        " Assetlinks: 200 \n"
-        " Privacy: 200 \n\n"
-        " Play Fee: \ one-time, paid 14.12.2026\n"
-        " Keystore: OneDrive\\caravan-keystore-backup (לא בבוט)\n\n"
-        " Status: WAITING_IDENTITY_VERIFICATION - AAB ready, not uploaded yet"
-    )
-    update.message.reply_text(text)
-    return
-
-ADMIN_COMMANDS if c[1] == cmd), None)
+        row = next((c for c in ADMIN_COMMANDS if c[1] == cmd), None)
         if not row:
             await q.message.reply_text("פקודה לא נמצאה.")
             return
@@ -5798,28 +5735,7 @@ ADMIN_COMMANDS if c[1] == cmd), None)
         return
     if data.startswith("admincc_run_"):
         cmd = data.replace("admincc_run_", "")
-        row = next((c for c in 
-def cmd_play_backup(update, context):
-    text = (
-        " גיבוי Play Store - Caravan Club Israel\n\n"
-        " Package: com.slh_nft.caravan.twa\n"
-        " Developer: Caravan Club Israel\n"
-        " Account ID: 6189869445861837188\n"
-        " Account: osif.e.u@gmail.com\n\n"
-        " AAB: app-release-bundle.aab (3.2 MB)\n"
-        " Version Code: 1 |  Target SDK: 36\n\n"
-        " SHA256:\n"
-        "5C:D8:C2:92:94:88:51:FE:DC:44:54:85:BC:AD:52:DE:ED:57:88:66:8E:D6:A2:77:13:1B:02:0A:9D:2B:4F:A6\n\n"
-        " Assetlinks: 200 \n"
-        " Privacy: 200 \n\n"
-        " Play Fee: \ one-time, paid 14.12.2026\n"
-        " Keystore: OneDrive\\caravan-keystore-backup (לא בבוט)\n\n"
-        " Status: WAITING_IDENTITY_VERIFICATION - AAB ready, not uploaded yet"
-    )
-    update.message.reply_text(text)
-    return
-
-ADMIN_COMMANDS if c[1] == cmd), None)
+        row = next((c for c in ADMIN_COMMANDS if c[1] == cmd), None)
         if not row or not row[5]:
             await q.message.reply_text(f"הפקודה /{cmd} צריכה ארגומנט - ראה שימוש מדויק בקטגוריה שלה.")
             return
@@ -5838,28 +5754,7 @@ ADMIN_COMMANDS if c[1] == cmd), None)
         lines = ["🎛️ כל הפקודות במערכת:\n"]
         for key, label in ADMIN_CATS:
             lines.append(f"\n{label}:")
-            for _, cmd, btn, usage, _fn, safe in [c for c in 
-def cmd_play_backup(update, context):
-    text = (
-        " גיבוי Play Store - Caravan Club Israel\n\n"
-        " Package: com.slh_nft.caravan.twa\n"
-        " Developer: Caravan Club Israel\n"
-        " Account ID: 6189869445861837188\n"
-        " Account: osif.e.u@gmail.com\n\n"
-        " AAB: app-release-bundle.aab (3.2 MB)\n"
-        " Version Code: 1 |  Target SDK: 36\n\n"
-        " SHA256:\n"
-        "5C:D8:C2:92:94:88:51:FE:DC:44:54:85:BC:AD:52:DE:ED:57:88:66:8E:D6:A2:77:13:1B:02:0A:9D:2B:4F:A6\n\n"
-        " Assetlinks: 200 \n"
-        " Privacy: 200 \n\n"
-        " Play Fee: \ one-time, paid 14.12.2026\n"
-        " Keystore: OneDrive\\caravan-keystore-backup (לא בבוט)\n\n"
-        " Status: WAITING_IDENTITY_VERIFICATION - AAB ready, not uploaded yet"
-    )
-    update.message.reply_text(text)
-    return
-
-ADMIN_COMMANDS if c[0] == key]:
+            for _, cmd, btn, usage, _fn, safe in [c for c in ADMIN_COMMANDS if c[0] == key]:
                 mark = "▶" if safe else "📝"
                 lines.append(f"{mark} /{cmd} - {usage}")
         lines.append("\n▶ = לחיצה מריצה. 📝 = צריך ארגומנט - הקלד ידנית.")
