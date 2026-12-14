@@ -11,7 +11,7 @@ def test_public_card_never_shows_pay():
 
 def test_public_blocked_dates_window():
     from datetime import date, timedelta
-    today = date.today()
+    today = bot._today_il()  # Israel time, like prod - not UTC date.today()
     raw = {str(today - timedelta(days=1)), str(today), str(today + timedelta(days=400)),
            str(today + timedelta(days=401)), "bad"}
     orig = bot._all_blocked_dates
