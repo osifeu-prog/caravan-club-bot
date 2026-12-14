@@ -2244,7 +2244,7 @@ async def myshare_cmd(update, context):
     uid = update.effective_user.id
     me = await context.bot.get_me()
     link = f"https://t.me/{me.username}?start=ref_{uid}"
-    kb = InlineKeyboardMarkup([[InlineKeyboardButton("📸 שתף עם התמונה שלי", callback_data="share_myphoto")], [InlineKeyboardButton("🚐 שתף עם קרוואן מועדף", callback_data="share_fav")], [InlineKeyboardButton("🔗 רק קישור", callback_data="share_link")], [InlineKeyboardButton("QR", callback_data="share_qr")]])
+    kb = InlineKeyboardMarkup([[InlineKeyboardButton("📸 שתף עם התמונה שלי", callback_data="share_myphoto")], [InlineKeyboardButton("🚐 שתף עם קרוואן מועדף", callback_data="share_fav")], [InlineKeyboardButton("🔗 רק קישור", callback_data="share_link")], [InlineKeyboardButton("QR", callback_data="myqr")]])
     await update.message.reply_text(f"🔗 השיתוף שלך:\n{link}\n\nכל חבר שנכנס דרכך = 50 נקודות לך!\n\nאיך לשתף?", reply_markup=kb)
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -6403,7 +6403,7 @@ def main():
     app.add_handler(CallbackQueryHandler(calendar_cb, pattern="^cal_"))
     app.add_handler(CallbackQueryHandler(gallery_cb, pattern="^gallery_"))
     app.add_handler(CallbackQueryHandler(share_cb, pattern="^share_"))
-    app.add_handler(CallbackQueryHandler(share_qr_cb, pattern="^share_qr$"))
+    app.add_handler(CallbackQueryHandler(share_qr_cb, pattern="^myqr$"))
     app.add_handler(CallbackQueryHandler(guest_gallery_cb, pattern="^guest_gallery_"))
     app.add_handler(CallbackQueryHandler(back_to_menu_cb, pattern="^back_to_menu$"))
     app.add_handler(CommandHandler("debug_community", debug_community_cmd))
