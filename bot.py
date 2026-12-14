@@ -2000,19 +2000,25 @@ async def _decide_booking(
 
     try:
         _dtxt = f"Booking #{bid} {'APPROVED' if is_approve else 'REJECTED'} by {actor_id}"
+        _sent = set()
         for _aid in _owner_admin_ids():
-            if int(_aid or 0) == int(actor_id or 0):
+            _aid_int = int(_aid or 0)
+            if _aid_int == int(actor_id or 0) or _aid_int in _sent:
                 continue
             try:
-                await context.bot.send_message(chat_id=int(_aid), text=_dtxt)
+                await context.bot.send_message(chat_id=_aid_int, text=_dtxt)
+                _sent.add(_aid_int)
             except Exception:
                 pass
         _oid2 = found.get("caravan_id") or found.get("owner_id")
-        if _oid2 and str(_oid2).isdigit() and int(_oid2) != int(actor_id or 0):
-            try:
-                await context.bot.send_message(chat_id=int(_oid2), text=_dtxt)
-            except Exception:
-                pass
+        if _oid2 and str(_oid2).isdigit():
+            _oid2_int = int(_oid2)
+            if _oid2_int != int(actor_id or 0) and _oid2_int not in _sent:
+                try:
+                    await context.bot.send_message(chat_id=_oid2_int, text=_dtxt)
+                    _sent.add(_oid2_int)
+                except Exception:
+                    pass
     except Exception:
         pass
 
@@ -5688,7 +5694,7 @@ ADMIN_COMMANDS = [
     ("system", "privacy", "🔒 פרטיות", "מדיניות פרטיות", "privacy_cmd", True),
     ("system", "buy", "🛒 קנה Bridge", "קניית Caravan Bridge ב-Stars", "buy_cmd", True),
     ("system", "miniapp", "🌐 מיני-אפ", "פתיחת המיני-אפ", "miniapp_cmd", True),
-    ("deploy", "play_backup", "\U0001F680 \u05D2\u05D1\u05D5\u05D9 Play Store", "\u05D4\u05E6\u05D2\u05EA \u05D2\u05D9\u05D1\u05D5\u05D9 Play Store - \u05E7\u05E8\u05D9\u05D0\u05D4 \u05D1\u05DC\u05D1\u05D3", cmd_play_backup, True),
+    ("deploy", "play_backup", "\U0001F680 \u05D2\u05D1\u05D5\u05D9 Play Store", "\u05D4\u05E6\u05D2\u05EA \u05D2\u05D9\u05D1\u05D5\u05D9 Play Store - \u05E7\u05E8\u05D9\u05D0\u05D4 \u05D1\u05DC\u05D1\u05D3", "cmd_play_backup", True),
 ]
 ADMIN_CATS = [("diag", "🩺 אבחון"), ("bookings", "📅 הזמנות"), ("users", "👥 משתמשים"), ("caravans", "🏕️ קרוואנים"), ("pay", "💰 תשלומים"), ("stuck", "🆘 תקועים / עזרה"), ("system", "⚙️ מערכת"), ("deploy", "\U0001F680 \u05D4\u05E4\u05E6\u05D4 / Play Store")]
 
@@ -5700,6 +5706,8 @@ def _admincc_fake_update(update, q):
         effective_user = update.effective_user
         effective_message = q.message
         message = _FakeMsg()
+        callback_query = q
+        effective_chat = q.message.chat if getattr(q, "message", None) is not None else None
     return _FakeUpd()
 
 async def admincc_cb(update, context):
