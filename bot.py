@@ -2217,11 +2217,11 @@ async def share_photo_cb(update, context):
 
 def _make_qr_bytes(text):
     import qrcode as _qr, io as _io
-    qr = _qr.QRCode(version=None, error_correction=_qr.constants.ERROR_CORRECT_L, box_size=2, border=0)
+    qr = _qr.QRCode(version=None, error_correction=_qr.constants.ERROR_CORRECT_L, box_size=4, border=1)
     qr.add_data(text)
     qr.make(fit=True)
     img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
-    img = img.resize((160, 160))
+    img = img.resize((380, 380))
     buf = _io.BytesIO()
     buf.name = "qr.png"
     img.save(buf, "PNG")
@@ -2231,26 +2231,14 @@ def _make_qr_bytes(text):
 
 def _make_qr_ascii(text):
     import qrcode as _qr
-    qr = _qr.QRCode(border=0, error_correction=_qr.constants.ERROR_CORRECT_L)
+    qr = _qr.QRCode(border=0)
     qr.add_data(text)
     qr.make()
-    m = qr.get_matrix()
-    # pad to even rows
-    if len(m) % 2 == 1:
-        m.append([False]*len(m[0]))
+    matrix = qr.get_matrix()
     lines = []
-    for y in range(0, len(m), 2):
-        row = ""
-        for x in range(len(m[0])):
-            top = m[y][x]
-            bot = m[y+1][x]
-            if top and bot: row += chr(0x2588)  # 
-            elif top and not bot: row += chr(0x2580)  # 
-            elif not top and bot: row += chr(0x2584)  # 
-            else: row += " "
-        lines.append(row.rstrip())
-    return "
-".join(lines)
+    for row in matrix:
+        lines.append("".join(chr(0x2588) if c else "  " for c in row))
+    return "\n".join(lines)
 
 def _get_qr_format(uid):
     try:
@@ -2271,19 +2259,13 @@ async def qrpay_cmd(update, context):
         await update.message.reply_text("לא הגדרת אמצעי תשלום.\nהגדר עם: /setpay ton UQ...\nאו /setpay bit 050...")
         return
     # Choose format from args: /qrpay image / ascii / link
-    fmt = "image"
-    amount = None
-    for a in (context.args or []):
-        al = a.lower()
-        if al in ("image","ascii","link"): fmt = al
-        elif a.replace(".","",1).isdigit(): amount = a
-    kb_text = "בחר פורמט:\n/qrpay 500 - עם סכום 500 TON\n/qrpay image - תמונה\n/qrpay ascii - טקסט ASCII\n/qrpay link - קישור בלבד"
+    fmt = (context.args[0].lower() if context.args else "image")
+    kb_text = "בחר פורמט:\n/qrpay image - תמונה\n/qrpay ascii - טקסט ASCII\n/qrpay link - קישור בלבד"
     # Default: show TON if exists, else first method
     key = "ton" if "ton" in pay else next(iter(pay))
     val = pay[key]
     if key == "ton":
-        ton_amt = f"?amount={int(float(amount)*1e9)}" if amount else ""
-        payload = f"ton://transfer/{val}{ton_amt}"
+        payload = f"ton://transfer/{val}"
         label = f"TON: {val}"
     elif key == "usdt":
         payload = val
