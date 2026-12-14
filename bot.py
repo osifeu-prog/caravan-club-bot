@@ -1284,6 +1284,53 @@ _CANCELLABLE = ("pending_approval",)
 def _is_cancellable(b):
     return str((b or {}).get("status") or "").strip().lower() in _CANCELLABLE
 
+def _sync_blocked(found, block):
+    try:
+        _d = found.get("dates") or {}
+        _from = _d.get("from") if isinstance(_d, dict) else None
+        _to = _d.get("to") if isinstance(_d, dict) else None
+        if not _from and isinstance(_d, list) and _d:
+            _from = _d[0]; _to = _d[-1]
+        if not _from or not _to:
+            return
+        import datetime as _dt
+        _d1 = _dt.date.fromisoformat(str(_from)[:10])
+        _d2 = _dt.date.fromisoformat(str(_to)[:10])
+        _days = set(); _cur = _d1
+        while _cur < _d2:
+            _days.add(_cur.isoformat()); _cur += _dt.timedelta(days=1)
+        _cid = str(found.get("caravan_id") or found.get("owner_id") or "")
+        if _cid:
+            try:
+                _owners = load_owners(); _o = _owners.get(_cid)
+                if isinstance(_o, dict):
+                    _bl = list(_o.get("blocked") or [])
+                    _o["blocked"] = sorted(set(_bl) | _days) if block else [d for d in _bl if d not in _days]
+                    save_owners(_owners)
+            except Exception as _e:
+                print(f"SYNC owners FAILED: {_e}")
+        try:
+            _cp = DP("caravans.json")
+            if os.path.exists(_cp):
+                _cars = json.load(open(_cp, encoding="utf-8"))
+                _lst = _cars if isinstance(_cars, list) else list(_cars.values()) if isinstance(_cars, dict) else []
+                for _c in _lst:
+                    if isinstance(_c, dict) and str(_c.get("id")) == _cid:
+                        _b = list(_c.get("blocked") or [])
+                        _c["blocked"] = sorted(set(_b) | _days) if block else [d for d in _b if d not in _days]
+                        break
+                atomic_write_json(_cp, _cars, backup=True)
+        except Exception as _e:
+            print(f"SYNC caravans FAILED: {_e}")
+        try:
+            _bp = DP("blocked.json")
+            _bl2 = json.load(open(_bp, encoding="utf-8")) if os.path.exists(_bp) else []
+            _bl2 = sorted(set(_bl2) | _days) if block else [d for d in _bl2 if d not in _days]
+            atomic_write_json(_bp, _bl2, backup=True)
+        except Exception as _e:
+            print(f"SYNC global FAILED: {_e}")
+    except Exception as _e:
+        print(f"SYNC FAILED: {_e}")
 async def customer_cancel_booking_cb(update, context):
     q = update.callback_query
     await q.answer()
@@ -1334,6 +1381,7 @@ async def customer_cancel_booking_cb(update, context):
         await q.message.reply_text(f"לא ניתן לבטל הזמנה #{bid} - הסטטוס הנוכחי: {found.get('status')}. ניתן לבטל רק הזמנה שממתינה לאישור.")
         return
     found["status"] = "cancelled_by_customer"
+    _sync_blocked(found, False)
     # RESTORE AVAILABILITY
     try:
         _d = found.get("dates") or {}
@@ -1998,6 +2046,10 @@ async def _decide_booking(
         await reply_fn("שמירת ההחלטה נכשלה. ההזמנה לא עודכנה.")
         return
 
+    if is_approve:
+        _sync_blocked(found, True)
+    elif _was_approved:
+        _sync_blocked(found, False)
     if clear_markup_fn is not None:
         try:
             await clear_markup_fn(reply_markup=None)
