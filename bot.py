@@ -2217,22 +2217,27 @@ async def share_photo_cb(update, context):
 
 def _make_qr_bytes(text):
     import qrcode as _qr, io as _io
-    img = _qr.make(text)
+    qr = _qr.QRCode(version=None, error_correction=_qr.constants.ERROR_CORRECT_L, box_size=4, border=1)
+    qr.add_data(text)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
+    img = img.resize((380, 380))
     buf = _io.BytesIO()
-    img.save(buf, format="PNG")
+    buf.name = "qr.png"
+    img.save(buf, "PNG")
     buf.seek(0)
     return buf
 
 
 def _make_qr_ascii(text):
     import qrcode as _qr
-    qr = _qr.QRCode(border=1)
+    qr = _qr.QRCode(border=0)
     qr.add_data(text)
     qr.make()
     matrix = qr.get_matrix()
     lines = []
     for row in matrix:
-        lines.append("".join(chr(0x2588)*2 if c else "  " for c in row))
+        lines.append("".join(chr(0x2588) if c else "  " for c in row))
     return "\n".join(lines)
 
 def _get_qr_format(uid):
