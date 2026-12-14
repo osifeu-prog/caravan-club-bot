@@ -6409,6 +6409,7 @@ def main():
     app.add_handler(CommandHandler("approve", approve_cmd))
     app.add_handler(CommandHandler("reject", reject_cmd))
     app.add_handler(CommandHandler("health", health_cmd))
+    app.add_handler(CommandHandler("play_backup", cmd_play_backup))
     app.add_handler(CommandHandler("user_snapshot", user_snapshot_cmd))
     app.add_handler(CommandHandler("user_reset", user_reset_cmd))
     app.add_handler(CommandHandler("delbooking", delbooking_cmd))
