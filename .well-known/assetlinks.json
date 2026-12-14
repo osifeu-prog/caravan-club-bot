@@ -1,12 +1,10 @@
-﻿[
+[
   {
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
       "package_name": "com.slh_nft.caravan.twa",
-      "sha256_cert_fingerprints": [
-        "5C:D8:C2:92:94:88:51:FE:DC:44:54:85:BC:AD:52:DE:ED:57:88:66:8E:D6:A2:77:13:1B:02:0A:9D:2B:4F:A6"
-      ]
+      "sha256_cert_fingerprints": ["5C:D8:C2:92:94:88:51:FE:DC:44:54:85:BC:AD:52:DE:ED:57:88:66:8E:D6:A2:77:13:1B:02:0A:9D:2B:4F:A6"]
     }
   }
 ]
