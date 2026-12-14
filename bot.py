@@ -2223,6 +2223,64 @@ def _make_qr_bytes(text):
     buf.seek(0)
     return buf
 
+
+def _make_qr_ascii(text):
+    import qrcode as _qr
+    qr = _qr.QRCode(border=1)
+    qr.add_data(text)
+    qr.make()
+    matrix = qr.get_matrix()
+    lines = []
+    for row in matrix:
+        lines.append("".join("" if c else "  " for c in row))
+    return "\n".join(lines)
+
+def _get_qr_format(uid):
+    try:
+        from db import _load_users as _lu
+    except Exception:
+        return "image"
+    return "image"
+
+async def qrpay_cmd(update, context):
+    uid = update.effective_user.id
+    owners = load_owners()
+    o = owners.get(str(uid))
+    if not o:
+        await update.message.reply_text("אין לך קרוואן. רק בעלים יכולים ליצור QR תשלום.\nהירשם עם /iam")
+        return
+    pay = o.get("pay") or {}
+    if not pay:
+        await update.message.reply_text("לא הגדרת אמצעי תשלום.\nהגדר עם: /setpay ton UQ...\nאו /setpay bit 050...")
+        return
+    # Choose format from args: /qrpay image / ascii / link
+    fmt = (context.args[0].lower() if context.args else "image")
+    kb_text = "בחר פורמט:\n/qrpay image - תמונה\n/qrpay ascii - טקסט ASCII\n/qrpay link - קישור בלבד"
+    # Default: show TON if exists, else first method
+    key = "ton" if "ton" in pay else next(iter(pay))
+    val = pay[key]
+    if key == "ton":
+        payload = f"ton://transfer/{val}"
+        label = f"TON: {val}"
+    elif key == "usdt":
+        payload = val
+        label = f"USDT: {val}"
+    elif key == "bit":
+        payload = f"BIT:{val}"
+        label = f"ביט: {val}"
+    else:
+        payload = val
+        label = f"{key}: {val}"
+    if fmt == "ascii":
+        ascii_qr = _make_qr_ascii(payload)
+        await update.message.reply_text(f"QR תשלום - {label}\n\n```\n{ascii_qr}\n```\n\n{kb_text}")
+    elif fmt == "link":
+        await update.message.reply_text(f"קישור תשלום - {label}\n{payload}\n\n{kb_text}")
+    else:
+        buf = _make_qr_bytes(payload)
+        await update.message.reply_photo(photo=buf, caption=f"QR תשלום - {label}\nסרוק לשלם\n\n{kb_text}")
+
+
 async def qr_cmd(update, context):
     uid = update.effective_user.id
     me = await context.bot.get_me()
@@ -6496,6 +6554,7 @@ def main():
     app.add_handler(CommandHandler("myphoto", myphoto_cmd))
     app.add_handler(CommandHandler("myshare", myshare_cmd))
     app.add_handler(CommandHandler("qr", qr_cmd))
+    app.add_handler(CommandHandler("qrpay", qrpay_cmd))
     app.add_handler(CommandHandler("owner", owner_cmd))
     app.add_handler(CommandHandler("mycaravan", mycaravan_cmd))
     app.add_handler(CommandHandler("myprice", myprice_cmd))
