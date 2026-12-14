@@ -6402,7 +6402,7 @@ async def webapp_data_handler(update, context):
     if data.get("action") == "choose" and data.get("caravan_id"):
         from publish_data import resolve_public_id as _rp2
         _raw = str(data.get("caravan_id"))
-        cid = _rp2(_raw, load_owners()) if _raw.startswith("caravan-") else _raw
+        cid = _rp2(_raw, load_owners())
         o = load_owners().get(str(cid))
         if not o:
             await update.message.reply_text("הקרוואן לא נמצא.")
@@ -6418,7 +6418,7 @@ async def webapp_data_handler(update, context):
         from datetime import date as _date, timedelta as _td
         raw_cid = str(data.get("id"))
         from publish_data import resolve_public_id as _resolve_pub
-        cid = _resolve_pub(raw_cid, load_owners()) if raw_cid.startswith("caravan-") else raw_cid
+        cid = _resolve_pub(raw_cid, load_owners())
         o = load_owners().get(str(cid))
         if not o:
             await update.message.reply_text("\u05d4\u05e7\u05e8\u05d5\u05d5\u05df \u05dc\u05d0 \u05e0\u05de\u05e6\u05d0.")
