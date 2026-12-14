@@ -1,1 +1,189 @@
-<!DOCTYPE html><html><head><meta charset="utf-8"><title>Caravan Club</title></head><body><h1>Caravan Club - טוען...</h1><script>location.href='https://caravan.slh-nft.com/';</script></body></html>
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Caravan Club Israel</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:var(--tg-theme-bg-color,#fff);--txt:var(--tg-theme-text-color,#111);--hint:var(--tg-theme-hint-color,#6b7280);--btn:var(--tg-theme-button-color,#2481cc);--btntxt:var(--tg-theme-button-text-color,#fff);--card:var(--tg-theme-secondary-bg-color,#f3f4f6);--line:rgba(127,127,127,.28)}
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;padding:14px;background:var(--bg);color:var(--txt)}
+h1{font-size:21px;margin:2px 0}
+.sub{color:var(--hint);font-size:13px;margin:0 0 12px}
+.filters{margin:10px 0}
+.filters select{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:var(--bg);color:var(--txt)}
+.card{background:var(--card);border-radius:16px;padding:14px;margin:12px 0}
+.card h2{font-size:18px;margin:0 0 6px}
+.gallery{min-height:140px;overflow:hidden;border-radius:12px;background:linear-gradient(135deg,#2b7a4b,#7ec98f);display:flex;align-items:center;justify-content:center;font-size:46px;margin-bottom:10px}
+.specs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:13px}
+.price{line-height:1.8;margin:8px 0}
+.price b{font-size:17px}
+.save{color:#1a7a3a}
+.muted{color:var(--hint);font-size:13px}
+.promo{border:1px dashed var(--line);border-radius:10px;padding:8px;font-size:14px;margin:8px 0}
+button{width:100%;padding:13px;border:0;border-radius:12px;background:var(--btn);color:var(--btntxt);font-size:16px;font-weight:700;margin-top:10px}
+button.secondary{background:transparent;color:var(--txt);border:1px solid var(--line);font-weight:400}
+.state{text-align:center;padding:28px 10px;color:var(--hint)}
+</style>
+    <link rel="manifest" href="/webapp/manifest.json">
+    <meta name="theme-color" content="#3182ce">
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/webapp/service-worker.js');
+        });
+      }
+    </script>
+
+</head><body>
+<button id="installBtn" style="display:block;position:fixed;top:10px;left:10px;z-index:9999;background:#0088cc;color:#fff;border:none;padding:10px 14px;border-radius:12px;font-size:15px;box-shadow:0 2px 8px rgba(0,0,0,.3)">📱 התקן כאפליקציה</button>
+<div id="installHelp" style="display:none;position:fixed;top:50px;left:10px;right:10px;z-index:9999;background:#fff;color:#000;padding:12px;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.3);font-size:14px">כדי להתקין:<br>ב-Chrome לחץ ⋮ למעלה → <b>הוסף למסך הבית</b> / <b>Install app</b><br>ב-iPhone: שתף ⤴️ → <b>Add to Home Screen</b></div>
+
+<h1>🚐 Caravan Club Israel</h1>
+<p class="sub" id="who">טוען…</p>
+<div class="filters"><select id="pax"><option value="">כל מספר הנוסעים</option><option value="2">2 נוסעים ומעלה</option><option value="4">4 נוסעים ומעלה</option><option value="6">6 נוסעים ומעלה</option></select></div>
+<div id="list"><div class="state">טוען קרוואנים…</div></div>
+<button class="secondary" id="back">⬅️ חזרה לבוט</button>
+<script>
+const BOT="CaravanIL_bot";
+const tg=window.Telegram&&window.Telegram.WebApp;
+if(tg){tg.ready();tg.expand();}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=v=>{const x=Number(v);return isFinite(x)&&x>0?x:0;};
+const u=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
+$("who").textContent=u?("שלום, "+(u.first_name||"")):"נפתח מחוץ לטלגרם";
+$("back").onclick=()=>{if(tg)tg.close();else history.back();};
+let items=[];
+function card(o){
+  const mid=num(o.price_mid),wk=num(o.price_weekend);
+  const wd=(o.wallet_discount==null)?5:num(o.wallet_discount);
+  const pay=mid?Math.round(mid*(1-wd/100)):0;
+  const specs=[];
+  const blk = Array.isArray(o.blocked) ? o.blocked.slice().sort().slice(0, 8) : [];
+  if(num(o.passengers))specs.push("👥 "+num(o.passengers)+" נוסעים");
+  if(num(o.beds))specs.push("🛏️ "+num(o.beds)+" מיטות");
+  if(o.size)specs.push("📏 "+esc(o.size));
+  if(!specs.length)specs.push("⏳ הבעלים משלים פרטים");
+  const photos=Array.isArray(o.photos)?o.photos.length:0;
+  const _rawPhoto = o.photo || (Array.isArray(o.photos) && o.photos[0]) || "";
+  const photoUrl = (typeof _rawPhoto==="string" && _rawPhoto.startsWith("http")) ? _rawPhoto : ""; // Publisher מעלה jpg ל-Data repo
+  return '<div class="card"><div class="gallery">'+(photoUrl?'<img src="'+photoUrl+'" style="width:100%;height:180px;object-fit:cover;border-radius:10px" />':'<div style="text-align:center"><div style="font-size:38px">CARAVAN</div><div style="font-size:13px;margin-top:6px">'+(photos?(photos+" photos - view in bot"):"photos coming soon")+'</div></div>')+'</div>'
+   +'<h2>'+esc(o.name||"קרוואן")+'</h2>'
+   +(o.desc?'<div>'+esc(o.desc)+'</div>':'<div class="muted">תיאור יתווסף בקרוב</div>')
+   +'<div class="specs">'+specs.map(s=>'<span class="chip">'+s+'</span>').join("")+'</div>'
+   +(o.promo?'<div class="promo">🎁 '+esc(o.promo)+'</div>':'')
+   +'<div class="price">💰 אמצע שבוע: <b>'+(mid?mid+" ₪":"—")+'</b> | סופש: <b>'+(wk?wk+" ₪":"—")+'</b>'
+   +(pay?'<br><span class="save">🏷️ תשלום ידני - ביט / העברה: מ-'+pay+' ₪</span> <span class="muted">(חסכת '+wd+'%)</span>':'')+'</div>'
+   +(blk.length ? '<div class="muted">⛔ חסום: '+blk.join(', ')+'</div>' : '')
+   +'<div class="muted">המחיר הסופי והזמינות מאושרים בבוט</div>'
+   +'<button class="go" data-id="'+esc(o.id)+'">📅 בדוק זמינות והזמן</button></div>';
+}
+function render(){
+  const pax=num($("pax").value);
+  const f=items.filter(o=>!pax||!num(o.passengers)||num(o.passengers)>=pax);
+  if(!items.length){$("list").innerHTML='<div class="state">עדיין אין קרוואנים מאושרים.</div>';return;}
+  if(!f.length){$("list").innerHTML='<div class="state">😕 אין קרוואנים מתאימים לסינון.</div>';return;}
+  $("list").innerHTML=f.map(card).join("");
+}
+// --- לוח שנה ---
+let _calId=null, _calName="";
+function openCal(id){
+  const item = items.find(x=>String(x.id)===String(id));
+  _calId=String(id); _calName=item?item.name:'קרוואן '+id;
+  const blk = item && Array.isArray(item.blocked) ? item.blocked : [];
+  const today = new Date().toISOString().slice(0,10);
+  let html = '<div id="calModal" style="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99;display:flex;align-items:flex-end;justify-content:center"><div style="background:var(--bg);color:var(--txt);width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:18px;max-height:88vh;overflow:auto">';
+  html += '<h2 style="margin:0 0 4px">📅 '+esc(_calName)+'</h2><p class="muted" style="margin:0 0 12px">בחר תאריכי הגעה ועזיבה</p>';
+  html += '<label class="muted">הגעה</label><input id="calFrom" type="date" min="'+today+'" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--bg);color:var(--txt);margin:4px 0 12px">';
+  html += '<label class="muted">עזיבה</label><input id="calTo" type="date" min="'+today+'" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--bg);color:var(--txt);margin:4px 0 12px">';
+  html += '<label class="muted">טלפון לחזרה</label><input id="calPhone" type="tel" placeholder="05X-XXX-XXXX" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--bg);color:var(--txt);margin:4px 0 12px">';
+  html += blk.length ? '<div class="muted">⛔ תאריכים חסומים: '+blk.map(esc).join(', ')+'</div>' : '<div class="muted">✅ אין חסימות ידועות - הבוט יאשר זמינות סופית</div>';
+  html += '<div id="calErr" style="color:#dc2626;font-size:14px;margin:8px 0;min-height:18px"></div>';
+  html += '<button id="calSend">📩 שלח בקשת הזמנה</button><button class="secondary" id="calClose">ביטול</button></div></div>';
+  document.body.insertAdjacentHTML("beforeend", html);
+  $("calClose").onclick=()=>{document.getElementById("calModal").remove();};
+  $("calSend").onclick=()=>{
+    const from=$("calFrom").value, to=$("calTo").value, phone=$("calPhone").value.trim();
+    const err=$("calErr");
+    if(!from||!to){err.textContent="בחר תאריך הגעה ועזיבה";return;}
+    if(to<=from){err.textContent="עזיבה חייבת להיות אחרי הגעה";return;}
+    if(!phone||phone.replace(/\D/g,"").length<9){err.textContent="הכנס טלפון תקין";return;}
+    // בדיקת חסימה פשוטה - אם תאריך חסום בתוך הטווח
+    const hit = blk.some(d=>d>=from && d<=to);
+    if(hit){err.textContent="⛔ הטווח כולל תאריך חסום - בחר תאריכים אחרים";return;}
+    const dates = from+" עד "+to;
+    const payload = JSON.stringify({action:'book', id:_calId, name:_calName, dates:dates, phone:phone});
+    const url="https://t.me/"+BOT+"?start=caravan_"+encodeURIComponent(_calId);
+    if(tg&&tg.initData&&tg.openTelegramLink){ tg.openTelegramLink(url); tg.close(); } else { window.open(url,"_blank"); }
+  };
+}
+function choose(id){ openCal(id); }
+$("list").addEventListener("click",e=>{const b=e.target.closest(".go");if(b)choose(b.dataset.id);});
+$("pax").onchange=render;
+function load(){
+  $("list").innerHTML='<div class="state">טוען קרוואנים…</div>';
+  fetch("https://raw.githubusercontent.com/osifeu-prog/caravan-club-data/main/caravans.json?t="+Date.now())
+    .then(r=>{if(!r.ok)throw new Error(r.status);return r.json();})
+    .then(d=>{items=Array.isArray(d)?d:[];render();})
+    .catch(()=>{$("list").innerHTML='<div class="state">לא הצלחתי לטעון קרוואנים.<br><button id="retry" class="secondary">נסה שוב</button></div>';$("retry").onclick=load;});
+}
+load();
+</script>
+<script>
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const b = document.getElementById('installBtn');
+  if (b) b.style.display = 'block';
+});
+const ib = document.getElementById('installBtn');
+if (ib) ib.addEventListener('click', async () => {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    const r = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    ib.style.display = 'none';
+  } else {
+    const h = document.getElementById('installHelp');
+    if (h) h.style.display = h.style.display === 'none' ? 'block' : 'none';
+  }
+});
+// אם כבר מותקן - הסתר כפתור
+window.addEventListener('appinstalled', () => {
+  const b = document.getElementById('installBtn');
+  if (b) b.style.display = 'none';
+});
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('service-worker.js').catch(()=>{});
+}
+</script>
+
+
+<script>
+(function(){
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (!tg) return;
+  tg.ready();
+  // כפתור טלגרם מובנה - לחיצה אחת להוספת אייקון
+  const btn = document.getElementById('installBtn');
+  if (btn) {
+    btn.textContent = '📱 הוסף אייקון למסך הבית - לחיצה אחת';
+    btn.onclick = () => {
+      try {
+        if (tg.addToHomeScreen) { tg.addToHomeScreen(); return; }
+      } catch(e) {}
+      const h = document.getElementById('installHelp');
+      if (h) h.style.display = 'block';
+    };
+    // אם כבר על מסך הבית - הסתר
+    try {
+      if (tg.checkHomeScreenStatus) tg.checkHomeScreenStatus((ok) => {
+        if (ok) btn.style.display = 'none';
+      });
+    } catch(e) {}
+  }
+})();
+</script>
+
+</body></html>
