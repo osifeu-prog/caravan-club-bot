@@ -2217,11 +2217,11 @@ async def share_photo_cb(update, context):
 
 def _make_qr_bytes(text):
     import qrcode as _qr, io as _io
-    qr = _qr.QRCode(version=None, error_correction=_qr.constants.ERROR_CORRECT_L, box_size=4, border=1)
+    qr = _qr.QRCode(version=None, error_correction=_qr.constants.ERROR_CORRECT_L, box_size=2, border=0)
     qr.add_data(text)
     qr.make(fit=True)
     img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
-    img = img.resize((380, 380))
+    img = img.resize((160, 160))
     buf = _io.BytesIO()
     buf.name = "qr.png"
     img.save(buf, "PNG")
@@ -2231,13 +2231,23 @@ def _make_qr_bytes(text):
 
 def _make_qr_ascii(text):
     import qrcode as _qr
-    qr = _qr.QRCode(border=0)
+    qr = _qr.QRCode(border=1, error_correction=_qr.constants.ERROR_CORRECT_L)
     qr.add_data(text)
     qr.make()
-    matrix = qr.get_matrix()
+    m = qr.get_matrix()
+    if len(m) % 2 == 1:
+        m.append([False]*len(m[0]))
     lines = []
-    for row in matrix:
-        lines.append("".join(chr(0x2588) if c else "  " for c in row))
+    for y in range(0, len(m), 2):
+        row = ""
+        for x in range(len(m[0])):
+            top = m[y][x]
+            bot = m[y+1][x]
+            if top and bot: row += chr(0x2588)
+            elif top and not bot: row += chr(0x2580)
+            elif not top and bot: row += chr(0x2584)
+            else: row += " "
+        lines.append(row.rstrip())
     return "\n".join(lines)
 
 def _get_qr_format(uid):
