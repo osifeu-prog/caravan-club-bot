@@ -76,3 +76,15 @@ settings.gradle
 *.apk
 *.idsig
 android.keystore
+
+*.bak_fix*
+
+bot.py.bak_*
+
+loyalty.py.bak_*
+
+*.bak_fix*
+
+bot.py.bak_*
+
+loyalty.py.bak_*

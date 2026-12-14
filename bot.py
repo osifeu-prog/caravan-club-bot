@@ -719,7 +719,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if _linked:
                 _ref_id = str(context.args[0])[4:].strip()
                 try:
-                    await context.bot.send_message(chat_id=int(_ref_id), text="🎉 חבר חדש הצטרף דרך הקישור שלך!\nכשהחבר ישלים הזמנה ראשונה - תקבל 10 נקודות!")
+                    await context.bot.send_message(chat_id=int(_ref_id), text="🎉 חבר חדש הצטרף דרך הקישור שלך!\nכשהחבר ישלים הזמנה ראשונה - תקבל 50 נקודות!")
                 except Exception:
                     pass
     except Exception:
@@ -1991,7 +1991,7 @@ async def _decide_booking(
                 if _referrer and _ref_award:
                     await context.bot.send_message(
                         chat_id=int(_referrer),
-                        text="✅ חבר שהבאת הזמין — קיבלת 10 נקודות!\nבדוק ב-/mypoints."
+                        text="✅ חבר שהבאת הזמין — קיבלת 50 נקודות!\nבדוק ב-/mypoints."
                     )
             except Exception:
                 pass
@@ -2170,7 +2170,7 @@ async def mypoints_cmd(update, context):
             total = sum(x.get("delta",0) for x in data if str(x.get("uid"))==uid)
     except Exception:
         pass
-    await update.message.reply_text(f"⭐ הנקודות שלך: {total}\n\n🎁 הרשמה: 20 נקודות\n👥 חבר מביא חבר: 10 נקודות לחבר\n📅 הזמנה ראשונה: 50 נקודות\n🏷️ 100 ראשונים: 20 נקודות\n💰 1% קאשבק על כל הזמנה\n🏆 500 = Regular | 1500 = VIP")
+    await update.message.reply_text(f"⭐ הנקודות שלך: {total}\n\n🎁 הרשמה: 20 נקודות\n👥 חבר מביא חבר: 50 נקודות לחבר\n📅 הזמנה ראשונה: 50 נקודות\n🏷️ 100 ראשונים: 20 נקודות\n💰 1% קאשבק על כל הזמנה\n🏆 500 = Regular | 1500 = VIP")
 
 
 async def myphoto_cmd(update, context):
@@ -2219,7 +2219,7 @@ async def myshare_cmd(update, context):
     me = await context.bot.get_me()
     link = f"https://t.me/{me.username}?start=ref_{uid}"
     kb = InlineKeyboardMarkup([[InlineKeyboardButton("📸 שתף עם התמונה שלי", callback_data="share_myphoto")], [InlineKeyboardButton("🚐 שתף עם קרוואן מועדף", callback_data="share_fav")], [InlineKeyboardButton("🔗 רק קישור", callback_data="share_link")]])
-    await update.message.reply_text(f"🔗 השיתוף שלך:\n{link}\n\nכל חבר שנכנס דרכך = 10 נקודות לך!\n\nאיך לשתף?", reply_markup=kb)
+    await update.message.reply_text(f"🔗 השיתוף שלך:\n{link}\n\nכל חבר שנכנס דרכך = 50 נקודות לך!\n\nאיך לשתף?", reply_markup=kb)
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     import time as _time
@@ -4120,7 +4120,7 @@ async def share_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await q.message.reply_text(txt)
     else:
         await q.message.reply_text(txt)
-    await q.message.reply_text("✅ זה הלינק האישי שלך!\nכל מי שירשם דרכו - תקבל 10 נקודות.\n\nאיך מפרסמים בפייסבוק נכון:\n1. שמור את התמונה למעלה לגלריה (לחץ ארוך)\n2. פייסבוק > פוסט חדש > תמונה > בחר את התמונה\n3. הדבק את הטקסט למעלה ככיתוב\n\nלא לשלוח רק לינק - פייסבוק לא מראה תמונה מלינק של טלגרם.")
+    await q.message.reply_text("✅ זה הלינק האישי שלך!\nכל מי שירשם דרכו - תקבל 50 נקודות.\n\nאיך מפרסמים בפייסבוק נכון:\n1. שמור את התמונה למעלה לגלריה (לחץ ארוך)\n2. פייסבוק > פוסט חדש > תמונה > בחר את התמונה\n3. הדבק את הטקסט למעלה ככיתוב\n\nלא לשלוח רק לינק - פייסבוק לא מראה תמונה מלינק של טלגרם.")
 
 async def gallery_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
