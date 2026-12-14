@@ -40,6 +40,10 @@ button.secondary{background:transparent;color:var(--txt);border:1px solid var(--
 
 <h1>🚐 Caravan Club Israel</h1>
 <p class="sub" id="who">טוען…</p>
+<div class="filters" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+<label style="font-size:13px;color:var(--hint)">הגעה<input id="searchFrom" type="date" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:var(--bg);color:var(--txt);margin-top:4px"></label>
+<label style="font-size:13px;color:var(--hint)">עזיבה<input id="searchTo" type="date" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:var(--bg);color:var(--txt);margin-top:4px"></label>
+</div>
 <div class="filters"><select id="pax"><option value="">כל מספר הנוסעים</option><option value="2">2 נוסעים ומעלה</option><option value="4">4 נוסעים ומעלה</option><option value="6">6 נוסעים ומעלה</option></select></div>
 <div id="list"><div class="state">טוען קרוואנים…</div></div>
 <button class="secondary" id="back">⬅️ חזרה לבוט</button>
@@ -54,6 +58,40 @@ const u=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
 $("who").textContent=u?("שלום, "+(u.first_name||"")):"נפתח מחוץ לטלגרם";
 $("back").onclick=()=>{if(tg)tg.close();else history.back();};
 let items=[];
+function calcRangePrice(o, from, to){
+  if(!from||!to||to<=from) return null;
+  const mid=num(o.price_mid), wk=num(o.price_weekend);
+  if(!mid&&!wk) return null;
+  let total=0, nights=0;
+  const d1=new Date(from+"T00:00:00"), d2=new Date(to+"T00:00:00");
+  for(let d=new Date(d1); d<d2; d.setDate(d.getDate()+1)){
+    const day=d.getDay();
+    total += (day===5||day===6) ? (wk||mid) : mid;
+    nights++;
+  }
+  return {total, nights};
+}
+function isAvailable(o, from, to){
+  if(!from||!to) return true;
+  const blk = Array.isArray(o.blocked) ? o.blocked : [];
+  return !blk.some(d=>d>=from && d<to);
+}
+function calStrip(o){
+  const blk = new Set(Array.isArray(o.blocked)?o.blocked:[]);
+  let html = '<div style="display:flex;gap:4px;flex-wrap:wrap;margin:8px 0">';
+  const today = new Date(); today.setHours(0,0,0,0);
+  const days = ["א","ב","ג","ד","ה","ו","ש"];
+  for(let i=0;i<14;i++){
+    const d = new Date(today); d.setDate(today.getDate()+i);
+    const iso = d.toISOString().slice(0,10);
+    const isBlocked = blk.has(iso);
+    const bg = isBlocked ? "#fee2e2" : "#dcfce7";
+    const sym = isBlocked ? "X" : "V";
+    html += '<div title="'+iso+'" style="flex:1;min-width:36px;text-align:center;background:'+bg+';border-radius:8px;padding:4px 2px;font-size:11px;cursor:pointer" onclick="document.getElementById(\'searchFrom\').value=\''+iso+'\';render();">'+days[d.getDay()]+'<br><b>'+d.getDate()+'/'+(d.getMonth()+1)+'</b><br>'+sym+'</div>';
+  }
+  html += '</div><div class="muted" style="font-size:12px">ירוק = פנוי, אדום = תפוס - לחיצה ממלאת הגעה</div>';
+  return html;
+}
 function card(o){
   const mid=num(o.price_mid),wk=num(o.price_weekend);
   const wd=(o.wallet_discount==null)?5:num(o.wallet_discount);
@@ -71,8 +109,10 @@ function card(o){
    +'<h2>'+esc(o.name||"קרוואן")+'</h2>'
    +(o.desc?'<div>'+esc(o.desc)+'</div>':'<div class="muted">תיאור יתווסף בקרוב</div>')
    +'<div class="specs">'+specs.map(s=>'<span class="chip">'+s+'</span>').join("")+'</div>'
+   + calStrip(o)
    +(o.promo?'<div class="promo">🎁 '+esc(o.promo)+'</div>':'')
    +'<div class="price">💰 אמצע שבוע: <b>'+(mid?mid+" ₪":"—")+'</b> | סופש: <b>'+(wk?wk+" ₪":"—")+'</b>'
+   + (function(){ const sf=$('searchFrom')?$('searchFrom').value:''; const st=$('searchTo')?$('searchTo').value:''; const r=calcRangePrice(o,sf,st); if(!r) return ''; return '<div style="background:#e6f4ea;border-radius:10px;padding:8px;margin:8px 0;font-weight:700">'+r.nights+' לילות | סהכ: '+r.total+' ש"ח</div>'; })()
    +(pay?'<br><span class="save">🏷️ תשלום ידני - ביט / העברה: מ-'+pay+' ₪</span> <span class="muted">(חסכת '+wd+'%)</span>':'')+'</div>'
    +(blk.length ? '<div class="muted">⛔ חסום: '+blk.join(', ')+'</div>' : '')
    +'<div class="muted">המחיר הסופי והזמינות מאושרים בבוט</div>'
@@ -80,7 +120,9 @@ function card(o){
 }
 function render(){
   const pax=num($("pax").value);
-  const f=items.filter(o=>!pax||!num(o.passengers)||num(o.passengers)>=pax);
+  const sf=$("searchFrom")?$("searchFrom").value:"";
+  const st=$("searchTo")?$("searchTo").value:"";
+  const f=items.filter(o=>(!pax||!num(o.passengers)||num(o.passengers)>=pax) && isAvailable(o,sf,st));
   if(!items.length){$("list").innerHTML='<div class="state">עדיין אין קרוואנים מאושרים.</div>';return;}
   if(!f.length){$("list").innerHTML='<div class="state">😕 אין קרוואנים מתאימים לסינון.</div>';return;}
   $("list").innerHTML=f.map(card).join("");
@@ -94,19 +136,35 @@ function openCal(id){
   const today = new Date().toISOString().slice(0,10);
   let html = '<div id="calModal" style="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99;display:flex;align-items:flex-end;justify-content:center"><div style="background:var(--bg);color:var(--txt);width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:18px;max-height:88vh;overflow:auto">';
   html += '<h2 style="margin:0 0 4px">📅 '+esc(_calName)+'</h2><p class="muted" style="margin:0 0 12px">בחר תאריכי הגעה ועזיבה</p>';
-  html += '<label class="muted">הגעה</label><input id="calFrom" type="date" min="'+today+'" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--bg);color:var(--txt);margin:4px 0 12px">';
-  html += '<label class="muted">עזיבה</label><input id="calTo" type="date" min="'+today+'" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--bg);color:var(--txt);margin:4px 0 12px">';
+  html += '<label class="muted">הגעה</label><input id="calFrom" type="date" value="'+(($("searchFrom")&&$("searchFrom").value)||"")+"' min="'+today+'" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--bg);color:var(--txt);margin:4px 0 12px">';
+  html += '<label class="muted">עזיבה</label><input id="calTo" type="date" value="'+(($("searchTo")&&$("searchTo").value)||"")+"' min="'+today+'" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--bg);color:var(--txt);margin:4px 0 12px">';
   html += '<label class="muted">טלפון לחזרה</label><input id="calPhone" type="tel" placeholder="05X-XXX-XXXX" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--bg);color:var(--txt);margin:4px 0 12px">';
   html += blk.length ? '<div class="muted">⛔ תאריכים חסומים: '+blk.map(esc).join(', ')+'</div>' : '<div class="muted">✅ אין חסימות ידועות - הבוט יאשר זמינות סופית</div>';
+  html += '<div id="calSummary" style="background:#e6f4ea;border-radius:10px;padding:10px;margin:8px 0;font-size:14px;min-height:20px"></div>';
   html += '<div id="calErr" style="color:#dc2626;font-size:14px;margin:8px 0;min-height:18px"></div>';
   html += '<button id="calSend">📩 שלח בקשת הזמנה</button><button class="secondary" id="calClose">ביטול</button></div></div>';
   document.body.insertAdjacentHTML("beforeend", html);
+  function _updSum(){
+    const _f=$("calFrom")?$("calFrom").value:"", _to=$("calTo")?$("calTo").value:"";
+    const _el=$("calSummary"); if(!_el) return;
+    if(!_f||!_to){ _el.textContent="בחר תאריכים לסיכום"; return; }
+    const _item = items.find(x=>String(x.id)===String(_calId));
+    const _r = _item ? calcRangePrice(_item,_f,_to) : null;
+    if(!_r){ _el.textContent="תאריכים לא תקינים"; return; }
+    _el.innerHTML = esc(_calName)+" | "+_r.nights+" לילות | "+_f+"  "+_to+" | סהכ: <b>"+_r.total+" ש\"ח</b>";
+  }
+  if($("calFrom")) $("calFrom").onchange=_updSum;
+  if($("calTo")) $("calTo").onchange=_updSum;
+  setTimeout(_updSum,50);
   $("calClose").onclick=()=>{document.getElementById("calModal").remove();};
   $("calSend").onclick=()=>{
     const from=$("calFrom").value, to=$("calTo").value, phone=$("calPhone").value.trim();
     const err=$("calErr");
     if(!from||!to){err.textContent="בחר תאריך הגעה ועזיבה";return;}
     if(to<=from){err.textContent="עזיבה חייבת להיות אחרי הגעה";return;}
+    const _nights = Math.round((new Date(to)-new Date(from))/86400000);
+    if(_nights<2){err.textContent="מינימום 2 לילות";return;}
+    if(_nights>30){err.textContent="מקסימום 30 לילות";return;}
     if(!phone||phone.replace(/\D/g,"").length<9){err.textContent="הכנס טלפון תקין";return;}
     // בדיקת חסימה פשוטה - אם תאריך חסום בתוך הטווח
     const hit = blk.some(d=>d>=from && d<to); // checkout day is NOT a blocked night
@@ -120,6 +178,8 @@ function openCal(id){
 function choose(id){ openCal(id); }
 $("list").addEventListener("click",e=>{const b=e.target.closest(".go");if(b)choose(b.dataset.id);});
 $("pax").onchange=render;
+if($("searchFrom")) $("searchFrom").onchange=render;
+if($("searchTo")) $("searchTo").onchange=render;
 function load(){
   $("list").innerHTML='<div class="state">טוען קרוואנים…</div>';
   fetch("https://raw.githubusercontent.com/osifeu-prog/caravan-club-data/main/caravans.json?t="+Date.now())
