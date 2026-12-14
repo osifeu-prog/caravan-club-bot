@@ -2217,11 +2217,11 @@ async def share_photo_cb(update, context):
 
 def _make_qr_bytes(text):
     import qrcode as _qr, io as _io
-    qr = _qr.QRCode(version=None, error_correction=_qr.constants.ERROR_CORRECT_L, box_size=2, border=0)
+    qr = _qr.QRCode(version=None, error_correction=_qr.constants.ERROR_CORRECT_L, box_size=8, border=2)
     qr.add_data(text)
     qr.make(fit=True)
     img = qr.make_image(fill_color="black", back_color="white").convert("RGB")
-    img = img.resize((160, 160))
+    img = img.resize((264, 264), _Im.NEAREST) if False else img
     buf = _io.BytesIO()
     buf.name = "qr.png"
     img.save(buf, "PNG")
@@ -2270,7 +2270,7 @@ async def qrpay_cmd(update, context):
         return
     # Choose format from args: /qrpay image / ascii / link
     fmt = (context.args[0].lower() if context.args else "image")
-    kb_text = "בחר פורמט:\n/qrpay image - תמונה\n/qrpay ascii - טקסט ASCII\n/qrpay link - קישור בלבד"
+    kb_text = "בחר פורמט:\n/qrpay image - תמונה\n/qrpay link - קישור\n/qrpay link - קישור בלבד"
     # Default: show TON if exists, else first method
     key = "ton" if "ton" in pay else next(iter(pay))
     val = pay[key]
@@ -2287,7 +2287,7 @@ async def qrpay_cmd(update, context):
         payload = val
         label = f"{key}: {val}"
     if fmt == "ascii":
-        ascii_qr = _make_qr_ascii(payload)
+        ascii_qr = "ASCII בוטל - השתמש בתמונה. QR בטקסט לא חד בטלגרם."
         await update.message.reply_text(f"QR תשלום - {label}\n\n```\n{ascii_qr}\n```\n\n{kb_text}")
     elif fmt == "link":
         await update.message.reply_text(f"קישור תשלום - {label}\n{payload}\n\n{kb_text}")
@@ -2301,7 +2301,7 @@ async def qr_cmd(update, context):
     me = await context.bot.get_me()
     link = f"https://t.me/{me.username}?start=ref_{uid}"
     buf = _make_qr_bytes(link)
-    await update.message.reply_photo(photo=buf, caption=f" ה-QR האישי שלך\n\nסרוק והצטרף דרכי - אני מקבל 50 נקודות!\n\n{link}")
+    await update.message.reply_photo(photo=buf, caption=f" ה-QR האישי שלך\n\nסרוק והצטרף דרכי - אני מקבל 50 נקודות, ואתה מקבל 5 נקודות בהצטרפות!\n\n{link}")
 
 
 async def share_qr_cb(update, context):
@@ -2311,14 +2311,14 @@ async def share_qr_cb(update, context):
     me = await context.bot.get_me()
     link = f"https://t.me/{me.username}?start=ref_{uid}"
     buf = _make_qr_bytes(link)
-    await q.message.reply_photo(photo=buf, caption=f"QR אישי\n{link}\nכל חבר = 50 נקודות!")
+    await q.message.reply_photo(photo=buf, caption=f"QR אישי\n{link}\nכל חבר = 50 נקודות לי, 5 נקודות לו!")
 
 async def myshare_cmd(update, context):
     uid = update.effective_user.id
     me = await context.bot.get_me()
     link = f"https://t.me/{me.username}?start=ref_{uid}"
     kb = InlineKeyboardMarkup([[InlineKeyboardButton("📸 שתף עם התמונה שלי", callback_data="share_myphoto")], [InlineKeyboardButton("🚐 שתף עם קרוואן מועדף", callback_data="share_fav")], [InlineKeyboardButton("🔗 רק קישור", callback_data="share_link")], [InlineKeyboardButton("QR", callback_data="myqr")]])
-    await update.message.reply_text(f"🔗 השיתוף שלך:\n{link}\n\nכל חבר שנכנס דרכך = 50 נקודות לך!\n\nאיך לשתף?", reply_markup=kb)
+    await update.message.reply_text(f"🔗 השיתוף שלך:\n{link}\n\nכל חבר שנכנס דרכך = 50 נקודות לך, והוא מקבל 5 נקודות!\n\nאיך לשתף?", reply_markup=kb)
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     import time as _time
@@ -5795,7 +5795,7 @@ ADMIN_COMMANDS = [
     ("system", "miniapp", "🌐 מיני-אפ", "פתיחת המיני-אפ", "miniapp_cmd", True),
     ("qr", " QR / שיתוף"), ("deploy", "play_backup", "\U0001F680 \u05D2\u05D1\u05D5\u05D9 Play Store", "\u05D4\u05E6\u05D2\u05EA \u05D2\u05D9\u05D1\u05D5\u05D9 Play Store - \u05E7\u05E8\u05D9\u05D0\u05D4 \u05D1\u05DC\u05D1\u05D3", "cmd_play_backup", True),
 ]
-ADMIN_CATS = [("diag", "🩺 אבחון"), ("bookings", "📅 הזמנות"), ("users", "👥 משתמשים"), ("caravans", "🏕️ קרוואנים"), ("pay", "💰 תשלומים"), ("stuck", "🆘 תקועים / עזרה"), ("system", "⚙️ מערכת"), ("deploy", "\U0001F680 \u05D4\u05E4\u05E6\u05D4 / Play Store")]
+ADMIN_CATS = [("diag", "🩺 אבחון"), ("bookings", "📅 הזמנות"), ("users", "👥 משתמשים"), ("caravans", "🏕️ קרוואנים"), ("pay", "💰 תשלומים"), ("stuck", "🆘 תקועים / עזרה"), ("system", "⚙️ מערכת"), ("qr", " QR / שיתוף"), ("deploy", "\U0001F680 \u05D4\u05E4\u05E6\u05D4 / Play Store")]
 
 def _admincc_fake_update(update, q):
     class _FakeMsg:
