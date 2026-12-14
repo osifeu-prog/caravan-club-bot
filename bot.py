@@ -2607,6 +2607,29 @@ async def on_admin_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await f.download_to_drive(fn)
     s = load_settings(); s.setdefault("photos", []).append(fn); save_settings(s)
     await update.message.reply_text(f"✅ תמונה נוספה לגלריה. סה\"כ: {len(s['photos'])} תמונות.\nלצפייה: /photos")
+
+async def save_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        return
+    if not context.args:
+        await update.message.reply_text("שימוש: /save <שם-קובץ>\nדוגמה: /save screenshot_1\nאחרי זה שלח תמונה - היא תישמר.")
+        return
+    name = context.args[0].replace("/", "_").replace("\\", "_")
+    context.user_data["awaiting_save"] = name
+    await update.message.reply_text(f" שלח עכשיו תמונה - תישמר כ- {name}.jpg\n(גם חשבונית / קבלה - אותו דבר)")
+
+async def on_save_photo(update, context):
+    name = context.user_data.get("awaiting_save")
+    if not name or not update.message.photo:
+        return
+    import os
+    os.makedirs("uploads", exist_ok=True)
+    fn = f"uploads/{name}.jpg"
+    f = await update.message.photo[-1].get_file()
+    await f.download_to_drive(fn)
+    context.user_data.pop("awaiting_save", None)
+    await update.message.reply_text(f" נשמר: {fn}\nבמחשב: הורד מ-Railway / העבר ל-git.\nלחשבונית: שלח /save receipt_<מס-הזמנה> + תמונה.")
+
     return ConversationHandler.END
 
 async def photos_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -6612,6 +6635,8 @@ def main():
     app.add_handler(CommandHandler("suggest", suggest_cmd))
     app.add_handler(CommandHandler("owners", owners_list_cmd))
     app.add_handler(ConversationHandler(entry_points=[CommandHandler("addphoto", addphoto_cmd)], states={99: [MessageHandler(filters.PHOTO, on_admin_photo)]}, fallbacks=[CommandHandler("cancel", cancel)]))
+    app.add_handler(CommandHandler("save", save_cmd))
+    app.add_handler(MessageHandler(filters.PHOTO, on_save_photo))
     app.add_handler(rot)
     _o = load_owners()
     import os as _os2
