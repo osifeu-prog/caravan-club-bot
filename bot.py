@@ -5782,6 +5782,7 @@ ADMIN_COMMANDS = [
     ("pay", "mypay", "💳 התשלום שלי", "פרטי התשלום שלך", "mypay_cmd", True),
     ("pay", "setwalletoffer", "👛 הנחת ארנק", "/setwalletoffer <אחוז> - לדוגמה: /setwalletoffer 5", "setwalletoffer_cmd", False),
     ("pay", "walletguide", "👛 מדריך ארנק", "מדריך ארנק טלגרם", "walletguide_cmd", True),
+    ("pay", "wallet", " ארנק", "מדריך ארנק טלגרם", "walletguide_cmd", True),
     ("pay", "points", "⭐ נקודות", "נקודות / נאמנות", "points_cmd", True),
     ("stuck", "stuck", "🆘 תקועים (אדמין)", "תור התקועים + מענה", "stuck_cmd", True),
     ("stuck", "sos", "🆘 SOS - נתקעתי", "/sos - אני תקוע, עזרה מהירה", "sos_cmd", True),
@@ -6550,6 +6551,7 @@ def main():
     app.add_handler(CommandHandler("setpay", setpay_cmd))
     app.add_handler(CommandHandler("payinfo", payinfo_cmd))
     app.add_handler(CommandHandler("walletguide", walletguide_cmd))
+    app.add_handler(CommandHandler("wallet", walletguide_cmd))
     app.add_handler(CommandHandler("caravans", caravans_cmd))
     app.add_handler(CommandHandler("whoami", whoami_cmd))
     app.add_handler(CommandHandler("invite", invite_cmd))
