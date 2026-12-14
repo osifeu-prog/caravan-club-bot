@@ -1334,6 +1334,35 @@ async def customer_cancel_booking_cb(update, context):
         await q.message.reply_text(f"לא ניתן לבטל הזמנה #{bid} - הסטטוס הנוכחי: {found.get('status')}. ניתן לבטל רק הזמנה שממתינה לאישור.")
         return
     found["status"] = "cancelled_by_customer"
+    # RESTORE AVAILABILITY
+    try:
+        _d = found.get("dates") or {}
+        _from = _d.get("from") if isinstance(_d, dict) else None
+        _to = _d.get("to") if isinstance(_d, dict) else None
+        if not _from and isinstance(_d, list) and _d:
+            _from = _d[0]; _to = _d[-1]
+        _cid = found.get("caravan_id")
+        if _from and _to and _cid is not None:
+            import datetime as _dt
+            _d1 = _dt.date.fromisoformat(str(_from)[:10])
+            _d2 = _dt.date.fromisoformat(str(_to)[:10])
+            _to_remove = set()
+            _cur = _d1
+            while _cur < _d2:
+                _to_remove.add(_cur.isoformat())
+                _cur += _dt.timedelta(days=1)
+            _cp = DP("caravans.json")
+            if os.path.exists(_cp):
+                _cars = json.load(open(_cp, encoding="utf-8"))
+                _lst = _cars if isinstance(_cars, list) else list(_cars.values()) if isinstance(_cars, dict) else []
+                for _c in _lst:
+                    if isinstance(_c, dict) and str(_c.get("id")) == str(_cid):
+                        _c["blocked"] = [d for d in (_c.get("blocked") or []) if d not in _to_remove]
+                        break
+                atomic_write_json(_cp, _cars, backup=True)
+                print(f"CANCEL RESTORE cid={_cid} freed={sorted(_to_remove)}")
+    except Exception as _e:
+        print(f"CANCEL RESTORE FAILED bid={bid}: {type(_e).__name__}: {_e}")
     try:
         atomic_write_json(DP("bookings.json"), bookings, backup=True)
     except Exception as _e:
