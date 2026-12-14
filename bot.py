@@ -3278,7 +3278,7 @@ async def search_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception:
         pass
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
-    kb = _M([[_B("👥 2 נוסעים", callback_data="search_pass2"), _B("👥 4 נוסעים", callback_data="search_pass4"), _B("👥 6 נוסעים", callback_data="search_pass6")], [_B("💰 עד 800 ₪", callback_data="search_price800"), _B("💰 עד 1000 ₪", callback_data="search_price1000"), _B("💰 עד 1200 ₪", callback_data="search_price1200")], [_B("📅 חיפוש לפי תאריכים", callback_data="search_dates_start")], [_B("🔄 הצג הכל", callback_data="search_all")]])
+    kb = _M([[_B("👥 2 נוסעים", callback_data="search_pass2"), _B("👥 4 נוסעים", callback_data="search_pass4"), _B("👥 6 נוסעים", callback_data="search_pass6")], [_B("💰 עד 800 ₪", callback_data="search_price800"), _B("💰 עד 1000 ₪", callback_data="search_price1000"), _B("💰 עד 1200 ₪", callback_data="search_price1200")], [_B("📅 חיפוש לפי תאריכים", callback_data="search_dates_start")], [_B("🔄 הצג הכל", callback_data="search_all"), [_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]])
     msg = update.effective_message
     if msg:
         await msg.reply_text("🔍 חיפוש וסינון - מה חשוב לך?", reply_markup=kb)
@@ -3307,12 +3307,13 @@ async def search_filter_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif data == "search_all":
         label = "🔄 כל הקרוואנים"
     if not filtered:
-        await q.message.reply_text(f"לא נמצאו קרוואנים - {label}.\nנסה סינון אחר עם /search")
+        await q.message.reply_text(f"לא נמצאו קרוואנים - {label}.\nנסה סינון אחר:", reply_markup=_M([[_B("\U0001F504 \u05D4\u05E6\u05D2 \u05D4\u05DB\u05DC", callback_data="search_all")], [_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]]))
         return
     kb = []
     for oid, o in filtered.items():
         wd = o.get("wallet_discount", load_settings().get("wallet_discount", 5))
         kb.append([_B(f"{o['name']} - מ-{o['price_mid']} ₪ | ארנק -{wd}% ⭐", callback_data=f"choose_{oid}")])
+    kb.append([_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")])
     await q.message.reply_text(f"✅ נמצאו {len(filtered)} קרוואנים - {label}:", reply_markup=_M(kb))
 
 async def caravans_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -3331,6 +3332,7 @@ async def caravans_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     for oid, o in owners.items():
         wd = o.get("wallet_discount", load_settings().get("wallet_discount", 5))
         kb.append([_B(f"{o['name']} - מ-{o['price_mid']} ₪ | ארנק -{wd}% ⭐", callback_data=f"choose_{oid}")])
+    kb.append([_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")])
     await update.message.reply_text("🚐 בחר קרוואן:", reply_markup=_M(kb))
 
 
@@ -3794,6 +3796,7 @@ async def search_dates_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         for oid, o in avail:
             wd = o.get("wallet_discount", load_settings().get("wallet_discount", 5))
             kb.append([_B(f"{o['name']} - מ-{o['price_mid']} ₪ | ארנק -{wd}% ⭐", callback_data=f"choose_{oid}")])
+        kb.append([_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")])
         await q.message.reply_text(f"✅ נמצאו {len(avail)} קרוואנים פנויים {start_d.strftime('%d.%m')}-{end_d.strftime('%d.%m')} ({len(days)} לילות):", reply_markup=_M(kb))
 
 EDIT_VALUE, EDIT_PHOTO = 300, 301
@@ -4265,6 +4268,7 @@ async def back_to_list_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         owners = {k:v for k,v in owners.items() if not v.get("demo") and _is_owner_public(v)}
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     kb = [[_B(f"{o['name']} - מ-{o['price_mid']} ₪", callback_data=f"choose_{oid}")] for oid, o in owners.items()]
+    kb.append([_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")])
     await q.message.reply_text("🚐 בחר קרוואן:", reply_markup=_M(kb))
 
 
