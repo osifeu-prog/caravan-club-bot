@@ -2269,7 +2269,7 @@ async def qrpay_cmd(update, context):
         return
     # Choose format from args: /qrpay image / ascii / link
     fmt = (context.args[0].lower() if context.args else "image")
-    kb_text = "בחר פורמט:\n/qrpay image - תמונה\n/qrpay link - קישור\n/qrpay link - קישור בלבד"
+    kb_text = "בחר פורמט:\n/qrpay image - תמונה\n/qrpay link - קישור בלבד"
     # Default: show TON if exists, else first method
     key = "ton" if "ton" in pay else next(iter(pay))
     val = pay[key]
