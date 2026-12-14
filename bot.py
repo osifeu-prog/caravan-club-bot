@@ -2230,11 +2230,21 @@ async def qr_cmd(update, context):
     buf = _make_qr_bytes(link)
     await update.message.reply_photo(photo=buf, caption=f" ה-QR האישי שלך\n\nסרוק והצטרף דרכי - אני מקבל 50 נקודות!\n\n{link}")
 
+
+async def share_qr_cb(update, context):
+    q = update.callback_query
+    await q.answer()
+    uid = update.effective_user.id
+    me = await context.bot.get_me()
+    link = f"https://t.me/{me.username}?start=ref_{uid}"
+    buf = _make_qr_bytes(link)
+    await q.message.reply_photo(photo=buf, caption=f"QR אישי\n{link}\nכל חבר = 50 נקודות!")
+
 async def myshare_cmd(update, context):
     uid = update.effective_user.id
     me = await context.bot.get_me()
     link = f"https://t.me/{me.username}?start=ref_{uid}"
-    kb = InlineKeyboardMarkup([[InlineKeyboardButton("📸 שתף עם התמונה שלי", callback_data="share_myphoto")], [InlineKeyboardButton("🚐 שתף עם קרוואן מועדף", callback_data="share_fav")], [InlineKeyboardButton("🔗 רק קישור", callback_data="share_link")]])
+    kb = InlineKeyboardMarkup([[InlineKeyboardButton("📸 שתף עם התמונה שלי", callback_data="share_myphoto")], [InlineKeyboardButton("🚐 שתף עם קרוואן מועדף", callback_data="share_fav")], [InlineKeyboardButton("🔗 רק קישור", callback_data="share_link")], [InlineKeyboardButton("QR", callback_data="share_qr")]])
     await update.message.reply_text(f"🔗 השיתוף שלך:\n{link}\n\nכל חבר שנכנס דרכך = 50 נקודות לך!\n\nאיך לשתף?", reply_markup=kb)
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -2634,7 +2644,7 @@ async def setpay_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     key = context.args[0].lower()
     val = " ".join(context.args[1:])
-    _allowed = {"bit", "bank", "card", "ton", "usdt", "bybit", "binance", "metamask"}
+    _allowed = {"bit", "bank", "card", "ton", "usdt", "bybit", "binance", "metamask", "wallet"}
     if key not in _allowed:
         await update.message.reply_text("סוג לא מוכר. מותר: bit / bank / card / ton / usdt / bybit / binance / metamask\nדוגמה: /setpay bybit UQCr...")
         return
@@ -6393,6 +6403,7 @@ def main():
     app.add_handler(CallbackQueryHandler(calendar_cb, pattern="^cal_"))
     app.add_handler(CallbackQueryHandler(gallery_cb, pattern="^gallery_"))
     app.add_handler(CallbackQueryHandler(share_cb, pattern="^share_"))
+    app.add_handler(CallbackQueryHandler(share_qr_cb, pattern="^share_qr$"))
     app.add_handler(CallbackQueryHandler(guest_gallery_cb, pattern="^guest_gallery_"))
     app.add_handler(CallbackQueryHandler(back_to_menu_cb, pattern="^back_to_menu$"))
     app.add_handler(CommandHandler("debug_community", debug_community_cmd))
