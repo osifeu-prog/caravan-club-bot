@@ -2232,7 +2232,7 @@ def _make_qr_ascii(text):
     matrix = qr.get_matrix()
     lines = []
     for row in matrix:
-        lines.append("".join("" if c else "  " for c in row))
+        lines.append("".join(chr(0x2588)*2 if c else "  " for c in row))
     return "\n".join(lines)
 
 def _get_qr_format(uid):
