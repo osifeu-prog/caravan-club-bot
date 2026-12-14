@@ -3421,13 +3421,13 @@ async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     _oid = (q.data or '').replace('choose_', '', 1)
     _orec = load_owners().get(str(_oid))
     if _orec is None or not _is_owner_public(_orec):
-        await q.message.reply_text('הקרוואן הזה לא זמין כרגע.')
+        await q.message.reply_text('הקרוואן הזה לא זמין כרגע.\nבחר קרוואן אחר או חזור לתפריט.', reply_markup=_M([[_B("\u2b05 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05E8\u05E9\u05D9\u05DE\u05D4", callback_data="back_to_list")], [_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]]))
         return
 
     oid = q.data.replace("choose_", "")
     o = load_owners().get(oid)
     if not o:
-        await q.message.reply_text("הקרוואן לא נמצא."); return
+        await q.message.reply_text("הקרוואן לא נמצא.\nבחר קרוואן אחר או חזור לתפריט.", reply_markup=_M([[_B("\u2b05 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05E8\u05E9\u05D9\u05DE\u05D4", callback_data="back_to_list")], [_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]])); return
     context.user_data["caravan_id"] = oid
     context.user_data["caravan_name"] = o["name"]
     txt = format_caravan_card(o, oid)
