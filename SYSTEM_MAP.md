@@ -74,3 +74,11 @@
 - **תיקון מסך תשלום (08/12):** `PAY_LABELS` כולל `bybit`/`binance` באות קטנה + `wallet`/`stars`, אחרת KeyError. `get_owner_pay` לא עושה fallback לבעלים אחר כש-`caravan_id` קיים — כל קרוואן רואה רק את אמצעי התשלום של הבעלים שלו.
 
 - **פאנל בעלים (08/12):** dmin_owners_cb מציג ממתינים עם כפתורי אשר/דחה/תמונות (owner_approve_/owner_reject_/owner_photos_) + רשימת מאושרים. האישור עצמו ב-owner_review_cb ושולח הודעה לבעלים.
+
+
+## 8. QR - Referral + Payment (14/12/2026) - מקור אמת: bot.py
+- /qr - QR אישי תמונה (ref link)
+- /myshare -> כפתור QR שלי, callback myqr (לא share_qr - התנגשות עם share_cb)
+- /qrpay [סכום] [image/ascii/link] - QR תשלום TON, USDT, Bit. דוגמה: /qrpay 0.5 ascii
+- פורמטים: image 380px / ascii half-block / link
+- כלל: כל פקודה חדשה חייבת להיכנס גם ל-/admin (bot.py line ~5856) וגם לכאן - אחרת לא מסונכרן
