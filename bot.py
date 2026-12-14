@@ -2621,7 +2621,18 @@ async def save_cmd(update, context):
 
 async def on_save_photo(update, context):
     name = context.user_data.get("awaiting_save")
-    if not name or not update.message.photo:
+    if not name:
+        return
+    if update.message.document:
+        import os
+        os.makedirs("uploads", exist_ok=True)
+        fn = f"uploads/{name}.jpg"
+        f = await update.message.document.get_file()
+        await f.download_to_drive(fn)
+        context.user_data.pop("awaiting_save", None)
+        await update.message.reply_text(f" נשמר כקובץ מלא: {fn}")
+        return ConversationHandler.END
+    if not update.message.photo:
         return
     import os
     os.makedirs("uploads", exist_ok=True)
@@ -6574,7 +6585,7 @@ def main():
     app.add_handler(CallbackQueryHandler(review_stars_cb, pattern="^review_stars_"))
     app.add_handler(CallbackQueryHandler(review_start_cb, pattern="^review_[0-9]+$"))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, review_text_msg))
-    app.add_handler(ConversationHandler(entry_points=[CommandHandler("save", save_cmd)], states={98: [MessageHandler(filters.PHOTO, on_save_photo)]}, fallbacks=[CommandHandler("cancel", cancel)]))
+    app.add_handler(ConversationHandler(entry_points=[CommandHandler("save", save_cmd)], states={98: [MessageHandler(filters.PHOTO | filters.Document.ALL, on_save_photo)]}, fallbacks=[CommandHandler("cancel", cancel)]))
     app.add_handler(MessageHandler(filters.PHOTO, myphoto_save))
     app.add_handler(MessageHandler(filters.PHOTO, review_photo_msg))
     app.add_handler(CommandHandler("done", review_finish_cmd))
