@@ -1,6 +1,33 @@
 ﻿import asyncio, json, os
+import pytest
 import bot as B
 from publish_data import public_id
+
+FAKE_OID = "999999"
+
+def _fake_owner():
+    # mirrors _is_owner_public: approved=True, status approved, not demo
+    # + price fields so calc.total > 0 in webapp_data_handler
+    return {
+        "name": "Test Caravan",
+        "approved": True,
+        "status": "approved",
+        "price": 300,
+        "price_per_night": 300,
+        "price_night": 300,
+        "night_price": 300,
+        "beds": 4,
+        "size": "M",
+        "blocked": [],
+    }
+
+@pytest.fixture
+def fake_owner(monkeypatch):
+    owners = {FAKE_OID: _fake_owner()}
+    monkeypatch.setattr(B, "load_owners", lambda: owners)
+    # block reading real blocked.json / bookings.json - deterministic
+    monkeypatch.setattr(B, "_all_blocked_dates", lambda oid=None: set(_fake_owner().get("blocked", [])) if oid == FAKE_OID else set())
+    return FAKE_OID, owners[FAKE_OID]
 
 def _make_ctx(payload_dict):
     class FakeMsg:
@@ -21,17 +48,11 @@ def _make_ctx(payload_dict):
     msg = FakeMsg(json.dumps(payload_dict))
     return FakeUpdate(msg), FakeCtx(), msg
 
-def _public_owner():
-    owners = B.load_owners()
-    for k, v in owners.items():
-        if B._is_owner_public(v):
-            return str(k), v
-    raise AssertionError("no public owner in fixture")
-
-def test_miniapp_book_public_id_returns_people():
-    oid, o = _public_owner()
+def test_miniapp_book_public_id_returns_people(fake_owner):
+    oid, o = fake_owner
+    assert B._is_owner_public(o) is True
     pub = public_id(oid)
-    assert pub.startswith("c")  # HMAC format, NOT caravan-
+    assert pub.startswith("c")
     from datetime import timedelta
     d1 = B._today_il() + timedelta(days=20)
     d2 = d1 + timedelta(days=3)
@@ -41,25 +62,23 @@ def test_miniapp_book_public_id_returns_people():
     assert ctx.user_data.get("caravan_id") == oid
     assert len(ctx.user_data.get("dates", [])) == 3
     assert (ctx.user_data.get("calc") or {}).get("total") > 0
-    # checkout day is NOT a blocked night - dates exclude d2
     assert d2.isoformat() not in ctx.user_data["dates"]
 
-def test_miniapp_book_blocked_returns_none():
-    oid, o = _public_owner()
+def test_miniapp_book_blocked_returns_none(fake_owner, monkeypatch):
+    oid, o = fake_owner
     pub = public_id(oid)
-    blocked = sorted(B._all_blocked_dates(oid))
-    if not blocked:
-        return  # no blocked dates in fixture - skip
-    from datetime import date
-    d1 = date.fromisoformat(blocked[0])
-    d2 = d1 + __import__("datetime").timedelta(days=2)
+    from datetime import date, timedelta
+    d1 = B._today_il() + timedelta(days=30)
+    d2 = d1 + timedelta(days=2)
+    # force this range to be blocked - deterministic, no real files
+    monkeypatch.setattr(B, "_all_blocked_dates", lambda oid=None: {d1.isoformat(), (d1 + timedelta(days=1)).isoformat()})
     upd, ctx, msg = _make_ctx({"action":"book","id":pub,"dates":{"from":d1.isoformat(),"to":d2.isoformat(),"nights":2},"phone":"0501234567"})
     res = asyncio.run(B.webapp_data_handler(upd, ctx))
     assert res is None
     assert "dates" not in ctx.user_data
 
-def test_miniapp_choose_public_id():
-    oid, o = _public_owner()
+def test_miniapp_choose_public_id(fake_owner):
+    oid, o = fake_owner
     pub = public_id(oid)
     upd, ctx, msg = _make_ctx({"action":"choose","caravan_id":pub})
     res = asyncio.run(B.webapp_data_handler(upd, ctx))
