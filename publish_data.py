@@ -88,7 +88,7 @@ def filter_blocked_dates(values, today):
 def _public_reviews(raw):
     out = []
     for r in (raw if isinstance(raw, list) else []):
-        if not isinstance(r, dict):
+        if not isinstance(r, dict) or r.get("approved") is False:
             continue
         try:
             stars = int(r.get("stars"))

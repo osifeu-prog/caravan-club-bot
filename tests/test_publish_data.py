@@ -118,3 +118,7 @@ def test_reviews_are_sanitized(monkeypatch):
         assert s not in blob
     assert it["reviews"] == [{"stars": 5, "text": "great trip"}]
     assert it["rating_avg"] == 5.0 and it["reviews_count"] == 1
+
+
+def test_unapproved_review_not_published():
+    assert pd._public_reviews([{"stars": 5, "text": "x", "approved": False}, {"stars": 4, "text": "y", "approved": True}]) == [{"stars": 4, "text": "y"}]
