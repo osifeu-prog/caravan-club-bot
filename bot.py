@@ -2927,14 +2927,16 @@ async def myprice_holiday_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE
     except Exception: await update.message.reply_text("דוגמה: /myprice_holiday 1500")
 
 async def myprice_weekend_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_owner(update.effective_user.id): return
+    if not is_owner(update.effective_user.id):
+        await update.message.reply_text("רק בעל קרוואן. ליומן של אליהו - שלח /caravans"); return
     try:
         owners = load_owners(); owners[str(update.effective_user.id)]["price_weekend"] = int(context.args[0]); save_owners(owners)
         await update.message.reply_text(f"✅ מחיר סופש שלך: {context.args[0]} ₪")
     except Exception: await update.message.reply_text("דוגמה: /myprice_weekend 1300")
 
 async def mycalendar_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_owner(update.effective_user.id): return
+    if not is_owner(update.effective_user.id):
+        await update.message.reply_text("רק בעל קרוואן. ליומן של אליהו - שלח /caravans"); return
     o = get_owner(update.effective_user.id)
     await update.message.reply_text("📅 חסומים שלך:\n" + ("\n".join(o.get("blocked", [])) if o.get("blocked") else "הכל פנוי") + "\n\nחסימה: /myblock 20.06-23.06\nשחרור: /myunblock 20.06-23.06")
 
@@ -3304,7 +3306,8 @@ async def role_cb(update, context):
     else:
         await q.message.reply_text("מעולה! אתה שותף.\n\nשלח לבעל הקרוואן את ה-ID שלך - הוא יוסיף אותך עם /coowner\n\nה-ID שלך: " + str(q.from_user.id) + "\n\nאו שלח /whoami לראות אותו שוב.")
 async def mypay_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_owner(update.effective_user.id): return
+    if not is_owner(update.effective_user.id):
+        await update.message.reply_text("רק בעל קרוואן. ליומן של אליהו - שלח /caravans"); return
     if len(context.args) < 2:
         o = get_owner(update.effective_user.id); pay = o.get("pay", {})
         _labels = PAY_LABELS
@@ -3429,7 +3432,8 @@ async def setwalletoffer_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
 async def mywalletoffer_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Owner: /mywalletoffer 5
-    if not is_owner(update.effective_user.id): return
+    if not is_owner(update.effective_user.id):
+        await update.message.reply_text("רק בעל קרוואן. ליומן של אליהו - שלח /caravans"); return
     if not context.args:
         o = get_owner(update.effective_user.id)
         await update.message.reply_text(f"הנחת ארנק שלך: {o.get('wallet_discount', 5)}%\nשינוי: /mywalletoffer 5")
