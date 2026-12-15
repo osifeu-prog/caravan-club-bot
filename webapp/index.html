@@ -119,7 +119,7 @@ function calStrip(o){
     else if(from && to && iso > from && iso < to) { bg = "#bbdefb"; }
     const sym = isBlocked ? "<br>X" : "";
     const click = (isBlocked || past) ? "" : " onclick=\"pickCal('"+iso+"')\"";
-    html += '<div title="'+iso+'" style="text-align:center;background:'+bg+';border-radius:8px;padding:6px 2px;font-size:11px;cursor:'+cur+';'+extra+'"'+click+'>'+d+'<br><b>'+d+'/'+(m+1)+'</b>'+sym+'</div>';
+    html += '<div title="'+iso+'" style="text-align:center;background:'+bg+';border-radius:8px;padding:6px 2px;font-size:11px;cursor:'+cur+';'+extra+'"'+click+'>'+d+sym+'</div>';
   }
   html += '</div><div class="muted" style="font-size:12px;margin-top:6px">ירוק = פנוי, אדום = תפוס - לחיצה 1 = הגעה, לחיצה 2 = עזיבה</div></div>';
   return html;
