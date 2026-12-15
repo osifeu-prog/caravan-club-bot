@@ -3987,7 +3987,7 @@ def _my_oid(uid):
         if isinstance(_o,dict) and int(uid or 0) in [int(x) for x in (_o.get('managers') or [])]:
             return _oid
     if is_admin(uid):
-        # אדמין מנהל את הקרוואן של אליהו זהר (7757102350)
+        # אדמין מנהל את הקרוואן של בעלים לדוגמה
         if "7757102350" in owners:
             return "7757102350"
     return None
@@ -6856,7 +6856,7 @@ def main():
     import os as _os2
     _admin = _os2.getenv("ADMIN_ID", "0")
     if _admin not in _o:
-        _o[_admin] = {"name": "הקראוון של אליהו זהר", "price_mid": 800, "price_weekend": 1200, "photos": [], "blocked": [], "pay": {}, "approved": True}; save_owners(_o)
+        _o[_admin] = {"name": "קרוואן לדוגמה", "price_mid": 800, "price_weekend": 1200, "photos": [], "blocked": [], "pay": {}, "approved": True}; save_owners(_o)
     print("Caravan bot running... WEBHOOK MODE")
     import os as _osw
     _port = int(_osw.getenv("PORT", "8080"))
