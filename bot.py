@@ -773,8 +773,8 @@ def _resolve_range(a, b, today):
     da, ma = int(a.split(".")[0]), int(a.split(".")[1])
     db, mb = int(b.split(".")[0]), int(b.split(".")[1])
     d1 = date(today.year, ma, da)
-    # FIX pilot-blockers: no auto year jump
-    # past dates rejected in on_dates
+    if d1 < today:
+        d1 = date(today.year + 1, ma, da)
     d2 = date(d1.year, mb, db)
     if d2 <= d1:
         d2 = date(d1.year + 1, mb, db)
@@ -796,9 +796,9 @@ async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         a,b = _txt.split("-")
         d1, d2 = _resolve_range(a.strip(), b.strip(), _today_il())
-        if d1 < _today_il():
-            await update.message.reply_text("תאריך עבר. שלח תאריך עתידי, לדוגמה: 19.12-22.12")
-            return DATES
+        # NOTE: תאריך בלי שנה שעבר -> מתפרש כשנה הבאה, עם שנה מוצגת באישור
+        # NOTE: דחיית עבר רק לתאריך עם שנה מפורשת - לא מיושם עדיין
+        pass # placeholder
         if (d2 - d1).days > 30:
             await update.message.reply_text("מקסימום 30 לילות. נסה טווח קצר יותר: 12.06-15.06"); return DATES
         days = [(d1 + timedelta(days=i)) for i in range((d2-d1).days)]
