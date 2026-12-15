@@ -1279,7 +1279,7 @@ def _fmt_booking_dates(dates):
     except Exception:
         return str(dates)
 
-_CANCELLABLE = ("pending_approval",)
+_CANCELLABLE = ("pending_approval", "approved", "confirmed")
 
 def _is_cancellable(b):
     return str((b or {}).get("status") or "").strip().lower() in _CANCELLABLE
@@ -3080,6 +3080,25 @@ async def ga_status_cmd(update, context):
     )
     await update.message.reply_text(txt)
 
+async def status_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("No access."); return
+    import glob, os, json
+    bookings=[]
+    try:
+        bookings=json.load(open("/data/bookings.json", encoding="utf-8"))
+        if isinstance(bookings, dict): bookings=bookings.get("bookings",[])
+    except Exception: pass
+    backs=sorted(glob.glob("/data/backups/*"))
+    last=os.path.basename(backs[-1]) if backs else "no backup"
+    pend=sum(1 for b in bookings if str(b.get("status","")).lower() in ("pending_approval","pending"))
+    appr=sum(1 for b in bookings if str(b.get("status","")).lower() in ("approved","confirmed"))
+    await update.message.reply_text(f"Status: bookings={len(bookings)} pending={pend} approved={appr} last_backup={last}")
+
+async def sync_cmd(update, context):
+    if not is_admin(update.effective_user.id):
+        await update.message.reply_text("No access."); return
+    await update.message.reply_text("Sync step1: compare /data vs GitHub via /viewfile and /caravans")
 async def backup_cmd(update, context):
     if not is_admin(update.effective_user.id):
         await update.message.reply_text("רק בעל המערכת."); return
@@ -6808,6 +6827,8 @@ def main():
     app.add_handler(CommandHandler("myunblock", myunblock_cmd))
     app.add_handler(CommandHandler("sos", sos_cmd))
     app.add_handler(CommandHandler("codemap", codemap_cmd))
+    app.add_handler(CommandHandler("status", status_cmd))
+    app.add_handler(CommandHandler("sync", sync_cmd))
     app.add_handler(CommandHandler("eod", eod_cmd))
     app.add_handler(CommandHandler("sod", sod_cmd))
     app.add_handler(CommandHandler("mypay", mypay_cmd))
