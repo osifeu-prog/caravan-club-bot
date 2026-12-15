@@ -3089,7 +3089,7 @@ async def status_cmd(update, context):
         bookings=json.load(open("/data/bookings.json", encoding="utf-8"))
         if isinstance(bookings, dict): bookings=bookings.get("bookings",[])
     except Exception: pass
-    backs=sorted(glob.glob("/data/backups/*"))
+    backs=sorted(glob.glob("/data/backups/bak_*"))
     last=os.path.basename(backs[-1]) if backs else "no backup"
     pend=sum(1 for b in bookings if str(b.get("status","")).lower() in ("pending_approval","pending"))
     appr=sum(1 for b in bookings if str(b.get("status","")).lower() in ("approved","confirmed"))
