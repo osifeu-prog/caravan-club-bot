@@ -109,7 +109,7 @@ function calStrip(o){
   for(let i=0;i<start;i++) html += '<div></div>';
   for(let d=1; d<=daysIn; d++){
     const dt = new Date(y, m, d);
-    const iso = dt.toISOString().slice(0,10);
+    const iso = y + "-" + String(m+1).padStart(2,"0") + "-" + String(d).padStart(2,"0"); // local date, NOT toISOString
     const isBlocked = blk.has(iso);
     const past = dt < today;
     let bg = "#dcfce7", cur = "pointer", extra = "";
@@ -188,7 +188,7 @@ function openCal(id){
   const item = items.find(x=>String(x.id)===String(id));
   _calId=String(id); _calName=item?item.name:'קרוואן '+id;
   const blk = item && Array.isArray(item.blocked) ? item.blocked : [];
-  const today = new Date().toISOString().slice(0,10);
+  const _td = new Date(); const today = _td.getFullYear() + "-" + String(_td.getMonth()+1).padStart(2,"0") + "-" + String(_td.getDate()).padStart(2,"0"); // local
   let html = '<div id="calModal" style="position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99;display:flex;align-items:flex-end;justify-content:center"><div style="background:var(--bg);color:var(--txt);width:100%;max-width:480px;border-radius:20px 20px 0 0;padding:18px;max-height:88vh;overflow:auto">';
   html += '<h2 style="margin:0 0 4px">📅 '+esc(_calName)+'</h2><p class="muted" style="margin:0 0 12px">בחר תאריכי הגעה ועזיבה</p>';
   const _fv = ($("searchFrom") && $("searchFrom").value) || "";
@@ -216,13 +216,13 @@ function openCal(id){
   $("calClose").onclick=()=>{document.getElementById("calModal").remove();};
   $("calSend").onclick=()=>{
     const from=$("calFrom").value, to=$("calTo").value, phone=$("calPhone").value.trim();
-    const err=$("calErr");
+    const err=$("calErr"); err.textContent=""; // clear stale error
     if(!from||!to){err.textContent="בחר תאריך הגעה ועזיבה";return;}
     if(to<=from){err.textContent="עזיבה חייבת להיות אחרי הגעה";return;}
     const _nights = Math.round((new Date(to)-new Date(from))/86400000);
     if(_nights<2){err.textContent="מינימום 2 לילות";return;}
     if(_nights>30){err.textContent="מקסימום 30 לילות";return;}
-    if(!phone||phone.replace(/\D/g,"").length<9){err.textContent="הכנס טלפון תקין";return;}
+    const _digits = phone.replace(/\D/g,"").replace(/^972/,"0"); if(!/^05\d{8}$/.test(_digits)){err.textContent="הכנס טלפון תקין (05X-XXX-XXXX)";return;} phone = _digits;
     // בדיקת חסימה פשוטה - אם תאריך חסום בתוך הטווח
     const hit = blk.some(d=>d>=from && d<to); // checkout day is NOT a blocked night
     if(hit){err.textContent="⛔ הטווח כולל תאריך חסום - בחר תאריכים אחרים";return;}
