@@ -116,3 +116,8 @@ def summarize_funnel2(events):
         "steps": ordered_steps,
         "raw": dict(raw_counts),
     }
+
+
+for _s in ("PAYMENT_CASH", "BOOKING_SAVED"):
+    if _s not in BOOKING_FUNNEL_STEPS:
+        BOOKING_FUNNEL_STEPS.append(_s)
