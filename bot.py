@@ -647,7 +647,7 @@ def _parse_caravan_start_arg(arg):
 def _caravan_full_kb(oid):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     from telegram import WebAppInfo as _W
-    return _M([[ _B("🌐 מיני-אפ", web_app=_W(url="https://caravan.slh-nft.com/webapp/?v=3b68830")) ], [ _B("📅 בדוק זמינות", callback_data="book_this") ], [ _B("🗓 יומן פנויות", callback_data=f"cal_{oid}") ], [ _B("❤️ שמור למועדפים", callback_data=f"fav_{oid}") ], [ _B("⭐️ כתוב ביקורת", callback_data=f"review_{oid}") ], [ _B("⭐ איך משלמים?", callback_data="wallet_guide_btn") ], [ _B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0") ], [ _B("📤 שתף את הקרוואן", callback_data=f"share_{oid}") ], [ _B("📸 תמונות גולשים", callback_data=f"guest_gallery_{oid}_0"), _B("⭐️ ביקורות", callback_data=f"reviews_{oid}") ], [ _B("⬅️ חזרה לרשימה", callback_data="back_to_list") ]])
+    return _M([[ _B("🌐 מיני-אפ", web_app=_W(url="https://caravan.slh-nft.com/webapp/?v=51072d9")) ], [ _B("📅 בדוק זמינות", callback_data="book_this") ], [ _B("🗓 יומן פנויות", callback_data=f"cal_{oid}") ], [ _B("❤️ שמור למועדפים", callback_data=f"fav_{oid}") ], [ _B("⭐️ כתוב ביקורת", callback_data=f"review_{oid}") ], [ _B("⭐ איך משלמים?", callback_data="wallet_guide_btn") ], [ _B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0") ], [ _B("📤 שתף את הקרוואן", callback_data=f"share_{oid}") ], [ _B("📸 תמונות גולשים", callback_data=f"guest_gallery_{oid}_0"), _B("⭐️ ביקורות", callback_data=f"reviews_{oid}") ], [ _B("⬅️ חזרה לרשימה", callback_data="back_to_list") ]])
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
@@ -737,7 +737,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # מבנה אחד נקי: Inline = רק מיני-אפ + בחירת קרוואן. השאר - במקלדת הקבועה למטה בלבד, בלי כפולים
     from telegram import WebAppInfo as _W2
     kb = [
-        [InlineKeyboardButton("🌐 מיני-אפ", web_app=_W2(url="https://caravan.slh-nft.com/webapp/"))],
+        [InlineKeyboardButton("🌐 מיני-אפ", web_app=_W2(url="https://caravan.slh-nft.com/webapp/?v=51072d9"))],
     ]
     try:
         _oid = _my_oid(update.effective_user.id)
@@ -1529,7 +1529,7 @@ def get_main_kb(uid):
     # MiniApp via Reply KeyboardButton - only way sendData() works
     try:
         from telegram import KeyboardButton as _KB, WebAppInfo as _WAI
-        rows.append([_KB("\U0001F310 \u05DE\u05D9\u05E0\u05D9-\u05D0\u05E4 \u05D4\u05D6\u05DE\u05E0\u05D4", web_app=_WAI(url="https://caravan.slh-nft.com/webapp/"))])
+        rows.append([_KB("\U0001F310 \u05DE\u05D9\u05E0\u05D9-\u05D0\u05E4 \u05D4\u05D6\u05DE\u05E0\u05D4", web_app=_WAI(url="https://caravan.slh-nft.com/webapp/?v=51072d9"))])
     except Exception:
         pass
     return _RKB(rows, resize_keyboard=True, is_persistent=True)
@@ -3579,7 +3579,7 @@ async def choose_caravan_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["caravan_id"] = oid
     context.user_data["caravan_name"] = o["name"]
     txt = format_caravan_card(o, oid)
-    kb = _M([[_B("🌐 מיני-אפ", web_app=__import__("telegram").WebAppInfo(url="https://caravan.slh-nft.com/webapp/?v=3b68830"))], [_B("📅 בדוק זמינות", callback_data="book_this")], [_B("🗓 יומן פנויות", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים?", callback_data="wallet_guide_btn")], [_B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0")], [_B("📤 שתף את הקרוואן", callback_data=f"share_{oid}")], [_B("📸 תמונות גולשים", callback_data=f"guest_gallery_{oid}_0"), _B("⭐ ביקורות", callback_data=f"reviews_{oid}")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")], [_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]])
+    kb = _M([[_B("🌐 מיני-אפ", web_app=__import__("telegram").WebAppInfo(url="https://caravan.slh-nft.com/webapp/?v=51072d9"))], [_B("📅 בדוק זמינות", callback_data="book_this")], [_B("🗓 יומן פנויות", callback_data=f"cal_{oid}")], [_B("❤️ שמור למועדפים", callback_data=f"fav_{oid}")], [_B("⭐ כתוב ביקורת", callback_data=f"review_{oid}")], [_B("⭐ איך משלמים?", callback_data="wallet_guide_btn")], [_B("📸 גלריה - קרוסלה", callback_data=f"gallery_{oid}_0")], [_B("📤 שתף את הקרוואן", callback_data=f"share_{oid}")], [_B("📸 תמונות גולשים", callback_data=f"guest_gallery_{oid}_0"), _B("⭐ ביקורות", callback_data=f"reviews_{oid}")], [_B("⬅ חזרה לרשימה", callback_data="back_to_list")], [_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]])
     _owner_photo = o.get("owner_photo")
     if _owner_photo:
         try:
@@ -6548,7 +6548,7 @@ async def webapp_data_handler(update, context):
 async def miniapp_cmd(update, context):
     from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
     from telegram import WebAppInfo as _WAI
-    kb = _M([[_B("🌐 מיני-אפ", web_app=_WAI(url="https://caravan.slh-nft.com/webapp/?v=3b68830"))]])
+    kb = _M([[_B("🌐 מיני-אפ", web_app=_WAI(url="https://caravan.slh-nft.com/webapp/?v=51072d9"))]])
     await update.message.reply_text("🚐 Caravan Club Israel - מיני-אפ", reply_markup=kb)
 
 # --- /buy - Caravan Bridge - Stars + רישיון ---
