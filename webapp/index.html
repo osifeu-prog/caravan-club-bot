@@ -78,20 +78,50 @@ function isAvailable(o, from, to){
   const blk = Array.isArray(o.blocked) ? o.blocked : [];
   return !blk.some(d=>d>=from && d<to);
 }
+let _calOff = 0;
+function calNav(d){ _calOff += d; render(); }
+function pickCal(iso){
+  const f = document.getElementById('searchFrom');
+  const tt = document.getElementById('searchTo');
+  if(!f || !tt) return;
+  const from = f.value, to = tt.value;
+  if(!from || (from && to) || iso < from){ f.value = iso; tt.value = ''; }
+  else { tt.value = iso; }
+  render();
+}
 function calStrip(o){
   const blk = new Set(Array.isArray(o.blocked)?o.blocked:[]);
-  let html = '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:8px 0;direction:rtl">';
   const today = new Date(); today.setHours(0,0,0,0);
-  const days = ["א","ב","ג","ד","ה","ו","ש"];
-  for(let i=0;i<14;i++){
-    const d = new Date(today); d.setDate(today.getDate()+i);
-    const iso = d.toISOString().slice(0,10);
+  const base = new Date(today.getFullYear(), today.getMonth() + _calOff, 1);
+  const y = base.getFullYear(), m = base.getMonth();
+  const daysIn = new Date(y, m+1, 0).getDate();
+  const names = ["ינואר","פברואר","מרץ","אפריל","מאי","יוני","יולי","אוגוסט","ספטמבר","אוקטובר","נובמבר","דצמבר"];
+  const from = document.getElementById('searchFrom') ? document.getElementById('searchFrom').value : '';
+  const to = document.getElementById('searchTo') ? document.getElementById('searchTo').value : '';
+  // ראשון בשבוע = א, בישראל: (getDay()+6)%7 -> א=0
+  let start = (new Date(y, m, 1).getDay() + 6) % 7;
+  let html = '<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'
+    + '<button type="button" onclick="calNav(-1)" style="width:32px;padding:4px"></button>'
+    + '<b>'+names[m]+' '+y+'</b>'
+    + '<button type="button" onclick="calNav(1)" style="width:32px;padding:4px"></button></div>';
+  html += '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;direction:rtl;text-align:center">';
+  ["א","ב","ג","ד","ה","ו","ש"].forEach(d=>{ html += '<div style="font-size:11px;color:#888;font-weight:700">'+d+'</div>'; });
+  for(let i=0;i<start;i++) html += '<div></div>';
+  for(let d=1; d<=daysIn; d++){
+    const dt = new Date(y, m, d);
+    const iso = dt.toISOString().slice(0,10);
     const isBlocked = blk.has(iso);
-    const bg = isBlocked ? "#fee2e2" : "#dcfce7";
-    const sym = isBlocked ? "X" : "";
-    html += '<div title="'+iso+'" style="text-align:center;background:'+bg+';border-radius:8px;padding:4px 2px;font-size:11px;cursor:pointer" onclick="document.getElementById(\'searchFrom\').value=\''+iso+'\';render();">'+days[d.getDay()]+'<br><b>'+d.getDate()+'/'+(d.getMonth()+1)+'</b><br>'+sym+'</div>';
+    const past = dt < today;
+    let bg = "#dcfce7", cur = "pointer", extra = "";
+    if(isBlocked || past){ bg = "#fee2e2"; cur = "not-allowed"; }
+    if(from && iso === from) { bg = "#2196f3"; extra = "color:#fff;font-weight:700"; }
+    else if(to && iso === to) { bg = "#2196f3"; extra = "color:#fff;font-weight:700"; }
+    else if(from && to && iso > from && iso < to) { bg = "#bbdefb"; }
+    const sym = isBlocked ? "<br>X" : "";
+    const click = (isBlocked || past) ? "" : " onclick=\"pickCal('"+iso+"')\"";
+    html += '<div title="'+iso+'" style="text-align:center;background:'+bg+';border-radius:8px;padding:6px 2px;font-size:11px;cursor:'+cur+';'+extra+'"'+click+'>'+d+'<br><b>'+d+'/'+(m+1)+'</b>'+sym+'</div>';
   }
-  html += '</div><div class="muted" style="font-size:12px">ירוק = פנוי, אדום = תפוס - לחיצה ממלאת הגעה</div>';
+  html += '</div><div class="muted" style="font-size:12px;margin-top:6px">ירוק = פנוי, אדום = תפוס - לחיצה 1 = הגעה, לחיצה 2 = עזיבה</div></div>';
   return html;
 }
 let _galIdx = {};
