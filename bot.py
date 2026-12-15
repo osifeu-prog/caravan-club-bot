@@ -1279,7 +1279,7 @@ def _fmt_booking_dates(dates):
     except Exception:
         return str(dates)
 
-_CANCELLABLE = ("pending_approval", "approved", "confirmed")
+_CANCELLABLE = ("pending_approval",)
 
 def _is_cancellable(b):
     return str((b or {}).get("status") or "").strip().lower() in _CANCELLABLE
@@ -2928,7 +2928,7 @@ async def myprice_holiday_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 async def myprice_weekend_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_owner(update.effective_user.id):
-        await update.message.reply_text("רק בעל קרוואן. ליומן של אליהו - שלח /caravans"); return
+        await update.message.reply_text("רק בעל קרוואן."); return
     try:
         owners = load_owners(); owners[str(update.effective_user.id)]["price_weekend"] = int(context.args[0]); save_owners(owners)
         await update.message.reply_text(f"✅ מחיר סופש שלך: {context.args[0]} ₪")
@@ -2936,7 +2936,7 @@ async def myprice_weekend_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 async def mycalendar_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_owner(update.effective_user.id):
-        await update.message.reply_text("רק בעל קרוואן. ליומן של אליהו - שלח /caravans"); return
+        await update.message.reply_text("רק בעל קרוואן."); return
     o = get_owner(update.effective_user.id)
     await update.message.reply_text("📅 חסומים שלך:\n" + ("\n".join(o.get("blocked", [])) if o.get("blocked") else "הכל פנוי") + "\n\nחסימה: /myblock 20.06-23.06\nשחרור: /myunblock 20.06-23.06")
 
@@ -3307,7 +3307,7 @@ async def role_cb(update, context):
         await q.message.reply_text("מעולה! אתה שותף.\n\nשלח לבעל הקרוואן את ה-ID שלך - הוא יוסיף אותך עם /coowner\n\nה-ID שלך: " + str(q.from_user.id) + "\n\nאו שלח /whoami לראות אותו שוב.")
 async def mypay_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_owner(update.effective_user.id):
-        await update.message.reply_text("רק בעל קרוואן. ליומן של אליהו - שלח /caravans"); return
+        await update.message.reply_text("רק בעל קרוואן."); return
     if len(context.args) < 2:
         o = get_owner(update.effective_user.id); pay = o.get("pay", {})
         _labels = PAY_LABELS
@@ -3433,7 +3433,7 @@ async def setwalletoffer_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE)
 async def mywalletoffer_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Owner: /mywalletoffer 5
     if not is_owner(update.effective_user.id):
-        await update.message.reply_text("רק בעל קרוואן. ליומן של אליהו - שלח /caravans"); return
+        await update.message.reply_text("רק בעל קרוואן."); return
     if not context.args:
         o = get_owner(update.effective_user.id)
         await update.message.reply_text(f"הנחת ארנק שלך: {o.get('wallet_discount', 5)}%\nשינוי: /mywalletoffer 5")
@@ -4135,7 +4135,7 @@ async def edit_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     field = q.data.replace("edit_", "")
     context.user_data["edit_field"] = field
-    labels = {"phone":"📞 שלח טלפון / וואטסאפ, לדוגמה: 052-1234567","bit":"💳 שלח מספר ביט אמיתי, לדוגמה: 052-1234567","wallet":"💳 שלח ארנק טלגרם, לדוגמה: @Osif83","ton":"💳 שלח כתובת TON","price_mid":"💰 שלח מחיר אמצע שבוע, לדוגמה: 800","price_weekend":"💰 שלח מחיר סופש, לדוגמה: 1200","passengers":"👥 שלח מספר נוסעים, לדוגמה: 4","beds":"🛏️ שלח מספר מיטות, לדוגמה: 2","size":"📏 שלח גודל, לדוגמה: 6 מטר","desc":"📝 שלח תיאור קצר לקרוואן","promo":"🎁 שלח טקסט מבצע קצר (או - לניקוי)","long_term":"📅 שלח תנאי השכרה ארוכה (או - לניקוי)","bank":"🏦 שלח פרטי חשבון בנק בפורמט: בנק, סניף, חשבון, שם בעל החשבון\nלדוגמה: הפועלים, 123, 456789, אליהו זהר","owner_photo":"👤 שלח תמונת פרופיל שלך כבעל הקרוואן","photos":"📸 שלח תמונות אחת אחת. כשסיימת שלח /done"}
+    labels = {"phone":"📞 שלח טלפון / וואטסאפ, לדוגמה: 052-1234567","bit":"💳 שלח מספר ביט אמיתי, לדוגמה: 052-1234567","wallet":"💳 שלח ארנק טלגרם, לדוגמה: @username","ton":"💳 שלח כתובת TON","price_mid":"💰 שלח מחיר אמצע שבוע, לדוגמה: 800","price_weekend":"💰 שלח מחיר סופש, לדוגמה: 1200","passengers":"👥 שלח מספר נוסעים, לדוגמה: 4","beds":"🛏️ שלח מספר מיטות, לדוגמה: 2","size":"📏 שלח גודל, לדוגמה: 6 מטר","desc":"📝 שלח תיאור קצר לקרוואן","promo":"🎁 שלח טקסט מבצע קצר (או - לניקוי)","long_term":"📅 שלח תנאי השכרה ארוכה (או - לניקוי)","bank":"🏦 שלח פרטי חשבון בנק בפורמט: בנק, סניף, חשבון, שם בעל החשבון\nלדוגמה: הפועלים, 123, 456789, ישראל ישראלי","owner_photo":"👤 שלח תמונת פרופיל שלך כבעל הקרוואן","photos":"📸 שלח תמונות אחת אחת. כשסיימת שלח /done"}
     await q.message.reply_text(labels.get(field, "שלח ערך חדש:"))
     return EDIT_PHOTO if field in ("photos", "owner_photo") else EDIT_VALUE
 
@@ -4410,7 +4410,7 @@ async def gallery_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await q.message.reply_text("עוד אין תמונות לקרוואן הזה.\nבחר קרוואן אחר או חזור לתפריט.", reply_markup=_M([[_B("\u2b05 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05E8\u05E9\u05D9\u05DE\u05D4", callback_data="back_to_list")], [_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]]))
         return
     idx = idx % len(photos)
-    kb = _M([[_B("⬅️", callback_data=f"gallery_{oid}_{idx-1}"), _B(f"{idx+1}/{len(photos)}", callback_data="noop"), _B("➡️", callback_data=f"gallery_{oid}_{idx+1}")], [_B("📅 הזמן את הקרוואן הזה", callback_data="book_this"), _B("⬅️ חזרה לכרטיס", callback_data=f"choose_{oid}")], [_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]])
+    kb = _M([[_B("⬅️", callback_data=f"gallery_{oid}_{idx-1}"), _B(f"{idx+1}/{len(photos)}", callback_data="noop"), _B("➡️", callback_data=f"gallery_{oid}_{idx+1}")], [_B("📅 הזמן", callback_data="book_this"), _B("⬅️ חזרה לכרטיס", callback_data=f"choose_{oid}")], [_B("\U0001F3E0 \u05D7\u05D6\u05E8\u05D4 \u05DC\u05EA\u05E4\u05E8\u05D9\u05D8", callback_data="back_to_menu")]])
     try:
         await q.message.reply_photo(photo=photos[idx], caption=f"📸 {o.get('name','')} - תמונה {idx+1} מתוך {len(photos)}", reply_markup=kb)
     except Exception:
