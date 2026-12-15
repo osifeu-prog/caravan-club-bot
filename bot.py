@@ -6585,9 +6585,17 @@ async def webapp_data_handler(update, context):
         except Exception:
             _pm, _pw = 800, 1200
         r = calc_total(days, price_mid=_pm, price_weekend=_pw, price_holiday=o.get('price_holiday'))
-        context.user_data.update({"caravan_id": str(cid), "caravan_name": o.get("name"), "dates": [str(x) for x in days], "calc": r, "miniapp_phone": str(data.get("phone","")).strip(), "customer_id": update.effective_user.id if getattr(update, "effective_user", None) else 0})
-        if data.get("phone"):
-            context.user_data["phone"] = str(data.get("phone")).strip()
+        # Server-side phone validation - same rule as miniapp + on_details_phone: 05 + 8 digits
+        _raw_phone = str(data.get("phone") or "").strip()
+        _digits = "".join(ch for ch in _raw_phone if ch.isdigit())
+        if _digits.startswith("972"):
+            _digits = "0" + _digits[3:]
+        if _raw_phone and (len(_digits) != 10 or not _digits.startswith("05")):
+            await update.message.reply_text("טלפון לא תקין. שלח 10 ספרות, לדוגמה: 0501234567")
+            return
+        context.user_data.update({"caravan_id": str(cid), "caravan_name": o.get("name"), "dates": [str(x) for x in days], "calc": r, "miniapp_phone": _digits, "customer_id": update.effective_user.id if getattr(update, "effective_user", None) else 0})
+        if _digits:
+            context.user_data["phone"] = _digits
         from telegram import InlineKeyboardButton as _B, InlineKeyboardMarkup as _M
         kb = _M([[_B("2", callback_data="people_2"), _B("4", callback_data="people_4"), _B("6", callback_data="people_6")]])
         await update.message.reply_text(f"OK {o.get('name')} {d1} - {d2} ({nights}) total={r['total']}", reply_markup=kb)
