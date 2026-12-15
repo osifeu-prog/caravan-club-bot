@@ -247,6 +247,18 @@ function load(){
     .catch(()=>{$("list").innerHTML='<div class="state">לא הצלחתי לטעון קרוואנים.<br><button id="retry" class="secondary">נסה שוב</button></div>';$("retry").onclick=load;});
 }
 load();
+
+(function bindDateFilters(){
+  var dateIds = ["searchFrom", "searchTo"];
+  dateIds.forEach(function(id){
+    var el = document.getElementById(id);
+    if(!el || el.dataset.liveBound === "1") return;
+    el.dataset.liveBound = "1";
+    el.addEventListener("change", function(){ if(typeof render === "function") render(); });
+    el.addEventListener("input", function(){ if(typeof render === "function") render(); });
+  });
+})();
+
 </script>
 <script>
 let deferredPrompt = null;
