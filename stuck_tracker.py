@@ -121,3 +121,8 @@ def summarize_funnel2(events):
 for _s in ("PAYMENT_CASH", "BOOKING_SAVED"):
     if _s not in BOOKING_FUNNEL_STEPS:
         BOOKING_FUNNEL_STEPS.append(_s)
+
+
+def exclude_uids(events, uids):
+    ex = {str(u).strip() for u in uids if str(u).strip()}
+    return [e for e in (events or []) if not (isinstance(e, dict) and str(e.get("uid") or "") in ex)]

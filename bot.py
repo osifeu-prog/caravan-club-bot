@@ -5731,9 +5731,11 @@ async def funnel2_cmd(update, context):
         from collections import Counter as _C
         base = os.path.dirname(DP("events.jsonl"))
         evs = _le(base)
+        from stuck_tracker import exclude_uids as _xu
+        evs = _xu(evs, set(_owner_admin_ids()) | set((os.getenv("FUNNEL_EXCLUDE_UIDS") or "").replace(" ", "").split(",")))
         if evs:
             s2 = _sf2(evs)
-            lines = [f"📊 משפך לפי שלבים (/funnel2)\nסהכ אירועים: {s2['total']}", "— שלבי הזמנה מרכזיים —"]
+            lines = [f"📊 משפך לפי שלבים (/funnel2)\nסהכ אירועים (ללא אדמינים): {s2['total']}", "— שלבי הזמנה מרכזיים —"]
             if s2['steps']:
                 for k, v in s2['steps'].items():
                     lines.append(f"• {k}: {v}")
