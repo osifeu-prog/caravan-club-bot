@@ -88,7 +88,7 @@ function calStrip(o){
     const iso = d.toISOString().slice(0,10);
     const isBlocked = blk.has(iso);
     const bg = isBlocked ? "#fee2e2" : "#dcfce7";
-    const sym = isBlocked ? "X" : "V";
+    const sym = isBlocked ? "X" : "";
     html += '<div title="'+iso+'" style="text-align:center;background:'+bg+';border-radius:8px;padding:4px 2px;font-size:11px;cursor:pointer" onclick="document.getElementById(\'searchFrom\').value=\''+iso+'\';render();">'+days[d.getDay()]+'<br><b>'+d.getDate()+'/'+(d.getMonth()+1)+'</b><br>'+sym+'</div>';
   }
   html += '</div><div class="muted" style="font-size:12px">ירוק = פנוי, אדום = תפוס - לחיצה ממלאת הגעה</div>';
