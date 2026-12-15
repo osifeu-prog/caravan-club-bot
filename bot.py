@@ -1,4 +1,4 @@
-import os, json, requests
+﻿import os, json, requests
 from datetime import datetime, timedelta
 import pathlib
 DATA_DIR = os.getenv("DATA_DIR", "/data" if os.path.exists("/data") else ".")
@@ -773,8 +773,8 @@ def _resolve_range(a, b, today):
     da, ma = int(a.split(".")[0]), int(a.split(".")[1])
     db, mb = int(b.split(".")[0]), int(b.split(".")[1])
     d1 = date(today.year, ma, da)
-    if d1 < today:
-        d1 = date(today.year + 1, ma, da)
+    # FIX pilot-blockers: no auto year jump
+    # past dates rejected in on_dates
     d2 = date(d1.year, mb, db)
     if d2 <= d1:
         d2 = date(d1.year + 1, mb, db)
@@ -796,6 +796,9 @@ async def on_dates(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         a,b = _txt.split("-")
         d1, d2 = _resolve_range(a.strip(), b.strip(), _today_il())
+        if d1 < _today_il():
+            await update.message.reply_text("תאריך עבר. שלח תאריך עתידי, לדוגמה: 19.12-22.12")
+            return DATES
         if (d2 - d1).days > 30:
             await update.message.reply_text("מקסימום 30 לילות. נסה טווח קצר יותר: 12.06-15.06"); return DATES
         days = [(d1 + timedelta(days=i)) for i in range((d2-d1).days)]
@@ -992,6 +995,7 @@ async def on_details(update, context):
         and len(_words) >= 2
         and not any(c in name for c in _bad)
         and all(w.replace("-", "").isalpha() for w in _words)
+        and all(len(w) >= 2 for w in _words)
     )
     if not _name_ok:
         await update.message.reply_text("1/3 זה לא נראה כמו שם מלא.\nשלח שם מלא בלבד, לדוגמה: ישראל ישראלי")
@@ -1007,7 +1011,7 @@ async def on_details_phone(update, context):
         pass
     # שלב 2/3: טלפון
     phone = (update.message.text or "").strip().replace(" ", "").replace("-", "")
-    if not phone.isdigit() or len(phone) < 9:
+    if not phone.isdigit() or len(phone) != 10 or not phone.startswith("05"):
         await update.message.reply_text("2/3 מספר לא תקין. שלח טלפון עם ספרות בלבד, לדוגמה: 0500000000")
         return DETAILS_PHONE
     context.user_data["details_phone"] = phone
@@ -1021,7 +1025,7 @@ async def on_details_license(update, context):
         pass
     # שלב 3/3: רישיון - מאחד ל-details הישן כדי לא לשבור הזמנות קיימות
     lic = (update.message.text or "").strip().replace(" ", "").replace("-", "")
-    if not lic.isdigit() or not (7 <= len(lic) <= 9):
+    if not lic.isdigit() or len(lic) != 7 or len(set(lic)) == 1:
         await update.message.reply_text("3/3 מספר רישיון לא תקין. שלח ספרות בלבד, 7-9 ספרות, לדוגמה: 1234567")
         return DETAILS_LICENSE
     context.user_data["details_license"] = lic
@@ -1138,7 +1142,7 @@ async def show_payment_step(update, context):
     adv = round(total * 0.3)
     pay = get_owner_pay(context)
     if pay:
-        _lines = [f"{PAY_LABELS.get(k, k)}: {v}" for k, v in pay.items()]
+        _lines = ["פרטי התשלום יישלחו לאחר אישור הבעלים."]
         pay_txt = "\n\n💳 לתשלום מקדמה:\n" + "\n".join(_lines)
     else:
         pay_txt = "\n\n💳 לתשלום מקדמה:\nהבעלים עדיין לא הגדיר אמצעי תשלום - פנה לאדמין."
@@ -1224,7 +1228,7 @@ async def on_deposit(update: Update, context: ContextTypes.DEFAULT_TYPE):
     adv = round(total * 0.3)
     pay = get_owner_pay(context)
     if pay:
-        _lines = [f"{PAY_LABELS.get(k, k)}: {v}" for k, v in pay.items()]
+        _lines = ["פרטי התשלום יישלחו לאחר אישור הבעלים."]
         pay_txt = "\n\n💳 לתשלום מקדמה:\n" + "\n".join(_lines)
     else:
         pay_txt = "\n\n💳 לתשלום מקדמה:\nהבעלים עדיין לא הגדיר אמצעי תשלום - פנה לאדמין."
@@ -1458,6 +1462,9 @@ async def my_bookings_cmd(update, context):
                 _rows.append([_B(f"❌ בטל הזמנה #{b.get('id')}", callback_data=f"cancel_booking_{b.get('id')}")])
     if _rows:
         kb = _M(_rows)
+    if any(str(b.get("status","")).lower() == "approved" for b in data[-10:]):
+        lines.append("")
+        lines.append("הזמנה מאושרת - לביטול פנה לבעלים.")
     await update.message.reply_text("📅 הזמנות אחרונות:\n" + "\n".join(lines), reply_markup=kb)
 
 # --- MENU: מקור אמת אחד לכל התפריטים ---
