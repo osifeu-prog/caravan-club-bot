@@ -14,13 +14,14 @@
   "enableNotifications": true,
   "startUrl": "/webapp/",
   "iconUrl": "https://caravan.slh-nft.com/webapp/icon-512.png",
+  "maskableIconUrl": "https://caravan.slh-nft.com/webapp/icon-512-maskable.png",
   "splashScreenFadeOutDuration": 300,
   "signingKey": {
     "path": "C:\\Users\\USER\\caravan-club-bot\\android.keystore",
     "alias": "android"
   },
-  "appVersionName": "1",
-  "appVersionCode": 1,
+  "appVersionName": "2",
+  "appVersionCode": 2,
   "shortcuts": [],
   "generatorApp": "bubblewrap-cli",
   "webManifestUrl": "https://caravan.slh-nft.com/webapp/manifest.json",
@@ -42,6 +43,5 @@
   "fileHandlers": [],
   "launchHandlerClientMode": "",
   "displayOverride": [],
-  "appVersion": "1",
-  "maskableIconUrl": "https://caravan.slh-nft.com/webapp/icon-512-maskable.png"
+  "appVersion": "2"
 }
