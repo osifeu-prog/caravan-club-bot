@@ -1881,6 +1881,8 @@ async def on_payment_proof(update, context):
 async def on_payment_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
     q = update.callback_query; await q.answer()
     log_event(update.effective_user.id if update.effective_user else 0, 'callback', q.data, 'PAYMENT')
+    if q.data == 'pay_cash':
+        log_event(update.effective_user.id if update.effective_user else 0, 'step', 'PAYMENT_CASH', 'PAYMENT_CASH')
     if context.user_data.get("payment"):
         await q.answer("כבר בחרת - שלח תמונה אחת של האסמכתא", show_alert=False)
         return PAYMENT
@@ -4204,7 +4206,7 @@ async def edit_save_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def confirm_edit_cb(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
-        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'CONFIRMED', 'CONFIRMED')
+        log_event(update.effective_user.id if getattr(update, 'effective_user', None) else 0, 'step', 'EDIT_CONFIRMED', 'EDIT_CONFIRMED')
     except Exception:
         pass
     q = update.callback_query; await q.answer()
@@ -5729,9 +5731,15 @@ async def funnel2_cmd(update, context):
         from collections import Counter as _C
         base = os.path.dirname(DP("events.jsonl"))
         evs = _le(base)
+        from stuck_tracker import exclude_uids as _xu
+        _real = "real" in [str(a).lower() for a in (getattr(context, "args", None) or [])]
+        _ex = set((os.getenv("FUNNEL_EXCLUDE_UIDS") or "").replace(" ", "").split(","))
+        if _real:
+            _ex |= {str(i) for i in _owner_admin_ids()}
+        evs = _xu(evs, _ex) if _real else evs
         if evs:
             s2 = _sf2(evs)
-            lines = [f"📊 משפך לפי שלבים (/funnel2)\nסהכ אירועים: {s2['total']}", "— שלבי הזמנה מרכזיים —"]
+            lines = [f"📊 משפך לפי שלבים (/funnel2)\nסהכ אירועים{' (ללא אדמינים)' if _real else ''}: {s2['total']}", "— שלבי הזמנה מרכזיים —"]
             if s2['steps']:
                 for k, v in s2['steps'].items():
                     lines.append(f"• {k}: {v}")
@@ -6196,6 +6204,10 @@ async def _save_booking_and_notify_owner(update, context, status="PENDING_APPROV
     if not _exec_save("bookings.json", bookings):
         raise RuntimeError("BOOKINGS_SAVE_FAILED")
     context.user_data["booking_saved"] = True  # PATCH4_APPLIED
+    try:
+        log_event(update.effective_user.id if getattr(update, "effective_user", None) else 0, "step", "BOOKING_SAVED", "BOOKING_SAVED")
+    except Exception:
+        pass
     _oid_raw = str(_ud.get("caravan_id", "") or _ud.get("owner_id", ""))
     _oid = None
     try:
