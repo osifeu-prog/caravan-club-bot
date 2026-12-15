@@ -161,7 +161,7 @@ function card(o){
    +(o.promo?'<div class="promo">🎁 '+esc(o.promo)+'</div>':'')
    +'<div class="price">💰 אמצע שבוע: <b>'+(mid?mid+" ₪":"—")+'</b> | סופש: <b>'+(wk?wk+" ₪":"—")+'</b>'
    + (function(){ const sf=$('searchFrom')?$('searchFrom').value:''; const st=$('searchTo')?$('searchTo').value:''; const r=calcRangePrice(o,sf,st); if(!r) return ''; return '<div style="background:#e6f4ea;border-radius:10px;padding:8px;margin:8px 0;font-weight:700">'+r.nights+' לילות | סהכ לתשלום: '+r.total+' ש"ח</div>'; })()
-   +(pay?'<br><span class="save">🏷️ תשלום ידני - ביט / העברה: מ-'+pay+' ₪</span> <span class="muted" style="white-space:nowrap">(חסכת '+wd+'%)</span>':'')+'</div>'
+   +(pay?'<br><span class="save">🏷️ תשלום בקריפטו (TON / ארנק טלגרם): מ-'+pay+' ₪</span> <span class="muted" style="white-space:nowrap">(חסכת '+wd+'%)</span>':'')+'</div>'
    +(blk.length ? '<div class="muted">⛔ חסום: '+blk.join(', ')+'</div>' : '')
    +'<div class="muted">המחיר הסופי והזמינות מאושרים בבוט</div>'
    +'<button class="go" data-id="'+esc(o.id)+'">📅 בדוק זמינות והזמן</button></div>';
