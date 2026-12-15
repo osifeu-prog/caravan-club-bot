@@ -2004,6 +2004,11 @@ async def _decide_booking(
         return
 
     _actor = actor_id or 0
+    # No self-approval: customer may never decide their own booking, even as owner/manager/admin
+    _customer = str(found.get("customer_id") or found.get("user_id") or "")
+    if _customer and _customer == str(_actor):
+        await reply_fn("לא ניתן לאשר או לדחות הזמנה של עצמך. בעל הקרוואן או אדמין אחר צריכים להכריע.")
+        return
     _is_owner = str(found.get("caravan_id") or found.get("owner_id") or "") == str(_actor)
 
     # P0-4: caravan managers can decide bookings for their assigned caravan
