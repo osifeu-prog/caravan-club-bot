@@ -44,7 +44,7 @@ button.secondary{background:transparent;color:var(--txt);border:1px solid var(--
 <label style="font-size:13px;color:var(--hint)">הגעה<input id="searchFrom" type="date" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:var(--bg);color:var(--txt);margin-top:4px"></label>
 <label style="font-size:13px;color:var(--hint)">עזיבה<input id="searchTo" type="date" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:var(--bg);color:var(--txt);margin-top:4px"></label>
 </div>
-<div class="filters"><select id="caravanSel"><option value="">כל הקרוואנים</option></select></div>
+<div class="filters"><select id="caravanPick"><option value="">כל הקרוואנים</option></select></div>
 <div class="filters"><select id="pax"><option value="">כל מספר הנוסעים</option><option value="2">2 נוסעים ומעלה</option><option value="4">4 נוסעים ומעלה</option><option value="6">6 נוסעים ומעלה</option></select></div>
 <div id="list"><div class="state">טוען קרוואנים…</div></div>
 <button class="secondary" id="back">⬅️ חזרה לבוט</button>
@@ -59,7 +59,7 @@ const u=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
 $("who").textContent=u?("שלום, "+(u.first_name||"")):"נפתח מחוץ לטלגרם";
 $("back").onclick=()=>{if(tg)tg.close();else history.back();};
 let items=[];
-let _cpDone = false;
+let _picked = false;
 function calcRangePrice(o, from, to){
   if(!from||!to||to<=from) return null;
   const mid=num(o.price_mid), wk=num(o.price_weekend);
@@ -137,16 +137,16 @@ function card(o){
    +'<button class="go" data-id="'+esc(o.id)+'">📅 בדוק זמינות והזמן</button></div>';
 }
 function render(){
-  const sel=$("caravanSel");
+  const sel=$("caravanPick");
   if(sel && sel.options.length<=1 && items.length){
     items.forEach(o=>{const op=document.createElement("option");op.value=String(o.id);op.textContent=o.name||("קרוואן "+o.id);sel.appendChild(op);});
     const _cp = new URLSearchParams(location.search).get("caravan");
-    if(_cp && !_cpDone){ _cpDone = true; sel.value = String(_cp); }
+    if(_cp && !_picked){ _picked = true; sel.value = String(_cp); }
   }
   const pax=num($("pax").value);
   const sf=$("searchFrom")?$("searchFrom").value:"";
   const st=$("searchTo")?$("searchTo").value:"";
-  const selId=$("caravanSel")?String($("caravanSel").value):"";
+  const selId=$("caravanPick")?String($("caravanPick").value):"";
   const f=items.filter(o=>(!selId||String(o.id)===selId) && (!pax||!num(o.passengers)||num(o.passengers)>=pax) && isAvailable(o,sf,st));
   if(!items.length){$("list").innerHTML='<div class="state">עדיין אין קרוואנים מאושרים.</div>';return;}
   if(!f.length){$("list").innerHTML='<div class="state">😕 אין קרוואנים מתאימים לסינון.</div>';return;}
@@ -206,7 +206,7 @@ function choose(id){ openCal(id); }
 $("list").addEventListener("click",e=>{const b=e.target.closest(".go");if(b)choose(b.dataset.id);});
 $("list").addEventListener('click',e=>{const g=e.target.closest('[data-gal]');if(!g)return;e.stopPropagation();const id=g.dataset.id;const it=items.find(x=>String(x.id)===String(id));if(!it)return;const n=(Array.isArray(it.photo_urls)?it.photo_urls.length:0)||1;const cur=_galIdx[id]||0;_galIdx[id]= g.dataset.gal==='next' ? (cur+1)%n : (cur-1+n)%n;render();});
 $("pax").onchange=render;
-if($("caravanSel")) $("caravanSel").onchange=render;
+if($("caravanPick")) $("caravanPick").onchange=()=>{ _picked = $("caravanPick").value; render(); };
 if($("searchFrom")) $("searchFrom").onchange=render;
 if($("searchTo")) $("searchTo").onchange=render;
 function load(){
