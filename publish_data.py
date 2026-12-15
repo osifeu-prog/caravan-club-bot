@@ -137,7 +137,8 @@ def build_public_caravans(owners, is_public, blocked_for, today):
         item["reviews_count"] = len(_revs)
         _ratings = [r.get("rating") for r in _revs if isinstance(r, dict) and isinstance(r.get("rating"), (int, float))]
         item["rating_avg"] = round(sum(_ratings)/len(_ratings), 1) if _ratings else None
-        item["guest_photos"] = o.get("guest_photos") if isinstance(o.get("guest_photos"), list) else []
+        _gp = o.get("guest_photos") if isinstance(o.get("guest_photos"), list) else []
+        item["guest_photos"] = [u for u in ((str(f) if str(f).startswith("https://") else _fid_to_public_url(str(f), _bot_tok, _data_tok, _data_repo)) for f in _gp[:6]) if u.startswith("https://")]
         # Source-data errors must propagate; never publish partial dates.
         item["blocked"] = filter_blocked_dates(blocked_for(str(oid)), today)
         out.append(item)

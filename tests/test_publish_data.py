@@ -47,7 +47,7 @@ def test_no_secrets_and_only_allowed_keys():
     blob = json.dumps(items, ensure_ascii=False)
     for s in SECRETS:
         assert s not in blob
-    assert set(items[0]) == {"id", "blocked", "photos", *pd.PUBLIC_FIELDS}
+    assert set(items[0]) == {"id", "blocked", "photos", *pd.PUBLIC_FIELDS, "owner", "payment_methods", "reviews", "reviews_count", "guest_photos", "rating_avg"}
     assert items[0]["photos"] == 2
 
 
