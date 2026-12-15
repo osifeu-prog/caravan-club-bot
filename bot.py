@@ -5969,6 +5969,13 @@ ADMIN_COMMANDS = [
     ("files", "download", " הורדה", "/download list - רשימה | /download <שם> - קובץ", "download_cmd", False),
     ("files", "addphoto", " הוסף לגלריה", "/addphoto - אחרי זה שלח תמונה לגלריה", "addphoto_cmd", False),
     ("users", "coowner", " שותף", "/coowner <id> - הוספת שותף", "coowner_cmd", False),
+    ("system", "status", "📊 סטטוס מערכת", "סטטוס חי - קומיט, הזמנות, קרוואנים, גיבוי אחרון", "status_cmd", True),
+    ("system", "sync", "🔄 סנכרון", "סנכרון קרוואנים מ-GitHub ל-Railway + דיווח מה השתנה", "sync_cmd", True),
+    ("system", "backup", "💾 גיבוי", "גיבוי /data עכשיו", "backup_cmd", True),
+    ("system", "eod", "🌙 סוף יום", "דוח סוף יום מהנתונים החיים", "eod_cmd", True),
+    ("system", "sod", "🌅 תחילת יום", "דוח תחילת יום מהנתונים החיים", "sod_cmd", True),
+    ("system", "morning", "☀️ בוקר", "סיכום בוקר", "morning_cmd", True),
+    ("diag", "audit", "🔍 ביקורת", "ביקורת פקודות - מה קיים ומה חסר", "audit_cmd", True),
     ("users", "suggest", " הצעה", "/suggest <טקסט> - שליחת הצעה", "suggest_cmd", False),
 ]
 ADMIN_CATS = [("diag", " אבחון"), ("bookings", " הזמנות"), ("users", " משתמשים"), ("crm", " CRM"), ("caravans", " קרוואנים"), ("pay", " תשלומים"), ("files", " קבצים / חשבוניות"), ("stuck", " תקועים / עזרה"), ("system", " מערכת"), ("qr", " QR / שיתוף"), ("deploy", " הפצה / Play Store")]
