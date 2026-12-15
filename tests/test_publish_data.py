@@ -109,3 +109,12 @@ def test_publish_updates_with_sha_when_changed():
 
 def test_publisher_inert_without_token():
     assert pd.start_publisher(None, None, None, None, env={}, log=lambda m: None) is None
+
+def test_reviews_are_sanitized(monkeypatch):
+    monkeypatch.setattr(pd, "_load_reviews_map", lambda: {"1": [{"user_id": "5550001111", "name": "Dan", "user_name": "dan_x", "stars": 5, "text": "great trip", "photos": ["fileid_secret_9"]}]})
+    it = _build()[0]
+    blob = json.dumps(it, ensure_ascii=False)
+    for s in ("5550001111", "Dan", "dan_x", "fileid_secret_9"):
+        assert s not in blob
+    assert it["reviews"] == [{"stars": 5, "text": "great trip"}]
+    assert it["rating_avg"] == 5.0 and it["reviews_count"] == 1

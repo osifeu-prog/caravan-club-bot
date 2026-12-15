@@ -85,9 +85,23 @@ def filter_blocked_dates(values, today):
             days.add(dd.isoformat())
     return sorted(days)
 
+def _public_reviews(raw):
+    out = []
+    for r in (raw if isinstance(raw, list) else []):
+        if not isinstance(r, dict):
+            continue
+        try:
+            stars = int(r.get("stars"))
+        except Exception:
+            continue
+        if 1 <= stars <= 5:
+            out.append({"stars": stars, "text": str(r.get("text") or "")[:500]})
+    return out
+
+
 def _load_reviews_map():
     import json as _j
-    for cand in ("reviews.json", "data/reviews.json"):
+    for cand in (os.path.join(os.environ.get("DATA_DIR") or "/data", "reviews.json"), "reviews.json", "data/reviews.json"):
         try:
             d = _j.loads(pathlib.Path(cand).read_text(encoding="utf-8"))
             if isinstance(d, dict): return d
@@ -131,12 +145,10 @@ def build_public_caravans(owners, is_public, blocked_for, today):
         if not _methods: _methods = ["manual", "crypto"]
         item["payment_methods"] = _methods
         _all_revs = _load_reviews_map()
-        _revs = _all_revs.get(str(oid), []) if isinstance(_all_revs, dict) else []
-        if not isinstance(_revs, list): _revs = []
+        _revs = _public_reviews(_all_revs.get(str(oid), []) if isinstance(_all_revs, dict) else [])
         item["reviews"] = _revs
         item["reviews_count"] = len(_revs)
-        _ratings = [r.get("rating") for r in _revs if isinstance(r, dict) and isinstance(r.get("rating"), (int, float))]
-        item["rating_avg"] = round(sum(_ratings)/len(_ratings), 1) if _ratings else None
+        item["rating_avg"] = round(sum(r["stars"] for r in _revs)/len(_revs), 1) if _revs else None
         _gp = o.get("guest_photos") if isinstance(o.get("guest_photos"), list) else []
         item["guest_photos"] = [u for u in ((str(f) if str(f).startswith("https://") else _fid_to_public_url(str(f), _bot_tok, _data_tok, _data_repo)) for f in _gp[:6]) if u.startswith("https://")]
         # Source-data errors must propagate; never publish partial dates.
