@@ -101,9 +101,9 @@ function calStrip(o){
   // ראשון בשבוע = א, בישראל: (getDay()+6)%7 -> א=0
   let start = (new Date(y, m, 1).getDay() + 6) % 7;
   let html = '<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'
-    + '<button type="button" onclick="calNav(-1)" style="width:32px;padding:4px"></button>'
+    + '<button type="button" onclick="calNav(-1)" style="width:32px;padding:4px">&#8249;</button>'
     + '<b>'+names[m]+' '+y+'</b>'
-    + '<button type="button" onclick="calNav(1)" style="width:32px;padding:4px"></button></div>';
+    + '<button type="button" onclick="calNav(1)" style="width:32px;padding:4px">&#8250;</button></div>';
   html += '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;direction:rtl;text-align:center">';
   ["א","ב","ג","ד","ה","ו","ש"].forEach(d=>{ html += '<div style="font-size:11px;color:#888;font-weight:700">'+d+'</div>'; });
   for(let i=0;i<start;i++) html += '<div></div>';
