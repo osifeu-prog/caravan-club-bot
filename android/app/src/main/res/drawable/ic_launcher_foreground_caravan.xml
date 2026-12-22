@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Caravan Club Israel launcher foreground (adaptive icon, 108dp canvas).
+     Content stays inside the adaptive-icon safe zone (center 66dp) so circle,
+     squircle and rounded-square masks do not crop the caravan.
+     Brand colors per BRANDING.md: green, black, white. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- stars -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,24 L32,29 L37,31 L32,33 L30,38 L28,33 L23,31 L28,29 Z" />
+    <path
+        android:fillColor="#7ED957"
+        android:pathData="M78,20 L79.6,24 L83.6,25.6 L79.6,27.2 L78,31.2 L76.4,27.2 L72.4,25.6 L76.4,24 Z" />
+
+    <!-- caravan body -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,68 L24,48 Q24,37 36,37 L64,37 Q76,37 81,48 L84,68 Z" />
+
+    <!-- green stripe -->
+    <path
+        android:fillColor="#16A34A"
+        android:pathData="M24,59 L82.6,59 L84,68 L24,68 Z" />
+
+    <!-- windows -->
+    <path
+        android:fillColor="#0B3D2E"
+        android:pathData="M31,43 L45,43 L45,53 L31,53 Z" />
+    <path
+        android:fillColor="#0B3D2E"
+        android:pathData="M52,43 L64,43 Q71,43 74,53 L52,53 Z" />
+
+    <!-- door outline -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M31,56 L42,56 L42,68 L31,68 Z"
+        android:strokeColor="#0B3D2E"
+        android:strokeWidth="1.6" />
+
+    <!-- wheel -->
+    <path
+        android:fillColor="#111111"
+        android:pathData="M56,68 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M56,68 m-2.8,0 a2.8,2.8 0 1,0 5.6,0 a2.8,2.8 0 1,0 -5.6,0" />
+
+    <!-- support leg and ground -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M30,68 L27,76"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M22,78 L86,78"
+        android:strokeColor="#7ED957"
+        android:strokeWidth="3"
+        android:strokeLineCap="round" />
+</vector>
